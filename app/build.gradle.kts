@@ -25,6 +25,8 @@ android {
         versionCode = 3
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Ein hängender Test soll scheitern und nicht den ganzen Lauf aufhalten.
+        testInstrumentationRunnerArguments["timeout_msec"] = "120000"
     }
 
     signingConfigs {

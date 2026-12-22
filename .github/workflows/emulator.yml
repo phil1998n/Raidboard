@@ -43,6 +43,8 @@ jobs:
       - name: Build
         run: |
           ./gradlew assembleDebug assembleDebugAndroidTest assemblePreview compileDebugUnitTestKotlin --console=plain
+          # Der Emulator braucht den Arbeitsspeicher, den Gradle und Kotlin sonst im Hintergrund belegen.
+          ./gradlew --stop
       # Der Rauchtest erwartet, dass auf Port 22 nichts antwortet.
       - name: Free the SSH port
         run: sudo systemctl stop ssh.socket ssh.service || true
