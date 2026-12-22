@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
 package io.github.phil1998n.raidboard.ui.navigation
 
 import androidx.activity.compose.BackHandler
@@ -25,6 +29,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.phil1998n.raidboard.AppContainer
+import io.github.phil1998n.raidboard.AppLanguage
 import io.github.phil1998n.raidboard.BuildConfig
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.Section
@@ -38,6 +43,7 @@ import io.github.phil1998n.raidboard.ui.screens.docker.LogScreen
 import io.github.phil1998n.raidboard.ui.screens.notifications.NotificationsScreen
 import io.github.phil1998n.raidboard.ui.screens.overview.OverviewActions
 import io.github.phil1998n.raidboard.ui.screens.overview.OverviewScreen
+import io.github.phil1998n.raidboard.ui.screens.settings.CreditsScreen
 import io.github.phil1998n.raidboard.ui.screens.settings.LicensesScreen
 import io.github.phil1998n.raidboard.ui.screens.settings.ServerSheet
 import io.github.phil1998n.raidboard.ui.screens.settings.SettingsActions
@@ -61,6 +67,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object NotificationsRoute
 @Serializable data object SettingsRoute
 @Serializable data object LicensesRoute
+@Serializable data object CreditsRoute
 @Serializable data class DiskRoute(val id: String)
 @Serializable data class ContainerRoute(val id: String, val name: String)
 @Serializable data class LogRoute(val id: String, val name: String)
@@ -75,6 +82,8 @@ private val tabs = listOf(
 
 /** Was nur die Activity kann. */
 interface Platform {
+    val language: AppLanguage
+    fun setLanguage(language: AppLanguage)
     val lockAvailable: Boolean
     /** [private]: ohne Verlauf, für die Freigabe mit Schlüssel in der Rücksprungadresse. */
     fun openWebPage(url: String, private: Boolean = false): Boolean
@@ -171,7 +180,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 composable<SettingsRoute> {
                     SettingsScreen(
-                        data, platform.lockAvailable, BuildConfig.VERSION_NAME,
+                        data, platform.lockAvailable, platform.language, BuildConfig.VERSION_NAME,
                         SettingsActions(
                             onLock = { enabled -> platform.confirmLockChange { viewModel.setLockEnabled(enabled) } },
                             onViewOnly = viewModel::setViewOnly,
@@ -179,10 +188,19 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                             onAddRemote = { nav.navigate(AddServerRoute(it.id)) },
                             onRemoveRemote = viewModel::removeRemoteAddress,
                             onRemove = { viewModel.remove(it.id) },
+                            onLanguage = platform::setLanguage,
+                            onCredits = { nav.navigate(CreditsRoute) },
                             onPrivacy = { platform.openWebPage(resources.getString(R.string.privacy_url)) },
                             onLicenses = { nav.navigate(LicensesRoute) },
                             onBack = back(nav),
                         ),
+                    )
+                }
+                composable<CreditsRoute> {
+                    CreditsScreen(
+                        onProject = { platform.openWebPage(resources.getString(R.string.project_url)) },
+                        onLicenses = { nav.navigate(LicensesRoute) },
+                        onBack = back(nav),
                     )
                 }
                 composable<LicensesRoute> { LicensesScreen(back(nav)) }

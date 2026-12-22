@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
 package io.github.phil1998n.raidboard
 
 import android.content.Context
@@ -26,6 +30,8 @@ class AppFlowTest {
     @get:Rule val compose = createComposeRule()
 
     private object NoPlatform : Platform {
+        override val language = AppLanguage.SYSTEM
+        override fun setLanguage(language: AppLanguage) = Unit
         override val lockAvailable = true
         override fun openWebPage(url: String, private: Boolean) = true
         override fun protectScreen(protect: Boolean) = Unit

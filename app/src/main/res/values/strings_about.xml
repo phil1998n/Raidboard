@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="credits_author" translatable="false">Philipp Niebler</string>
+    <string name="project_url" translatable="false">https://github.com/phil1998n/Raidboard</string>
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_text">Raidboard speaks German, English and Spanish.</string>
+    <string name="credits">Credits</string>
+    <string name="credits_text">Who is behind Raidboard</string>
+    <string name="credits_role">Idea and development</string>
+    <string name="credits_project">Raidboard on GitHub</string>
+    <string name="credits_project_text">Source code, bug reports and ideas</string>
+    <string name="credits_copyright" translatable="false">© 2026 %1$s</string>
+    <string name="credits_license">Raidboard is free software under the GNU GPL 3.0 with additional terms. You may use it, change it and pass it on. These credits must be kept, and modified versions need their own name and icon.</string>
+    <string name="credits_warranty">There is no warranty, as far as the law allows.</string>
+    <string name="credits_thanks">Made possible by</string>
+    <string name="credits_thanks_text">Instrument Sans, Phosphor Icons, Simple Icons, Apollo Kotlin, OkHttp, Kotlin and Jetpack Compose. Thank you to everyone who works on them.</string>
+</resources>

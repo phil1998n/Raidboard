@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
 package io.github.phil1998n.raidboard.ui.screens.settings
 
 import androidx.compose.foundation.clickable
@@ -13,6 +17,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.phil1998n.raidboard.AppLanguage
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.store.AppData
 import io.github.phil1998n.raidboard.domain.Server
@@ -29,13 +34,23 @@ class SettingsActions(
     val onAddRemote: (Server) -> Unit,
     val onRemoveRemote: (Server) -> Unit,
     val onRemove: (Server) -> Unit,
+    val onLanguage: (AppLanguage) -> Unit,
+    val onCredits: () -> Unit,
     val onPrivacy: () -> Unit,
     val onLicenses: () -> Unit,
     val onBack: () -> Unit,
 )
 
 @Composable
-fun SettingsScreen(data: AppData, lockAvailable: Boolean, version: String, actions: SettingsActions, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    data: AppData,
+    lockAvailable: Boolean,
+    language: AppLanguage,
+    version: String,
+    actions: SettingsActions,
+    modifier: Modifier = Modifier,
+) {
+    var choosingLanguage by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Server?>(null) }
     ScreenList(modifier) {
         block("header") { SubpageHeader(stringResource(R.string.settings), actions.onBack) }
@@ -56,6 +71,16 @@ fun SettingsScreen(data: AppData, lockAvailable: Boolean, version: String, actio
                 SwitchRow(stringResource(R.string.setting_view_only), stringResource(R.string.setting_view_only_text), data.viewOnly, true, actions.onViewOnly)
             }
         }
+        block("language") {
+            RaidCard {
+                IconRow(
+                    stringResource(R.string.language), languageName(language),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { choosingLanguage = true },
+                    leading = { IconDisc(R.drawable.ic_translate) },
+                    trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
+            }
+        }
         block("about") {
             SectionTitle(stringResource(R.string.about), Modifier.padding(top = 8.dp, bottom = 14.dp))
             RaidCard {
@@ -65,6 +90,12 @@ fun SettingsScreen(data: AppData, lockAvailable: Boolean, version: String, actio
                 }
                 Muted(stringResource(R.string.license))
                 Muted(stringResource(R.string.disclaimer))
+                IconRow(
+                    stringResource(R.string.credits), stringResource(R.string.credits_text),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onCredits),
+                    leading = { IconDisc(R.drawable.ic_heart) },
+                    trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
                 IconRow(
                     stringResource(R.string.privacy), stringResource(R.string.privacy_text),
                     Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onPrivacy),
@@ -80,6 +111,7 @@ fun SettingsScreen(data: AppData, lockAvailable: Boolean, version: String, actio
             }
         }
     }
+    if (choosingLanguage) LanguageSheet(language, actions.onLanguage) { choosingLanguage = false }
     removing?.let { server ->
         ConfirmSheet(
             stringResource(R.string.remove_server_title, server.name), stringResource(R.string.remove_server_text),
@@ -140,7 +172,9 @@ private fun ServerRow(name: String, text: String, selected: Boolean, icon: Int, 
 fun LicensesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val resources = LocalResources.current
     val sections = remember(resources) {
-        resources.openRawResource(R.raw.licenses).bufferedReader().use { it.readText() }.split("\n\n")
+        listOf(R.raw.licenses, R.raw.gpl).flatMap { file ->
+            resources.openRawResource(file).bufferedReader().use { it.readText() }.split("\n\n")
+        }
     }
     ScreenList(modifier, gap = 12.dp) {
         block("header") { SubpageHeader(stringResource(R.string.licenses), onBack) }

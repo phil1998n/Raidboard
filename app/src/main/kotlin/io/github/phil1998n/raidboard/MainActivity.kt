@@ -1,7 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
 package io.github.phil1998n.raidboard
 
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -39,6 +44,13 @@ class LockState : ViewModel() {
 class MainActivity : FragmentActivity(), Platform {
     private val lock by viewModels<LockState>()
     private var screenProtected by mutableStateOf(false)
+
+    private val languages by lazy { LanguageStore(applicationContext) }
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        LanguageStore(base).override()?.let(::applyOverrideConfiguration)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +92,12 @@ class MainActivity : FragmentActivity(), Platform {
         super.onStart()
         val away = lock.stoppedAt?.let { SystemClock.elapsedRealtime() - it } ?: return
         if (away > LOCK_AFTER_MILLIS) lock.unlocked = false
+    }
+
+    override val language: AppLanguage get() = languages.current
+
+    override fun setLanguage(language: AppLanguage) {
+        if (languages.set(language)) recreate()
     }
 
     override val lockAvailable: Boolean
