@@ -201,7 +201,7 @@ class GraphQlUnraidApiTest {
         unraid.roles = """["ADMIN"]"""
         var viewOnly = true
         val connection =
-            ServerConnection(Server("s", "T", ServerAddress(unraid.url), apiKey = "secret-key"), this, { viewOnly }, api)
+            ServerConnection(Server("s", "T", ServerAddress(unraid.url), apiKey = "secret-key"), this, { viewOnly }, api = api)
         connection.refreshPermissions()
         assertTrue(connection.runAndWait(ServerAction.StopArray, this) is ApiFailure.MissingPermission)
         viewOnly = false
