@@ -263,4 +263,19 @@ class GraphQlUnraidApiTest {
         yield()
         assertEquals(1, unraid.operations.count { it == "ContainerRestart" })
     }
+
+    /** Der API-Schlüssel sagt über den Neustart nichts aus. Es zählt nur die Anmeldung als root. */
+    @Test fun restartNeedsTheRootSignInAndGoesOutOnce() = runBlocking {
+        var viewOnly = false
+        val connection =
+            ServerConnection(Server("s", "T", ServerAddress(unraid.url), apiKey = "secret-key"), this, { viewOnly }, api = api)
+        assertTrue(connection.runAndWait(ServerAction.RestartServer, this) is ApiFailure.SignInRequired)
+        connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = true)
+        viewOnly = true
+        assertTrue(connection.runAndWait(ServerAction.ShutDownServer, this) is ApiFailure.MissingPermission)
+        assertEquals(0, unraid.web.changes.size)
+        viewOnly = false
+        assertNull(connection.runAndWait(ServerAction.RestartServer, this))
+        assertEquals(listOf("/webGui/include/Boot.php" to mapOf("cmd" to "reboot")), unraid.web.changes.toList())
+    }
 }

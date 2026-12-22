@@ -57,8 +57,13 @@ class ServerConnection(
         if (action.target in runningTargets.getAndUpdate { it + action.target }) return
         scope.launch {
             val failure = try {
-                if (isViewOnly() || permissionState.value?.allows(action) != true) throw ApiFailure.MissingPermission()
-                api.run(action)
+                if (isViewOnly() || (action !is ServerAction.PowerAction && permissionState.value?.allows(action) != true)) throw ApiFailure.MissingPermission()
+                when {
+                    server.isDemo -> api.run(action)
+                    action == ServerAction.RestartServer -> web.reboot()
+                    action == ServerAction.ShutDownServer -> web.shutDown()
+                    else -> api.run(action)
+                }
                 null
             } catch (e: ApiFailure) {
                 e

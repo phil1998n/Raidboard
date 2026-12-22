@@ -11,7 +11,7 @@ data class Access(
 ) {
     enum class Hint { VIEW_ONLY, NO_PERMISSION, PERMISSIONS_UNKNOWN }
 
-    fun canControl(area: Area): Boolean = !viewOnly && permissions.data?.canUpdate?.contains(area) == true
+    fun canControl(area: Area): Boolean = !viewOnly && (area == Area.POWER || permissions.data?.canUpdate?.contains(area) == true)
     fun isRunning(target: String): Boolean = target in running
 
     /** Erklärung, warum in diesem Bereich Schaltflächen fehlen. */
