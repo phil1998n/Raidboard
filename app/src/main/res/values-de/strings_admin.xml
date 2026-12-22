@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fail_sign_in_required">Dafür musst du dich als root anmelden.</string>
+    <string name="fail_password_rejected">Das root-Passwort ist falsch. Nach drei falschen Versuchen sperrt Unraid die Anmeldung für 15 Minuten.</string>
+    <string name="fail_sign_in_blocked">Unraid hat die Anmeldung nach zu vielen falschen Versuchen gesperrt. Versuch es in 15 Minuten noch einmal.</string>
+    <string name="fail_password_unencrypted">Diese Verbindung ist nicht verschlüsselt. Bestätige, dass du das Passwort trotzdem senden willst.</string>
+    <string name="fail_changed_meanwhile">Die Einstellung wurde inzwischen woanders geändert. Es wurde nichts überschrieben. Lade neu und versuch es noch einmal.</string>
+    <string name="fail_not_applied">Der Server hat die Änderung nicht wie gewünscht übernommen. Prüf die aktuellen Werte.</string>
+    <string name="sign_in_title">Als root anmelden</string>
+    <string name="sign_in_text">Neustart, Freigaben und Einstellungen gehen nicht mit dem API-Schlüssel. Unraid verlangt dafür das root-Passwort.</string>
+    <string name="sign_in_unencrypted">Unverschlüsselt: Jeder in diesem Netz kann das Passwort mitlesen.</string>
+    <string name="root_password">root-Passwort</string>
+    <string name="remember_password">Passwort merken</string>
+    <string name="remember_password_text">Liegt verschlüsselt auf diesem Handy. Schalte dazu am besten die App-Sperre ein.</string>
+    <string name="sign_in">Anmelden</string>
+    <string name="sign_in_anyway">Unverschlüsselt anmelden</string>
+</resources>

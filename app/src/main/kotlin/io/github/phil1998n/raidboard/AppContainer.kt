@@ -38,7 +38,11 @@ class AppContainer(directory: File, cipher: SecretCipher) {
         scope.launch {
             store.data.filterNotNull().map { it.activeServer }.distinctUntilChanged().collect { server ->
                 val old = current.value
-                val next = server?.let { ServerConnection(it, scope, isViewOnly = { store.data.value?.viewOnly != false }, networkGeneration) }
+                val next = server?.let {
+                    ServerConnection(
+                        it, scope, isViewOnly = { store.data.value?.viewOnly != false }, networkGeneration, passwords = store.passwords(it.id),
+                    )
+                }
                 current.value = next
                 if (old != null) launch { old.closeWhenIdle() }
             }

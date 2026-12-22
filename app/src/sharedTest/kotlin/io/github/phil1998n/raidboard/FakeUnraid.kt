@@ -15,6 +15,7 @@ import okhttp3.WebSocketListener
 /** Nachgestellter Unraid-Server. Antwortet wie die GraphQL-API und merkt sich jede Anfrage. */
 class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     val server = MockWebServer()
+    val web = FakeWebGui()
     val operations = CopyOnWriteArrayList<String>()
     val keysSeen = CopyOnWriteArrayList<String?>()
     val answers = mutableMapOf<String, () -> MockResponse>()
@@ -27,6 +28,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.headers["Upgrade"] != null) return statsSocket()
+                if (request.url.encodedPath != "/graphql") return web.answer(request)
                 keysSeen += request.headers["x-api-key"]
                 val body = Json.parseToJsonElement(request.body!!.utf8()).jsonObject
                 val name = body["operationName"]?.jsonPrimitive?.content ?: "Probe"

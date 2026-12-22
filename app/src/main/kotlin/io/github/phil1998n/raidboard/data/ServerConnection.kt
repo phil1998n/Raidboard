@@ -2,11 +2,15 @@ package io.github.phil1998n.raidboard.data
 
 import io.github.phil1998n.raidboard.data.api.DemoUnraidApi
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.data.web.DemoWebAdmin
+import io.github.phil1998n.raidboard.data.web.PasswordStore
+import io.github.phil1998n.raidboard.data.web.WebSession
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Permissions
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.UnraidApi
+import io.github.phil1998n.raidboard.domain.WebAdmin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -30,7 +34,11 @@ class ServerConnection(
     private val isViewOnly: () -> Boolean = { false },
     networkGeneration: () -> Int = { 0 },
     val api: UnraidApi = if (server.isDemo) DemoUnraidApi() else GraphQlUnraidApi(server, networkGeneration),
+    passwords: PasswordStore = PasswordStore.None,
 ) {
+    /** Verwaltung über die Weboberfläche, mit eigener Anmeldung als root. */
+    val web: WebAdmin = if (api is GraphQlUnraidApi) WebSession(api::http, passwords, isViewOnly) else DemoWebAdmin(isViewOnly)
+
     private val permissionState = MutableStateFlow<Permissions?>(null)
     private val runningTargets = MutableStateFlow<Set<String>>(emptySet())
     private val resultFlow = MutableSharedFlow<ActionResult>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -68,6 +76,7 @@ class ServerConnection(
     /** Wartet laufende Aktionen ab, damit ein Serverwechsel sie nicht abbricht. */
     suspend fun closeWhenIdle() {
         running.first { it.isEmpty() }
+        (web as? WebSession)?.close()
         (api as? GraphQlUnraidApi)?.close()
     }
 }

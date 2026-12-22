@@ -1,6 +1,7 @@
 package io.github.phil1998n.raidboard.data.store
 
 import android.util.AtomicFile
+import io.github.phil1998n.raidboard.data.web.PasswordStore
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import java.io.File
@@ -22,6 +23,8 @@ data class AppData(
     val lockEnabled: Boolean = false,
     /** Blendet alle Aktionen aus, auch wenn der Schlüssel sie erlaubt. */
     val viewOnly: Boolean = false,
+    /** Server, für die ein root-Passwort gemerkt ist. */
+    val rememberedPasswords: Set<String> = emptySet(),
 ) {
     val activeServer: Server?
         get() = if (activeServerId == Server.DEMO_ID) Server.demo()
@@ -38,6 +41,7 @@ private data class StoredServer(
     val local: StoredAddress,
     val remote: StoredAddress? = null,
     @SerialName("key") val encryptedKey: String,
+    @SerialName("password") val encryptedPassword: String? = null,
 )
 
 @Serializable
@@ -48,7 +52,7 @@ private data class StoredData(
     val viewOnly: Boolean = false,
 )
 
-/** Server und Einstellungen in einer Datei. API-Schlüssel stehen darin nur verschlüsselt. */
+/** Server und Einstellungen in einer Datei. API-Schlüssel und Passwörter stehen darin nur verschlüsselt. */
 class AppStore(file: File, private val cipher: SecretCipher) {
     private val damaged = File(file.path + ".damaged")
     private val file = AtomicFile(file)
@@ -77,11 +81,12 @@ class AppStore(file: File, private val cipher: SecretCipher) {
     }
 
     suspend fun saveServer(server: Server, activate: Boolean = false) = update { old ->
-        val known = old.servers.firstOrNull { it.id == server.id }?.encryptedKey
+        val previous = old.servers.firstOrNull { it.id == server.id }
+        val known = previous?.encryptedKey
         val unchanged = known != null && state.value?.servers?.any { it.id == server.id && it.apiKey == server.apiKey } == true
         val key = (if (unchanged) known else server.apiKey?.let(cipher::encrypt) ?: known)
             ?: error("server without key")
-        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key)
+        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, previous?.encryptedPassword)
         val index = old.servers.indexOfFirst { it.id == server.id }
         old.copy(
             servers = if (index < 0) old.servers + entry else old.servers.toMutableList().also { it[index] = entry },
@@ -98,6 +103,21 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         }
         // Wer einen Server entfernt, erwartet, dass auch in der beiseitegelegten Datei kein Schlüssel bleibt.
         withContext(Dispatchers.IO) { damaged.delete() }
+    }
+
+    /** Das gemerkte root-Passwort steht bewusst nicht in [AppData]. */
+    fun passwords(serverId: String) = object : PasswordStore {
+        override suspend fun read(): String? = withContext(Dispatchers.IO) {
+            lock.withLock { stored.servers.firstOrNull { it.id == serverId }?.encryptedPassword }
+                ?.let { runCatching { cipher.decrypt(it) }.getOrNull() }
+        }
+
+        override suspend fun write(password: String?) {
+            if (password == null && state.value?.rememberedPasswords?.contains(serverId) != true) return
+            update { old ->
+                old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(encryptedPassword = password?.let(cipher::encrypt)) else it })
+            }
+        }
     }
 
     suspend fun activate(id: String?) = update { it.copy(active = id) }
@@ -141,5 +161,6 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         activeServerId = active,
         lockEnabled = lock,
         viewOnly = viewOnly,
+        rememberedPasswords = servers.filter { it.encryptedPassword != null }.map { it.id }.toSet(),
     )
 }

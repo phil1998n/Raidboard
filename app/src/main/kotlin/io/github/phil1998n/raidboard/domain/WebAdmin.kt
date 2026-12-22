@@ -1,0 +1,95 @@
+package io.github.phil1998n.raidboard.domain
+
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Verwaltung über die Weboberfläche von Unraid. Die API kann Freigaben nur lesen und den Server weder neu starten
+ * noch herunterfahren. Dafür braucht es die Anmeldung als root. Alle Funktionen werfen bei Fehlern [ApiFailure].
+ */
+interface WebAdmin {
+    /** Ob ohne neue Eingabe des Passworts gearbeitet werden kann. */
+    val signedIn: StateFlow<Boolean>
+
+    /** Die Adresse, an die das Passwort ginge. Die Oberfläche warnt damit vor unverschlüsselten Verbindungen. */
+    suspend fun address(): ServerAddress
+
+    /**
+     * Meldet als root an. Nach drei falschen Passwörtern sperrt Unraid die Anmeldung für 15 Minuten.
+     * [allowUnencrypted] ist das ausdrückliche Ja zu einer HTTP-Adresse. Gemerkt wird das Passwort nur bei HTTPS.
+     */
+    suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: Boolean = false)
+
+    /** Beendet die Sitzung und vergisst ein gemerktes Passwort. */
+    suspend fun signOut()
+
+    /** Neustart und Herunterfahren gehen genau einmal raus. Reißt die Verbindung ab, ist das Ergebnis unbekannt. */
+    suspend fun reboot()
+    suspend fun shutDown()
+
+    suspend fun share(name: String): ShareSettings
+
+    /** [original] ist der gelesene Stand, `null` legt eine neue Freigabe an. */
+    suspend fun saveShare(original: ShareSettings?, changed: ShareSettings)
+
+    /** `null`, wenn SMB auf dem Server aus ist. */
+    suspend fun shareExport(name: String): ShareExport?
+    suspend fun saveShareExport(name: String, original: ShareExport, changed: ShareExport)
+
+    /** Angemeldete Sitzung für die eingebettete Weboberfläche. */
+    suspend fun browserSession(): BrowserSession
+}
+
+class BrowserSession(val address: ServerAddress, val cookie: String) {
+    // Das Cookie ist so viel wert wie das Passwort.
+    override fun toString() = "BrowserSession(${address.url})"
+}
+
+enum class Allocation(val value: String) { HIGH_WATER("highwater"), FILL_UP("fillup"), MOST_FREE("mostfree") }
+
+/** Einstellungen einer Freigabe, wie Unraid sie speichert. */
+data class ShareSettings(
+    val name: String,
+    val comment: String = "",
+    /** `null`: Neue Dateien landen direkt auf dem Array. */
+    val primaryPool: String? = null,
+    val secondary: Secondary = Secondary.None,
+    /** Mover-Richtung: `true` verschiebt vom zweiten auf den ersten Speicher. */
+    val moverToPrimary: Boolean = false,
+    /** Mindestens frei zu haltender Platz in Kilobyte, so rechnet Unraid. */
+    val floorKilobytes: Long = 0,
+    val allocation: Allocation = Allocation.HIGH_WATER,
+    /** Leer: beliebig aufteilen. "0": nie von selbst. Sonst die Zahl der Ebenen, die aufgeteilt werden. */
+    val splitLevel: String = "",
+    /** Leer: alle Platten. */
+    val include: Set<String> = emptySet(),
+    val exclude: Set<String> = emptySet(),
+) {
+    sealed interface Secondary {
+        data object None : Secondary
+        data object Array : Secondary
+        data class Pool(val name: String) : Secondary
+    }
+
+    /** Nur dann verteilt Unraid Dateien auf Array-Platten. */
+    val usesArray: Boolean get() = primaryPool == null || secondary == Secondary.Array
+}
+
+/** Freigabe im Windows-Netzwerk (SMB). */
+data class ShareExport(
+    val mode: String,
+    val security: Security,
+    val caseSensitive: String,
+    val timeMachineLimit: String,
+) {
+    enum class Security(val value: String) { PUBLIC("public"), SECURE("secure"), PRIVATE("private") }
+
+    val visible: Boolean get() = mode != OFF && "h" !in mode
+    val enabled: Boolean get() = mode != OFF
+
+    /** Behält eine Time-Machine-Einstellung bei, die Raidboard nicht anzeigt. */
+    fun with(enabled: Boolean, hidden: Boolean) = copy(mode = if (!enabled) OFF else "e" + (if ("t" in mode) "t" else "") + (if (hidden) "h" else ""))
+
+    companion object {
+        const val OFF = "-"
+    }
+}
