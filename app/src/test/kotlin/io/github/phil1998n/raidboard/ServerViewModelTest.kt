@@ -1,0 +1,80 @@
+package io.github.phil1998n.raidboard
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.phil1998n.raidboard.domain.ApiFailure
+import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.domain.ServerAction
+import io.github.phil1998n.raidboard.domain.ServerAddress
+import io.github.phil1998n.raidboard.ui.state.ServerViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
+class ServerViewModelTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val first = FakeUnraid()
+    private val second = FakeUnraid()
+
+    @Before fun start() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        first.server.start()
+        second.server.start()
+    }
+
+    @After fun stop() {
+        first.close()
+        second.close()
+        Dispatchers.resetMain()
+    }
+
+    private suspend fun viewModel(): ServerViewModel {
+        val container = AppContainer(folder.root, ReversingCipher)
+        container.store.saveServer(Server("1", "Eins", ServerAddress(first.url), apiKey = "secret-key"), activate = true)
+        container.store.saveServer(Server("2", "Zwei", ServerAddress(second.url), apiKey = "secret-key"))
+        return ServerViewModel(container)
+    }
+
+    @Test fun summarisesAllServersAndKeepsFailuresApart() = runBlocking {
+        second.answers["Array"] = { FakeUnraid.error("kaputt", "INTERNAL_SERVER_ERROR") }
+        val model = viewModel()
+        val summaries = withTimeout(15_000) {
+            model.servers.first { all -> all.size == 2 && all.all { !it.system.isLoading && !it.storage.isLoading } }
+        }
+        assertEquals(listOf("Eins" to true, "Zwei" to false), summaries.map { it.name to it.active })
+        assertNotNull(summaries[0].storage.data)
+        assertTrue(summaries[1].storage.failure is ApiFailure.ServerError)
+        assertNotNull(summaries[1].system.data)
+    }
+
+    @Test fun confirmationCountsWhatTheArrayStopEnds() = runBlocking {
+        first.roles = """["ADMIN"]"""
+        val model = viewModel()
+        val watching = launch(Dispatchers.Default) { model.access.collect {} }
+        withTimeout(15_000) { model.access.first { it.permissions.data != null } }
+        model.request(ServerAction.StopArray)
+        val confirmation = withTimeout(15_000) { model.confirmation.first { it?.checking == false } }!!
+        assertEquals(1, confirmation.runningContainers)
+        assertEquals(1, confirmation.runningVms)
+        assertEquals(true, confirmation.parityActive)
+        assertEquals("ohne Bestätigung passiert nichts", "STARTED", first.arrayState)
+        model.confirm()
+        assertNull(withTimeout(15_000) { model.results.first() }.failure)
+        assertEquals("STOPPED", first.arrayState)
+        assertEquals("STARTED", second.arrayState)
+        watching.cancel()
+    }
+}

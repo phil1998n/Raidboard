@@ -31,6 +31,15 @@ data class OverviewUiState(
     val vms: Section<List<VirtualMachine>> = Section(),
 )
 
+/** Kurzfassung eines Servers, damit man auf der Übersicht zwischen allen blättern kann. */
+data class ServerSummary(
+    val serverId: String,
+    val name: String,
+    val active: Boolean,
+    val system: Section<SystemStatus> = Section(),
+    val storage: Section<StorageStatus> = Section(),
+)
+
 data class StorageUiState(
     val storage: Section<StorageStatus> = Section(),
     val shares: Section<List<Share>> = Section(),

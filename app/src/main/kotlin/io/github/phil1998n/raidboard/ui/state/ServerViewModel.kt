@@ -6,6 +6,7 @@ import io.github.phil1998n.raidboard.AppContainer
 import io.github.phil1998n.raidboard.data.ActionResult
 import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.data.ServerConnection
+import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.poll
 import io.github.phil1998n.raidboard.data.store.AppData
@@ -56,6 +57,19 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     val docker = combine(containers, access, ::DockerUiState).state(DockerUiState())
     val vmScreen = combine(vms, access, ::VmsUiState).state(VmsUiState())
     val notifications = combine(unreadList, archiveList, access, ::NotificationsUiState).state(NotificationsUiState())
+
+    /**
+     * Alle eingerichteten Server in fester Reihenfolge, dazu der Demo-Server, solange er aktiv ist.
+     * Nicht aktive Server werden nur gelesen und seltener abgefragt.
+     */
+    val servers: StateFlow<List<ServerSummary>> = app.filterNotNull()
+        .map { data -> data.servers + listOfNotNull(data.activeServer?.takeIf { it.isDemo }) to data.activeServer?.id }
+        .distinctUntilChanged()
+        .flatMapLatest { (all, activeId) ->
+            if (all.isEmpty()) flowOf(emptyList())
+            else combine(all.map { summary(it, it.id == activeId) }) { it.toList() }
+        }
+        .state(emptyList())
 
     init {
         viewModelScope.launch {
@@ -125,6 +139,23 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         val server = app.value?.activeServer?.takeUnless { it.isDemo } ?: return@edit
         fun ServerAddress.repinned() = if (url == address) copy(pinnedCertificate = certificate.sha256) else this
         container.store.saveServer(server.copy(local = server.local.repinned(), remote = server.remote?.repinned()))
+    }
+
+    private fun summary(server: Server, active: Boolean): Flow<ServerSummary> {
+        val empty = ServerSummary(server.id, server.name, active)
+        if (active) return combine(system, storage) { a, b -> empty.copy(system = a, storage = b) }
+        return flow {
+            val api = GraphQlUnraidApi(server)
+            try {
+                emitAll(
+                    combine(poll(30.seconds, refresh) { api.system() }, poll(30.seconds, refresh) { api.storage() }) { a, b ->
+                        empty.copy(system = a, storage = b)
+                    },
+                )
+            } finally {
+                api.close()
+            }
+        }
     }
 
     private fun edit(block: suspend () -> Unit) {
