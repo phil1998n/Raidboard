@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Installiert die verkleinerte Release-Fassung auf dem laufenden Emulator, öffnet die Demo und startet neu.
+# Installiert die verkleinerte Release-Fassung auf dem laufenden Emulator, öffnet die Demo, startet neu und richtet
+# danach einen nachgestellten Server ein. Nur so fällt auf, wenn das Verkleinern den Netzwerkcode beschädigt.
 set -euo pipefail
 
 apk=${1:?Pfad zur APK fehlt}
@@ -19,6 +20,15 @@ wait_for() {
   return 1
 }
 
+# Tippt auf das erste Element, dessen Text, Beschreibung oder Klasse so beginnt.
+tap() {
+  wait_for "=\"$1"
+  local bounds left top right bottom
+  bounds=$(grep -oE "(text|content-desc|class)=\"$1[^>]*bounds=\"[^\"]*\"" "$dump" | head -1 | grep -oE '[0-9]+' | tail -4 | xargs)
+  read -r left top right bottom <<<"$bounds"
+  adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+}
+
 # Android 8 meldet hier manchmal einen Fehler. Das Protokoll wird unten ohnehin nach dem Paket gefiltert.
 adb logcat -c || true
 # Der langsame Emulator meldet gern "System UI isn't responding" und verdeckt damit die App. Abstürze prüft das Ende.
@@ -27,9 +37,7 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb install -r "$apk"
 adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity"
 wait_for "Try the demo"
-bounds=$(grep -oE 'text="Try the demo[^"]*"[^>]*bounds="[^"]*"' "$dump" | head -1 | grep -oE '[0-9]+' | tail -4 | xargs)
-read -r left top right bottom <<<"$bounds"
-adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+tap "Try the demo"
 wait_for "Demo-Tower"
 adb exec-out screencap -p >smoke-release.png
 
@@ -37,6 +45,34 @@ adb exec-out screencap -p >smoke-release.png
 adb shell am force-stop "$package"
 adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity"
 wait_for "Demo-Tower"
+
+port_file=$(mktemp -u)
+SMOKE_SERVER=$port_file ./gradlew :app:testDebugUnitTest --tests '*SmokeServer*' --rerun --console=plain >smoke-server.log 2>&1 &
+server=$!
+trap 'rm -f "$port_file"; wait "$server" || true' EXIT
+for _ in $(seq 1 240); do
+  [ -s "$port_file" ] && break
+  sleep 1
+done
+[ -s "$port_file" ] || { tail -40 smoke-server.log >&2; exit 1; }
+
+adb shell pm clear "$package"
+adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity"
+tap "Connect server"
+tap "android.widget.EditText"
+# 10.0.2.2 ist aus Sicht des Emulators der Rechner, auf dem er läuft.
+adb shell input text "http://10.0.2.2:$(cat "$port_file")"
+adb shell input keyevent KEYCODE_ENTER
+tap "Connect anyway"
+tap "Paste an API key instead"
+tap "android.widget.EditText"
+adb shell input text "secret-key"
+adb shell input keyevent KEYCODE_ENTER
+wait_for "Tower"
+tap "Containers"
+# Kommt über den WebSocket, alles andere über einfache Abfragen.
+wait_for "7\.5"
+adb exec-out screencap -p >smoke-server.png
 
 if adb logcat -d -b crash | grep -q "$package"; then
   adb logcat -d -b crash >&2

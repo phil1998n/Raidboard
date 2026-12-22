@@ -42,7 +42,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Build
         run: |
-          ./gradlew assembleDebug assembleDebugAndroidTest assemblePreview --console=plain
+          ./gradlew assembleDebug assembleDebugAndroidTest assemblePreview compileDebugUnitTestKotlin --console=plain
       - name: Test on Android ${{ matrix.api-level }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
@@ -61,4 +61,6 @@ jobs:
           name: emulator-${{ matrix.api-level }}
           path: |
             smoke-release.png
+            smoke-server.png
+            smoke-server.log
             app/build/reports/androidTests/
