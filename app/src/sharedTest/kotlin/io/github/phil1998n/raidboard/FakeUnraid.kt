@@ -24,6 +24,8 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     val keysSeen = CopyOnWriteArrayList<String?>()
     val answers = mutableMapOf<String, () -> MockResponse>()
     private val sockets = CopyOnWriteArrayList<WebSocket>()
+    /** Die Verbindung steht, aber es kommt kein Messwert. */
+    @Volatile var silentStats = false
     var arrayState = "STARTED"
     var roles = """["VIEWER"]"""
     var permissions = "[]"
@@ -91,7 +93,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
                         val sent = message["payload"]?.jsonObject?.get("x-api-key")?.jsonPrimitive?.content
                         if (sent == key) webSocket.send("""{"type":"connection_ack"}""") else webSocket.close(4403, "Forbidden")
                     }
-                    "subscribe" -> webSocket.send(
+                    "subscribe" -> if (!silentStats) webSocket.send(
                         """{"id":${message["id"]},"type":"next","payload":{"data":{"dockerContainerStats":{"id":"server:\u001b[J\u001b[Hc1","cpuPercent":7.5,"memUsage":"1.5GiB / 62.7GiB","memPercent":2.4}}}}""",
                     )
                 }

@@ -10,11 +10,13 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.ui.navigation.Platform
 import io.github.phil1998n.raidboard.ui.navigation.RaidboardApp
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import kotlinx.coroutines.runBlocking
 import okhttp3.tls.HeldCertificate
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -106,11 +108,34 @@ class AppFlowTest {
         compose.onNodeWithText("Server herunterfahren?").assertExists()
     }
 
-    private fun openServerMenu() {
-        val button = hasContentDescription("Demo-Tower steuern")
+    /** Der API-Schlüssel darf hier nichts ändern. Der Neustart hängt allein an der Anmeldung als root. */
+    @Test fun signsInAsRootAndRestartsTheServer() = FakeUnraid().use { unraid ->
+        unraid.server.start()
+        container = AppContainer(folder.root, ReversingCipher)
+        runBlocking { container.store.saveServer(Server("s", "Tower", ServerAddress(unraid.url), apiKey = "secret-key"), activate = true) }
+        compose.setContent { RaidboardTheme { RaidboardApp(container, NoPlatform) } }
+        openServerMenu("Tower", "Verwaltungszugang einrichten")
+        compose.onNodeWithText("Verwaltungszugang einrichten").performClick()
+        waitFor("Unverschlüsselt anmelden")
+        compose.onNode(hasSetTextAction()).performTextInput(unraid.web.password)
+        compose.onNodeWithText("Unverschlüsselt anmelden").performScrollTo().performClick()
+        compose.waitUntilDoesNotExist(hasText("Unverschlüsselt anmelden"), 10_000)
+
+        openServerMenu("Tower", "Neu starten")
+        compose.onNodeWithText("Neu starten").performClick()
+        waitFor("Server neu starten?")
+        waitFor("wird beendet")
+        assertEquals(emptyList<Any>(), unraid.web.changes.toList())
+        compose.onNodeWithContentDescription("Zum Neustarten schieben").performTouchInput { swipeRight(startX = 40f, endX = right) }
+        compose.waitUntil(10_000) { unraid.web.changes.isNotEmpty() }
+        assertEquals(listOf("/webGui/include/Boot.php" to mapOf("cmd" to "reboot")), unraid.web.changes.toList())
+    }
+
+    private fun openServerMenu(server: String = "Demo-Tower", entry: String = "Neu starten") {
+        val button = hasContentDescription("$server steuern")
         compose.waitUntilAtLeastOneExists(button, 10_000)
         compose.onNode(button).performClick()
-        waitFor("Neu starten")
+        waitFor(entry)
     }
 
     private fun openStopSheet() {

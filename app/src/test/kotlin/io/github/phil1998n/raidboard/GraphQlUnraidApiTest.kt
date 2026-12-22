@@ -9,6 +9,7 @@ import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.domain.*
 import java.net.ServerSocket
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -86,6 +87,13 @@ class GraphQlUnraidApiTest {
         val map = ContainerStatsMap() + (id to stats)
         assertEquals(stats, map[container])
         assertNull("gestoppt heißt keine Werte", map[container.copy(state = ContainerState.STOPPED)])
+    }
+
+    @Test fun saysWhenTheServerSendsNoStats() {
+        unraid.silentStats = true
+        val impatient = GraphQlUnraidApi(Server("s", "T", ServerAddress(unraid.url), apiKey = "secret-key"), statsTimeout = 500.milliseconds)
+        assertFails<ApiFailure.NoStats> { impatient.containerStats().first() }
+        impatient.close()
     }
 
     @Test fun storageNeverUsesTheDisksQuery() {
