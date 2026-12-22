@@ -21,6 +21,9 @@ wait_for() {
 
 # Android 8 meldet hier manchmal einen Fehler. Das Protokoll wird unten ohnehin nach dem Paket gefiltert.
 adb logcat -c || true
+# Der langsame Emulator meldet gern "System UI isn't responding" und verdeckt damit die App. Abstürze prüft das Ende.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb install -r "$apk"
 adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity"
 wait_for "Try the demo"
