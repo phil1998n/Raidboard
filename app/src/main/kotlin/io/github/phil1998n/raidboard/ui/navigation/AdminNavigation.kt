@@ -25,6 +25,7 @@ import io.github.phil1998n.raidboard.domain.TerminalTarget
 import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.admin.*
 import io.github.phil1998n.raidboard.ui.state.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -157,7 +158,8 @@ private val ApiFailure?.needsSignIn get() = this is ApiFailure.SignInRequired ||
 @Composable
 private fun ShareEditor(context: AdminContext, connection: ServerConnection, name: String?) {
     val viewModel = viewModel(key = "share") { ShareViewModel(connection, name) }
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    // Sofort, damit bei schnellem Tippen keine Zeichen verloren gehen.
+    val state by viewModel.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val nav = context.nav
     val back = leave(nav)
     val resources = LocalResources.current

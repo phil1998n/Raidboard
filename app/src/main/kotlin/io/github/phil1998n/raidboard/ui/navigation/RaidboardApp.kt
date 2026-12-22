@@ -60,6 +60,7 @@ import io.github.phil1998n.raidboard.ui.state.AddServerUiState
 import io.github.phil1998n.raidboard.ui.state.AddServerViewModel
 import io.github.phil1998n.raidboard.ui.state.ServerViewModel
 import io.github.phil1998n.raidboard.ui.theme.Raid
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -331,7 +332,8 @@ private fun AddServer(
     val doneText = stringResource(R.string.key_browser_done)
     val noBrowser = stringResource(R.string.no_browser)
     val viewModel = viewModel { AddServerViewModel(container, extendServerId, doneText) }
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Sofort statt erst mit dem nächsten Durchlauf, sonst gehen bei schnellem Tippen Zeichen verloren.
+    val state by viewModel.uiState.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     var browserMissing by remember { mutableIntStateOf(0) }
 
     val showsKey = state.step is io.github.phil1998n.raidboard.ui.state.AddServerUiState.Step.Key

@@ -29,6 +29,13 @@ tap() {
   adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
 }
 
+# Tippt in das Eingabefeld und schickt ab. Vorher muss alles angekommen sein, die App darf keine Zeichen verlieren.
+enter() {
+  adb shell input text "$1"
+  wait_for "=\"$1\""
+  adb shell input keyevent KEYCODE_ENTER
+}
+
 # Android 8 meldet hier manchmal einen Fehler. Das Protokoll wird unten ohnehin nach dem Paket gefiltert.
 adb logcat -c || true
 # Der langsame Emulator meldet gern "System UI isn't responding" und verdeckt damit die App. Abstürze prüft das Ende.
@@ -67,8 +74,7 @@ tap "Connect server"
 tap "android.widget.EditText"
 read -r api_port ssh_port <"$port_file"
 # 10.0.2.2 ist aus Sicht des Emulators der Rechner, auf dem er läuft.
-adb shell input text "http://10.0.2.2:$api_port"
-adb shell input keyevent KEYCODE_ENTER
+enter "http://10.0.2.2:$api_port"
 tap "Connect anyway"
 tap "Paste an API key instead"
 tap "android.widget.EditText"
@@ -85,8 +91,7 @@ tap "Terminal"
 wait_for "=\"SSH port"
 tap "android.widget.EditText"
 adb shell input keyevent KEYCODE_MOVE_END KEYCODE_DEL KEYCODE_DEL
-adb shell input text "$ssh_port"
-adb shell input keyevent KEYCODE_ENTER
+enter "$ssh_port"
 tap "Fingerprint matches"
 wait_for "=\"Sign in over SSH"
 tap "android.widget.EditText"
