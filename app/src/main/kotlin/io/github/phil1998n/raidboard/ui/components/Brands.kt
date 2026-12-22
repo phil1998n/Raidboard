@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
 package io.github.phil1998n.raidboard.ui.components
 
 import androidx.annotation.DrawableRes
@@ -47,7 +51,6 @@ private val brands = listOf(
     Brand(R.drawable.logo_uptimekuma, Color(0xFF41A064), listOf("uptimekuma")),
     Brand(R.drawable.logo_authentik, Color(0xFFFD4B2D), listOf("authentik")),
     Brand(R.drawable.logo_authelia, Color(0xFF113155), listOf("authelia")),
-    Brand(R.drawable.logo_keycloak, Color(0xFF4D4D4D), listOf("keycloak")),
     Brand(R.drawable.logo_owncloud, Color(0xFF041E42), listOf("owncloud")),
     Brand(R.drawable.logo_seafile, Color(0xFFCE7A00), listOf("seafile")),
     Brand(R.drawable.logo_vaultwarden, Color(0xFF2A2A2A), listOf("vaultwarden")),
@@ -61,7 +64,6 @@ private val brands = listOf(
     Brand(R.drawable.logo_ubuntu, Color(0xFFE95420), listOf("ubuntu"), systemOnly = true),
     Brand(R.drawable.logo_debian, Color(0xFFA81D33), listOf("debian"), systemOnly = true),
     Brand(R.drawable.logo_archlinux, Color(0xFF1793D1), listOf("archlinux", "arch"), systemOnly = true),
-    Brand(R.drawable.logo_fedora, Color(0xFF4891C4), listOf("fedora"), systemOnly = true),
     Brand(R.drawable.logo_almalinux, Color(0xFF2A2A2A), listOf("almalinux"), systemOnly = true),
     Brand(R.drawable.logo_rockylinux, Color(0xFF0D9D6D), listOf("rockylinux"), systemOnly = true),
     Brand(R.drawable.logo_alpinelinux, Color(0xFF0D597F), listOf("alpinelinux"), systemOnly = true),
@@ -83,7 +85,6 @@ private val brands = listOf(
     Brand(R.drawable.logo_mariadb, Color(0xFF003545), listOf("mariadb")),
     Brand(R.drawable.logo_paperlessngx, Color(0xFF17541F), listOf("paperlessngx", "paperless")),
     Brand(R.drawable.logo_frigate, Color(0xFF2A2A2A), listOf("frigate")),
-    Brand(R.drawable.logo_windows, Color(0xFF0067B8), listOf("windows", "win11", "win10"), systemOnly = true),
 )
 
 private fun String.plain() = lowercase().filter(Char::isLetterOrDigit)

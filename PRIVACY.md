@@ -1,6 +1,6 @@
 # Privacy policy for Raidboard
 
-[Deutsch](#datenschutzerklärung-für-raidboard) · Last updated: 22 December 2026
+[Deutsch](#datenschutzerklärung-für-raidboard) · [Español](#política-de-privacidad-de-raidboard) · Last updated: 22 December 2026
 
 Raidboard is a free, open source Android app for Unraid® servers, published by the GitHub user
 [phil1998n](https://github.com/phil1998n). This policy covers the app `io.github.phil1998n.raidboard`.
@@ -99,3 +99,57 @@ API-Schlüssel nicht: Lösche ihn auf deinem Server unter *Settings → Manageme
 Fragen zum Datenschutz: Erstelle ein [Issue](https://github.com/phil1998n/Raidboard/issues). Issues sind öffentlich,
 bitte veröffentliche dort keine API-Schlüssel, Adressen oder Protokolle. Sicherheitsprobleme meldest du wie in
 [SECURITY.md](SECURITY.md) beschrieben.
+
+---
+
+# Política de privacidad de Raidboard
+
+Última actualización: 22 de diciembre de 2026
+
+Raidboard es una app de Android gratuita y de código abierto para servidores Unraid®, publicada por el usuario de GitHub
+[phil1998n](https://github.com/phil1998n). Esta política se aplica a la app `io.github.phil1998n.raidboard`.
+
+**En resumen: la app solo se comunica con los servidores que tú añades. El desarrollador no recibe ningún dato de ella.**
+
+## Qué procesa la app
+
+| Datos | Finalidad | Dónde se guardan |
+| --- | --- | --- |
+| Direcciones y nombres de los servidores, huellas de los certificados confirmados | Conectar con tu servidor | En el almacenamiento privado de la app en tu teléfono |
+| Clave de API de cada servidor | Iniciar sesión en la API de Unraid | En tu teléfono, cifrada con una clave de Android Keystore |
+| Ajustes como el bloqueo de la app y «Solo ver» | Funcionamiento de la app | En el almacenamiento privado de la app en tu teléfono |
+| Estado, discos, recursos compartidos, contenedores, registros de contenedores, máquinas virtuales y avisos de tu servidor | Mostrártelos | Solo en la memoria, no se guardan |
+
+El bloqueo de la app usa el diálogo del sistema Android. La app nunca recibe tu huella, tus datos faciales ni tu PIN.
+
+## Quién recibe datos
+
+- Tu propio servidor recibe las solicitudes de la app junto con la clave de API. Si usas una dirección `http` sin cifrar,
+  otras personas en la misma red pueden leer estos datos.
+- Cuando autorizas el acceso o abres la interfaz web de un contenedor, la página se abre en tu navegador. Allí se aplica
+  la política de privacidad del navegador.
+- Nadie más. La app no contiene publicidad, análisis, informes de fallos ni rastreo, y el desarrollador no gestiona
+  ningún servidor para ella.
+
+Si instalas la app desde una tienda de aplicaciones, esa tienda procesa datos según sus propias normas, por ejemplo
+Google Play.
+
+## Permisos
+
+- **Internet** y **estado de la red**: conectar con tu servidor y detectar cambios de red.
+- **Biometría**: bloqueo opcional de la app.
+- **Ocultar ventanas superpuestas**: impide que otras apps tapen las preguntas de confirmación.
+
+## Conservación y eliminación
+
+Los datos permanecen en tu teléfono hasta que elimines el servidor en los ajustes, borres los datos de la app o la
+desinstales. No se incluyen en las copias de seguridad en la nube ni en la transferencia a otro dispositivo. Si el
+archivo de ajustes está dañado, la app conserva una copia (con las claves cifradas) hasta que elimines un servidor,
+borres los datos de la app o la desinstales. Eliminar un servidor en la app no revoca su clave de API: elimínala en tu
+servidor, en *Settings → Management Access → API Keys*.
+
+## Contacto
+
+Preguntas sobre privacidad: abre un [issue](https://github.com/phil1998n/Raidboard/issues). Los issues son públicos, así
+que no publiques allí claves de API, direcciones ni registros. Los problemas de seguridad se comunican como se describe
+en [SECURITY.md](SECURITY.md).
