@@ -77,9 +77,11 @@ android {
         buildConfig = true
     }
     androidResources {
-        localeFilters += listOf("en", "de")
+        localeFilters += listOf("en", "de", "es")
         generateLocaleConfig = true
     }
+    // Sonst lädt der Play Store nur die Systemsprache, und die Sprachauswahl in der App liefe ins Leere.
+    bundle.language.enableSplit = false
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all { it.maxParallelForks = 2 }

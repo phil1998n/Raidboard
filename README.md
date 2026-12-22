@@ -1,9 +1,13 @@
+<img src="docs/icon.png" width="96" alt="">
+
 # Raidboard
 
-Android app for Unraid® servers: storage, Docker containers, virtual machines and notifications.
-Free, open source, no account, no tracking. English and German.
+English · [Deutsch](README.de.md) · [Español](README.es.md)
 
-> Early development. Not yet tested against a real server. Raidboard is an independent project and is not
+Android app for Unraid® servers: storage, Docker containers, virtual machines and notifications.
+Free, open source, no account, no tracking. The app speaks English, German and Spanish.
+
+> Early development, tested so far with Unraid 7.4.1. Raidboard is an independent project and is not
 > made or endorsed by Lime Technology, Inc. Unraid® is a registered trademark of Lime Technology, Inc.
 
 ## Requirements
@@ -51,11 +55,26 @@ JDK 21 and the Android SDK are required.
 
 - Font: [Instrument Sans](https://github.com/Instrument/instrument-sans), OFL 1.1
 - Icons: [Phosphor](https://phosphoricons.com), MIT
-- Program logos: [Simple Icons](https://simpleicons.org), CC0. The logos are trademarks of their owners.
+- Program logos: [Simple Icons](https://simpleicons.org), mostly CC0, a few with their own license. The logos are trademarks of their owners.
 - 3D images: rendered for this project
 
 License texts are in `licenses/` and in the app under Settings, Licenses.
 
+## Credits
+
+Idea and development: **Philipp Niebler** ([phil1998n](https://github.com/phil1998n))
+
+If you like Raidboard, you can support its development on [Ko-fi](https://ko-fi.com/phil1998n). It is voluntary
+and unlocks nothing: every feature is free.
+
 ## License
 
-[GPL-3.0](LICENSE)
+Copyright (C) 2026 Philipp Niebler. Raidboard is licensed under the [GNU GPL 3.0](LICENSE) with
+[additional terms](ADDITIONAL-TERMS.md). In short:
+
+- You may use, study, change and share Raidboard, also commercially.
+- If you distribute it, changed or not, you must provide the complete source code under the same license.
+- The credits must stay, in the source and in the app.
+- Modified versions must be marked as changed and need their own name, icon and application ID.
+
+The license texts are binding, not this summary.
