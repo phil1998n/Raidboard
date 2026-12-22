@@ -1,7 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Platzhalter, bis das endgültige Symbol entworfen ist. -->
+<!-- Ein R aus einer Laufwerksscheibe: Stamm, Scheibe mit Nabe und Lesearm. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#1C1B1B" android:pathData="M34,36h40v10h-40z M34,49h40v10h-40z M34,62h40v10h-40z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M41 47 V74"
+        android:strokeColor="#1C1B1B"
+        android:strokeLineCap="round"
+        android:strokeWidth="9" />
+    <path
+        android:pathData="M56.5 47 m-15.5 0 a15.5 15.5 0 1 0 31 0 a15.5 15.5 0 1 0 -31 0"
+        android:strokeColor="#1C1B1B"
+        android:strokeWidth="9" />
+    <path
+        android:pathData="M62 61.5 L70 74"
+        android:strokeColor="#1C1B1B"
+        android:strokeLineCap="round"
+        android:strokeWidth="9" />
+    <path
+        android:fillColor="#1C1B1B"
+        android:pathData="M56.5 47 m-4.5 0 a4.5 4.5 0 1 0 9 0 a4.5 4.5 0 1 0 -9 0" />
 </vector>

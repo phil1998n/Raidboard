@@ -106,9 +106,9 @@ class DeviceTest {
         runBlocking { container.store.activate(null) }
         waitFor(string(R.string.welcome_demo))
         compose.onNodeWithText(string(R.string.welcome_demo)).performClick()
-        waitFor(string(R.string.array_started))
+        waitFor(string(R.string.hero_free))
         compose.activityRule.scenario.recreate()
-        waitFor(string(R.string.array_started))
+        waitFor(string(R.string.hero_free))
         assertNull(container.store.data.value!!.servers.firstOrNull())
     }
 }

@@ -1,25 +1,20 @@
 package io.github.phil1998n.raidboard.ui.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.ViewInAr
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -35,23 +30,28 @@ import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
-import io.github.phil1998n.raidboard.ui.components.ActionConfirmation
-import io.github.phil1998n.raidboard.ui.components.CertificateDetails
-import io.github.phil1998n.raidboard.ui.components.text
+import io.github.phil1998n.raidboard.ui.components.*
+import io.github.phil1998n.raidboard.ui.screens.docker.ContainerActions
 import io.github.phil1998n.raidboard.ui.screens.docker.ContainerScreen
 import io.github.phil1998n.raidboard.ui.screens.docker.DockerScreen
+import io.github.phil1998n.raidboard.ui.screens.docker.LogScreen
 import io.github.phil1998n.raidboard.ui.screens.notifications.NotificationsScreen
+import io.github.phil1998n.raidboard.ui.screens.overview.OverviewActions
 import io.github.phil1998n.raidboard.ui.screens.overview.OverviewScreen
+import io.github.phil1998n.raidboard.ui.screens.settings.LicensesScreen
 import io.github.phil1998n.raidboard.ui.screens.settings.ServerSheet
 import io.github.phil1998n.raidboard.ui.screens.settings.SettingsActions
 import io.github.phil1998n.raidboard.ui.screens.settings.SettingsScreen
 import io.github.phil1998n.raidboard.ui.screens.setup.AddServerActions
 import io.github.phil1998n.raidboard.ui.screens.setup.AddServerScreen
 import io.github.phil1998n.raidboard.ui.screens.setup.WelcomeScreen
+import io.github.phil1998n.raidboard.ui.screens.storage.DiskScreen
 import io.github.phil1998n.raidboard.ui.screens.storage.StorageScreen
 import io.github.phil1998n.raidboard.ui.screens.vms.VmsScreen
+import io.github.phil1998n.raidboard.ui.state.AddServerUiState
 import io.github.phil1998n.raidboard.ui.state.AddServerViewModel
 import io.github.phil1998n.raidboard.ui.state.ServerViewModel
+import io.github.phil1998n.raidboard.ui.theme.Raid
 import kotlinx.serialization.Serializable
 
 @Serializable data object OverviewRoute
@@ -60,16 +60,17 @@ import kotlinx.serialization.Serializable
 @Serializable data object VmsRoute
 @Serializable data object NotificationsRoute
 @Serializable data object SettingsRoute
+@Serializable data object LicensesRoute
+@Serializable data class DiskRoute(val id: String)
 @Serializable data class ContainerRoute(val id: String, val name: String)
+@Serializable data class LogRoute(val id: String, val name: String)
 @Serializable data class AddServerRoute(val extendServerId: String? = null)
 
-private data class Tab(val route: Any, val label: Int, val icon: ImageVector)
-
 private val tabs = listOf(
-    Tab(OverviewRoute, R.string.nav_overview, Icons.Outlined.Dashboard),
-    Tab(StorageRoute, R.string.nav_storage, Icons.Outlined.Storage),
-    Tab(DockerRoute, R.string.nav_docker, Icons.Outlined.ViewInAr),
-    Tab(VmsRoute, R.string.nav_vms, Icons.Outlined.Computer),
+    Tab(OverviewRoute, R.string.nav_overview, R.drawable.ic_house),
+    Tab(StorageRoute, R.string.nav_storage, R.drawable.ic_hard_drives),
+    Tab(DockerRoute, R.string.nav_docker, R.drawable.ic_cube),
+    Tab(VmsRoute, R.string.nav_vms, R.drawable.ic_desktop),
 )
 
 /** Was nur die Activity kann. */
@@ -86,7 +87,6 @@ interface Platform {
     fun confirmLockChange(onConfirmed: () -> Unit)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RaidboardApp(container: AppContainer, platform: Platform) {
     val viewModel = viewModel { ServerViewModel(container) }
@@ -106,71 +106,35 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
         }
     }
 
-    val onTab = tabs.any { destination?.hasRoute(it.route::class) == true }
     val server = data.activeServer
-    Scaffold(
-        topBar = {
-            when {
-                onTab && server == null -> Unit
-                onTab && server != null -> ServerBar(viewModel, server, { sheetOpen = true }) { nav.navigate(NotificationsRoute) }
-                destination != null -> TopAppBar(
-                    title = {
-                        Text(
-                            when {
-                                destination.hasRoute<ContainerRoute>() -> entry?.toRoute<ContainerRoute>()?.name.orEmpty()
-                                destination.hasRoute<SettingsRoute>() -> stringResource(R.string.settings)
-                                destination.hasRoute<NotificationsRoute>() -> stringResource(R.string.notifications)
-                                entry?.takeIf { destination.hasRoute<AddServerRoute>() }
-                                    ?.toRoute<AddServerRoute>()?.extendServerId != null -> stringResource(R.string.add_remote_title)
-                                else -> stringResource(R.string.add_title)
-                            },
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton({ nav.popBackStack() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                        }
-                    },
-                )
-            }
-        },
-        bottomBar = {
-            if (onTab && server != null) NavigationBar {
-                tabs.forEach { tab ->
-                    NavigationBarItem(
-                        selected = destination?.hasRoute(tab.route::class) == true,
-                        onClick = { nav.openTab(tab.route) },
-                        icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(stringResource(tab.label)) },
-                    )
-                }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        Box(Modifier.padding(padding)) {
-            NavHost(nav, startDestination = OverviewRoute) {
+    val showNavigation = server != null && tabs.any { destination?.hasRoute(it.route::class) == true }
+    Box(Modifier.fillMaxSize().background(Raid.colors.background)) {
+        CompositionLocalProvider(
+            LocalNavigationSpace provides if (showNavigation) NavigationSpace else 0.dp,
+            LocalContentColor provides Raid.colors.text,
+        ) {
+            NavHost(
+                nav, startDestination = OverviewRoute,
+                enterTransition = { fadeIn() }, exitTransition = { fadeOut() },
+            ) {
                 composable<OverviewRoute> {
                     if (server == null) {
-                        WelcomeScreen(
-                            onAdd = { nav.navigate(AddServerRoute()) },
-                            onDemo = { viewModel.activate(Server.DEMO_ID) },
-                        )
+                        WelcomeScreen(onAdd = { nav.navigate(AddServerRoute()) }, onDemo = { viewModel.activate(Server.DEMO_ID) })
                     } else {
-                        val state by viewModel.overview.collectAsStateWithLifecycle()
-                        OverviewScreen(state, viewModel::refresh, { certificateFailure = it })
+                        Overview(viewModel, server, nav, { sheetOpen = true }, { certificateFailure = it })
                     }
                 }
                 composable<StorageRoute> {
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
-                    StorageScreen(state, viewModel::request, viewModel::refresh, { certificateFailure = it })
+                    StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it })
+                }
+                composable<DiskRoute> { backStack ->
+                    val state by viewModel.storageScreen.collectAsStateWithLifecycle()
+                    DiskScreen(state, backStack.toRoute<DiskRoute>().id, back(nav), viewModel::refresh, { certificateFailure = it })
                 }
                 composable<DockerRoute> {
                     val state by viewModel.docker.collectAsStateWithLifecycle()
-                    DockerScreen(
-                        state, { id -> nav.navigate(ContainerRoute(id, state.containers.data?.find { it.id == id }?.name.orEmpty())) },
-                        viewModel::request, viewModel::refresh, { certificateFailure = it },
-                    )
+                    DockerScreen(state, { nav.navigate(ContainerRoute(it.id, it.name)) }, viewModel::request, viewModel::refresh, { certificateFailure = it })
                 }
                 composable<VmsRoute> {
                     val state by viewModel.vmScreen.collectAsStateWithLifecycle()
@@ -178,15 +142,32 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 composable<NotificationsRoute> {
                     val state by viewModel.notifications.collectAsStateWithLifecycle()
-                    NotificationsScreen(state, viewModel::request, viewModel::refresh)
+                    NotificationsScreen(state, viewModel::request, back(nav), viewModel::refresh, { certificateFailure = it })
                 }
                 composable<ContainerRoute> { backStack ->
-                    val id = backStack.toRoute<ContainerRoute>().id
-                    val flow = remember(id) { viewModel.containerDetail(id) }
+                    val route = backStack.toRoute<ContainerRoute>()
+                    val flow = remember(route.id) { viewModel.containerDetail(route.id) }
                     val state by flow.collectAsStateWithLifecycle(null)
+                    val onBack = back(nav)
                     state?.let {
-                        ContainerScreen(it, viewModel::request, { url -> platform.openWebPage(url) }, viewModel::refresh)
+                        ContainerScreen(
+                            it, route.name,
+                            ContainerActions(
+                                onAction = viewModel::request,
+                                onOpenWebUi = { url -> platform.openWebPage(url) },
+                                onLog = { nav.navigate(LogRoute(route.id, route.name)) },
+                                onBack = onBack,
+                                onRetry = viewModel::refresh,
+                            ),
+                        )
                     }
+                }
+                composable<LogRoute> { backStack ->
+                    val route = backStack.toRoute<LogRoute>()
+                    val flow = remember(route.id) { viewModel.containerDetail(route.id) }
+                    val state by flow.collectAsStateWithLifecycle(null)
+                    val onBack = back(nav)
+                    state?.let { LogScreen(it, route.name, onBack, viewModel::refresh) }
                 }
                 composable<SettingsRoute> {
                     SettingsScreen(
@@ -194,17 +175,30 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                         SettingsActions(
                             onLock = { enabled -> platform.confirmLockChange { viewModel.setLockEnabled(enabled) } },
                             onViewOnly = viewModel::setViewOnly,
+                            onAdd = { nav.navigate(AddServerRoute()) },
                             onAddRemote = { nav.navigate(AddServerRoute(it.id)) },
                             onRemoveRemote = viewModel::removeRemoteAddress,
                             onRemove = { viewModel.remove(it.id) },
+                            onPrivacy = { platform.openWebPage(resources.getString(R.string.privacy_url)) },
+                            onLicenses = { nav.navigate(LicensesRoute) },
+                            onBack = back(nav),
                         ),
                     )
                 }
+                composable<LicensesRoute> { LicensesScreen(back(nav)) }
                 composable<AddServerRoute> { backStack ->
                     AddServer(container, platform, backStack.toRoute<AddServerRoute>().extendServerId, nav, snackbar)
                 }
             }
         }
+        if (showNavigation) FloatingNavigation(
+            tabs, { destination?.hasRoute(it.route::class) == true }, { nav.openTab(it.route) }, Modifier.align(Alignment.BottomCenter),
+        )
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                .padding(bottom = if (showNavigation) NavigationSpace else 0.dp),
+        )
     }
 
     if (sheetOpen) {
@@ -217,12 +211,16 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
         )
     }
     viewModel.confirmation.collectAsStateWithLifecycle().value?.let {
-        ActionConfirmation(it, viewModel::confirm, viewModel::dismissConfirmation)
+        ActionConfirmation(it, it.serverName, viewModel::confirm, viewModel::dismissConfirmation)
     }
     certificateFailure?.let { failure ->
-        CertificateDialog(failure, viewModel) { certificateFailure = null }
+        CertificateSheet(failure, viewModel) { certificateFailure = null }
     }
 }
+
+/** Ignoriert Doppeltippen während des Übergangs, sonst wäre am Ende gar kein Screen mehr offen. */
+@Composable
+private fun back(nav: NavController): () -> Unit = dropUnlessResumed { nav.popBackStack() }
 
 private fun NavController.openTab(route: Any) = navigate(route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
@@ -230,51 +228,52 @@ private fun NavController.openTab(route: Any) = navigate(route) {
     restoreState = true
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ServerBar(viewModel: ServerViewModel, server: Server, onSwitch: () -> Unit, onNotifications: () -> Unit) {
+private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavController, onSwitch: () -> Unit, onCheckCertificate: (ApiFailure) -> Unit) {
+    val state by viewModel.overview.collectAsStateWithLifecycle()
+    val servers by viewModel.servers.collectAsStateWithLifecycle()
     val unread by viewModel.unreadCounts.collectAsStateWithLifecycle()
-    TopAppBar(
-        title = {
-            TextButton(onSwitch) {
-                Text(server.name, style = MaterialTheme.typography.titleLarge)
-                Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.switch_server))
-            }
-        },
-        actions = {
-            // Veraltete Zahlen erscheinen nicht als Abzeichen.
-            val count = unread.takeUnless(Section<*>::isStale)?.data?.total ?: 0
-            val description = if (count > 0) stringResource(R.string.unread_count, count) else stringResource(R.string.notifications)
-            IconButton(onNotifications, Modifier.semantics { contentDescription = description }) {
-                BadgedBox({ if (count > 0) Badge { Text(count.toString()) } }) {
-                    Icon(Icons.Outlined.Notifications, contentDescription = null)
-                }
-            }
-        },
+    OverviewScreen(
+        server, servers, state,
+        // Veraltete Zahlen erscheinen nicht als Punkt an der Glocke.
+        unread.takeUnless(Section<*>::isStale)?.data?.total ?: 0,
+        OverviewActions(
+            onSwitchServer = onSwitch,
+            onSelectServer = viewModel::activate,
+            onNotifications = { nav.navigate(NotificationsRoute) },
+            onSettings = { nav.navigate(SettingsRoute) },
+            onStorage = { nav.openTab(StorageRoute) },
+            onDisk = { nav.navigate(DiskRoute(it.id)) },
+            onContainers = { nav.openTab(DockerRoute) },
+            onVms = { nav.openTab(VmsRoute) },
+            onRetry = viewModel::refresh,
+            onCheckCertificate = onCheckCertificate,
+        ),
     )
 }
 
 @Composable
-private fun CertificateDialog(failure: ApiFailure, viewModel: ServerViewModel, onClose: () -> Unit) {
+private fun CertificateSheet(failure: ApiFailure, viewModel: ServerViewModel, onClose: () -> Unit) {
     val (address, certificate) = when (failure) {
         is ApiFailure.CertificateChanged -> failure.address to failure.certificate
         is ApiFailure.CertificateUntrusted -> failure.address to failure.certificate
         else -> return
     }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.cert_title)) },
-        text = {
-            androidx.compose.foundation.layout.Column {
-                Text(stringResource(if (failure is ApiFailure.CertificateChanged) R.string.cert_changed_text else R.string.cert_text))
-                CertificateDetails(address, certificate)
-            }
-        },
-        confirmButton = {
-            TextButton({ viewModel.trustCertificate(address, certificate); onClose() }) { Text(stringResource(R.string.cert_trust)) }
-        },
-        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
-    )
+    val changed = failure is ApiFailure.CertificateChanged
+    FloatingSheet(onClose) { close ->
+        SheetTitle(
+            stringResource(if (changed) R.string.cert_changed_title else R.string.cert_title),
+            stringResource(if (changed) R.string.cert_changed_text else R.string.cert_text),
+        )
+        CertificateDetails(address, certificate)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PillButton(
+                stringResource(R.string.cert_trust), { close { viewModel.trustCertificate(address, certificate); onClose() } },
+                icon = R.drawable.ic_shield_check,
+            )
+            QuietButton(stringResource(R.string.cancel), { close(onClose) })
+        }
+    }
 }
 
 @Composable
@@ -298,9 +297,10 @@ private fun AddServer(
     }
     LaunchedEffect(state.finished) { if (state.finished) nav.popBackStack() }
     LaunchedEffect(browserMissing) { if (browserMissing > 0) snackbar.showSnackbar(noBrowser) }
-    androidx.activity.compose.BackHandler(state.step != io.github.phil1998n.raidboard.ui.state.AddServerUiState.Step.Address) {
+    BackHandler(state.step != AddServerUiState.Step.Address) {
         viewModel.back()
     }
+    val leave = back(nav)
     AddServerScreen(
         state,
         AddServerActions(
@@ -319,7 +319,7 @@ private fun AddServer(
             },
             onCancelBrowser = viewModel::cancelAuthorization,
             onSubmitKey = viewModel::submitKey,
-            onBack = { viewModel.back() },
+            onBack = { if (state.step == AddServerUiState.Step.Address) leave() else viewModel.back() },
         ),
     )
 }
