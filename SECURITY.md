@@ -13,8 +13,8 @@ Removing the server in the app only deletes the key from the phone.
 
 ## Known limits
 
-- With an `http` address the API key travels unencrypted. Anyone on the same network can read it, and a device that
+- `http` only works with private addresses and after you agree. The API key still travels unencrypted: anyone on the same network can read it, and a device that
   imitates an Unraid server at the same address can obtain it. Use HTTPS, or Tailscale or WireGuard when away from home.
 - App lock protects against someone picking up your unlocked phone. It does not protect against a rooted phone or
   someone who knows its PIN.
-- Debug builds can be read over USB debugging. Do not use them with a key that may control your server.
+- Debug builds can be read over USB debugging. For your own server use the `preview` or `release` build type.

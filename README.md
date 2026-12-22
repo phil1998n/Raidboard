@@ -17,10 +17,12 @@ Raidboard talks directly to the Unraid API on your server. When adding a server 
 the WebGUI, which creates a separate API key for the app, or paste a key yourself.
 
 - API keys are encrypted with a key from the Android Keystore and excluded from backups.
+- A confirmed action only ever runs on the server named in the question.
 - Unknown certificates are never accepted silently. You confirm the fingerprint once, a change triggers a warning.
 - Redirects are never followed with the API key.
-- Plain HTTP works because many home servers use it, but anyone on the same network can then read the key.
-  With HTTP the key is also sent to whatever device answers at that address in a foreign network. Prefer HTTPS.
+- Plain HTTP needs your explicit consent and only works with private addresses (home network or VPN). Anyone on the
+  same network can then read the key. After every network change the app first checks without the key that an Unraid
+  API answers, but a device that imitates one can still obtain the key. Prefer HTTPS.
 - For access away from home use Tailscale or WireGuard. Do not expose your server to the internet.
 - Sleeping disks stay asleep: the app only uses queries that do not spin them up.
 
