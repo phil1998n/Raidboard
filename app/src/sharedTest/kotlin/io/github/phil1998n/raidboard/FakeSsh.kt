@@ -12,6 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import org.apache.sshd.common.config.keys.AuthorizedKeyEntry
 import org.apache.sshd.common.config.keys.KeyUtils
 import org.apache.sshd.common.keyprovider.KeyPairProvider
+import org.apache.sshd.common.util.io.PathUtils
 import org.apache.sshd.server.SshServer
 import org.apache.sshd.server.shell.ProcessShellCommandFactory
 import org.apache.sshd.server.shell.ProcessShellFactory
@@ -27,6 +28,11 @@ class FakeSsh(private val home: File) : AutoCloseable {
             field = value
             server.keyPairProvider = KeyPairProvider.wrap(value)
         }
+
+    // Android kennt kein Heimatverzeichnis, die Bibliothek verlangt aber eins, bevor sie startet.
+    init {
+        PathUtils.setUserHomeFolderResolver { home.toPath() }
+    }
 
     private val server: SshServer = SshServer.setUpDefaultServer().apply {
         host = "127.0.0.1"

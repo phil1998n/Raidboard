@@ -273,7 +273,7 @@ class DeviceTest {
     private fun openAdmin() {
         compose.waitUntilAtLeastOneExists(hasContentDescription(string(R.string.nav_admin)), 20_000)
         compose.onNode(hasContentDescription(string(R.string.nav_admin)) and hasClickAction()).performClick()
-        waitFor(string(R.string.admin_system))
+        waitFor(string(R.string.shares_text))
     }
 
     private fun tap(text: String) {

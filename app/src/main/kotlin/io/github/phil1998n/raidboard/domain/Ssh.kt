@@ -4,6 +4,8 @@
 
 package io.github.phil1998n.raidboard.domain
 
+import androidx.annotation.Keep
+
 /** SSH-Zugang eines Servers. */
 data class SshSettings(
     val port: Int = 22,
@@ -15,6 +17,8 @@ data class SshSettings(
 
 /** Was ein Terminal zeigt. Bewusst kein freier Befehl: Das Ziel kommt aus der Navigation. */
 data class TerminalTarget(val kind: Kind, val container: String? = null) {
+    /** Navigation sucht die Klasse zur Laufzeit beim Namen, beim Verkleinern darf er sich nicht ändern. */
+    @Keep
     enum class Kind { SERVER, CONTAINER_SHELL, CONTAINER_LOG }
 
     init {
