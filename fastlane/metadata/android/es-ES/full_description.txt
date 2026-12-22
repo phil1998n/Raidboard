@@ -27,7 +27,7 @@ SEGURIDAD
 • Las credenciales se guardan cifradas en tu móvil
 
 PRIVACIDAD
-Raidboard solo habla con los servidores que tú añades. Sin cuenta, sin anuncios, sin rastreo. El código fuente es abierto, con licencia GPL 3.0.
+Raidboard solo se conecta a los servidores que tú añades. Si abres la interfaz web de Unraid, sus páginas pueden cargar imágenes de otros servidores como en un navegador, por ejemplo en apps y plugins. Sin cuenta, sin anuncios, sin rastreo. El código fuente es abierto, con licencia GPL 3.0.
 
 REQUISITOS
 • Unraid 7.2 o posterior
