@@ -27,6 +27,17 @@ sealed class ApiFailure(message: String? = null, cause: Throwable? = null) : Exc
 
     /** Die Verbindung riss während einer Aktion ab. Sie kann trotzdem ausgeführt worden sein. */
     class OutcomeUnknown(cause: Throwable? = null) : ApiFailure(cause = cause)
+    /** Die Aktion geht nur mit Anmeldung an der Weboberfläche, und es gibt keine gültige Sitzung. */
+    class SignInRequired : ApiFailure()
+    class PasswordRejected : ApiFailure()
+    /** Unraid nimmt nach drei falschen Passwörtern 15 Minuten lang keines mehr an. */
+    class SignInBlocked : ApiFailure()
+    /** Das Passwort ginge unverschlüsselt durchs Netz, und dazu fehlt das Ja. */
+    class PasswordUnencrypted : ApiFailure()
+    /** Jemand hat die Einstellung seit dem Lesen geändert. Es wurde nichts überschrieben. */
+    class ChangedMeanwhile : ApiFailure()
+    /** Der Server hat geantwortet, die Einstellung steht danach aber nicht so da wie gewünscht. */
+    class NotApplied : ApiFailure()
     /** Ein Fehler in Raidboard selbst, der Server kann nichts dafür. */
     class AppError(val detail: String) : ApiFailure(detail)
     class ServerError(val detail: String) : ApiFailure(detail)

@@ -176,7 +176,7 @@ private fun AddressStep(state: AddServerUiState, actions: AddServerActions) {
 }
 
 @Composable
-private fun InputField(
+internal fun InputField(
     value: String, onValue: (String) -> Unit, label: String, keyboard: KeyboardType, onGo: () -> Unit,
     error: String? = null, secret: Boolean = false,
 ) {

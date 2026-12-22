@@ -184,6 +184,9 @@ class GraphQlUnraidApi(
         if (!succeeded) throw ApiFailure.ServerError("false")
     }
 
+    /** Zugang zur Adresse, die gerade antwortet, für die Anmeldung an der Weboberfläche und für SSH. */
+    suspend fun http(): ServerHttpClient = endpoint().also { it.checkBeforeSendingKey() }.http
+
     private suspend fun endpoint(): Endpoint {
         if (!hasKey) throw ApiFailure.KeyUnreadable()
         active?.let { return it }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fail_sign_in_required">Sign in as root to do this.</string>
+    <string name="fail_password_rejected">The root password is wrong. After three failed attempts, Unraid blocks signing in for 15 minutes.</string>
+    <string name="fail_sign_in_blocked">Unraid has blocked signing in after too many failed attempts. Try again in 15 minutes.</string>
+    <string name="fail_password_unencrypted">This connection is not encrypted. Confirm that you want to send the password anyway.</string>
+    <string name="fail_changed_meanwhile">This setting was changed elsewhere in the meantime. Nothing was overwritten. Reload and try again.</string>
+    <string name="fail_not_applied">The server did not apply the change as requested. Check the current values.</string>
+    <string name="sign_in_title">Sign in as root</string>
+    <string name="sign_in_text">The API key cannot restart the server, edit shares or change settings. Unraid requires the root password for that.</string>
+    <string name="sign_in_unencrypted">Not encrypted: anyone on this network can read the password.</string>
+    <string name="root_password">Root password</string>
+    <string name="remember_password">Remember password</string>
+    <string name="remember_password_text">Stored encrypted on this phone. Turn on the app lock as well.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_in_anyway">Sign in unencrypted</string>
+</resources>
