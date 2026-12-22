@@ -1,15 +1,19 @@
 package io.github.phil1998n.raidboard
 
 import android.os.Build
+import android.os.NetworkOnMainThreadException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.phil1998n.raidboard.data.auth.AuthorizationFlow
+import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerProbe
+import io.github.phil1998n.raidboard.data.net.sha256
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.store.KeystoreCipher
@@ -25,8 +29,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.Assert.assertEquals
@@ -70,14 +78,7 @@ class DeviceTest {
     @Test fun confirmsASelfSignedCertificateAndControlsTheServer() = FakeUnraid().use { unraid ->
         // Bewusst ein fremder Name, wie bei einem Zugriff über die IP-Adresse.
         val certificate = HeldCertificate.Builder().commonName("tower.local").addSubjectAlternativeName("tower.local").build()
-        val url = if (Build.VERSION.SDK_INT >= 29) {
-            unraid.server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
-            unraid.server.start()
-            unraid.url
-        } else {
-            unraid.server.start()
-            TlsFront(unraid.server.port, certificate).url
-        }
+        val url = unraid.startWithTls(certificate)
         runBlocking {
             val failure = runCatching { ServerProbe().check(ServerAddress(url)) }.exceptionOrNull()
             assertTrue("$failure", failure is ApiFailure.CertificateUntrusted)
@@ -95,6 +96,58 @@ class DeviceTest {
             assertTrue("$changed", changed is ApiFailure.CertificateChanged)
             other.close()
         }
+    }
+
+    private fun FakeUnraid.startWithTls(certificate: HeldCertificate): String {
+        if (Build.VERSION.SDK_INT >= 29) {
+            server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
+            server.start()
+            return url
+        }
+        server.start()
+        return TlsFront(server.port, certificate).url
+    }
+
+    /** Hält fest, warum das Schließen einen eigenen Thread braucht, und dass die folgenden Tests es merken würden. */
+    @Test fun androidForbidsClosingTlsOnTheMainThread() = FakeUnraid().use { unraid ->
+        val certificate = HeldCertificate.Builder().commonName("tower.local").build()
+        val url = unraid.startWithTls(certificate)
+        val http = ServerHttpClient(ServerAddress(url, certificate.certificate.sha256()))
+        val body = """{"query":"{__typename}"}""".toRequestBody("application/json".toMediaType())
+        http.queries.newCall(Request.Builder().url("$url/graphql").post(body).build()).execute().close()
+        runBlocking {
+            val failure = withContext(Dispatchers.Main) { runCatching { http.queries.connectionPool.evictAll() } }.exceptionOrNull()
+            assertTrue("$failure", failure is NetworkOnMainThreadException)
+        }
+    }
+
+    @Test fun setsUpAServerThroughTheInterface() = FakeUnraid().use { unraid ->
+        val certificate = HeldCertificate.Builder().commonName("tower.local").build()
+        val url = unraid.startWithTls(certificate)
+        val store = (context.applicationContext as RaidboardApplication).container.store
+        fun forget() = runBlocking {
+            store.data.value?.servers.orEmpty().forEach { store.removeServer(it.id) }
+            store.activate(null)
+        }
+        forget()
+        try {
+            compose.connectServer(url, unraid) { string(it) }
+            // Beim Wechsel zwischen zwei Servern schließt die Oberfläche die Verbindungen der Kurzfassungen.
+            val first = store.data.value!!.servers.single()
+            runBlocking { store.saveServer(first.copy(id = "second", name = "Zweiter"), activate = true) }
+            waitFor("Zweiter")
+            val seen = unraid.operations.count { it == "System" }
+            compose.waitUntil(20_000) { unraid.operations.count { it == "System" } >= seen + 2 }
+            runBlocking { store.removeServer(first.id) }
+            compose.waitUntil(20_000) { compose.onAllNodesWithText(first.name).fetchSemanticsNodes().isEmpty() }
+            waitFor(string(R.string.hero_free))
+        } finally {
+            forget()
+        }
+    }
+
+    @Test fun opensTheKeyListenerOnTheMainThread() = runBlocking {
+        withContext(Dispatchers.Main) { AuthorizationFlow("ok").close() }
     }
 
     @Test fun receivesTheKeyOnLocalhost() = runBlocking {

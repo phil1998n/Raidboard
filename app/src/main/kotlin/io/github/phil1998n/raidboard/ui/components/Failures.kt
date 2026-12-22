@@ -20,5 +20,6 @@ fun ApiFailure.text(context: Context): String = when (this) {
     is ApiFailure.Unsupported -> context.getString(R.string.fail_unsupported)
     is ApiFailure.RateLimited -> context.getString(R.string.fail_rate_limited)
     is ApiFailure.OutcomeUnknown -> context.getString(R.string.fail_outcome_unknown)
+    is ApiFailure.AppError -> context.getString(R.string.fail_app, detail.take(200))
     is ApiFailure.ServerError -> context.getString(R.string.fail_server, detail.take(200))
 }

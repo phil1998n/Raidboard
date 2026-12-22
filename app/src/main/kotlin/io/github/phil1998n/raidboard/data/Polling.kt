@@ -38,7 +38,7 @@ suspend fun <T> attempt(load: suspend () -> T): Result<T> = try {
 } catch (e: ApiFailure) {
     Result.failure(e)
 } catch (e: Exception) {
-    Result.failure(ApiFailure.ServerError(e.message ?: e.javaClass.simpleName))
+    Result.failure(ApiFailure.AppError(listOfNotNull(e.javaClass.simpleName, e.message).joinToString(": ")))
 }
 
 fun Result<*>.failureOrNull(): ApiFailure? = exceptionOrNull() as? ApiFailure

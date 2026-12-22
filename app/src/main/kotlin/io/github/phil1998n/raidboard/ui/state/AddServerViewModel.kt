@@ -94,7 +94,7 @@ class AddServerViewModel(
         val address = (state.value.step as? AddServerUiState.Step.Key)?.address ?: return null
         cancelWork()
         val flow = runCatching { AuthorizationFlow(browserDoneText) }.getOrElse {
-            state.update { it.copy(failure = ApiFailure.ServerError("localhost")) }
+            state.update { it.copy(failure = ApiFailure.AppError("localhost")) }
             return null
         }
         authorization = flow

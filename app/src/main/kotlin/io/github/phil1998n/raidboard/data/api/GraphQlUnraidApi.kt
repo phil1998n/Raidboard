@@ -28,9 +28,14 @@ import io.github.phil1998n.raidboard.graphql.*
 import io.github.phil1998n.raidboard.graphql.type.ArrayStateInputState
 import io.github.phil1998n.raidboard.graphql.type.NotificationType
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -80,10 +85,18 @@ class GraphQlUnraidApi(
     /** Nach einem Netzwechsel wird wieder zuerst die lokale Adresse versucht. */
     private val active: Endpoint? get() = lastWorking?.takeIf { it.generation == networkGeneration() }?.endpoint
 
-    fun close() = endpoints.forEach {
-        it.queries.close()
-        it.actions.close()
-        it.http.queries.connectionPool.evictAll()
+    /**
+     * Darf von jedem Thread kommen, auch aus einer abgebrochenen Coroutine. Das Schließen von TLS-Verbindungen
+     * sendet noch Daten, und das verbietet Android auf dem Haupt-Thread.
+     */
+    fun close() {
+        CoroutineScope(Dispatchers.IO).launch {
+            endpoints.forEach {
+                it.queries.close()
+                it.actions.close()
+                it.http.queries.connectionPool.evictAll()
+            }
+        }
     }
 
     override suspend fun identity(): ServerIdentity {
@@ -129,7 +142,7 @@ class GraphQlUnraidApi(
             }
             response.data?.let { emit(it.toDomain()) }
         }
-    }
+    }.flowOn(Dispatchers.IO)
 
     override suspend fun shares() = query(SharesQuery()).toDomain()
 
@@ -223,8 +236,9 @@ class GraphQlUnraidApi(
         }
     }
 
+    /** Läuft ganz abseits des Haupt-Threads: Apollo liest den Inhalt von Fehlerantworten erst beim Aufrufer. */
     @OptIn(ApolloExperimental::class)
-    private suspend fun <D : Operation.Data> Endpoint.execute(operation: Operation<D>): D {
+    private suspend fun <D : Operation.Data> Endpoint.execute(operation: Operation<D>): D = withContext(Dispatchers.IO) {
         if (!hasKey) throw ApiFailure.KeyUnreadable()
         checkBeforeSendingKey()
         val isAction = operation is Mutation<*>
@@ -247,7 +261,7 @@ class GraphQlUnraidApi(
         if (firstError != null && data.isHollow()) {
             throw failureForGraphQlError(firstError.message, firstError.extensions?.get("code") as? String)
         }
-        return data
+        data
     }
 
     /** Der Server meldete einen Fehler, und der abgefragte Dienst fehlt in der Antwort ganz. */

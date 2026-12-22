@@ -1,13 +1,16 @@
 package io.github.phil1998n.raidboard
 
+import android.content.Context
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.ui.navigation.Platform
 import io.github.phil1998n.raidboard.ui.navigation.RaidboardApp
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import kotlinx.coroutines.runBlocking
+import okhttp3.tls.HeldCertificate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -119,6 +122,15 @@ class AppFlowTest {
         compose.onNode(hasSetTextAction()).performTextInput("kein server")
         compose.onNodeWithText("Weiter").performClick()
         waitFor("Das ist keine gültige Adresse.")
+    }
+
+    @Test fun setsUpAServerWithASelfSignedCertificate() = FakeUnraid().use { unraid ->
+        unraid.server.start()
+        val certificate = HeldCertificate.Builder().commonName("tower.local").build()
+        TlsFront(unraid.server.port, certificate).use { front ->
+            open(demo = false)
+            compose.connectServer(front.url, unraid, ApplicationProvider.getApplicationContext<Context>()::getString)
+        }
     }
 
     @Test fun opensContainerDetailsWithLogs() {

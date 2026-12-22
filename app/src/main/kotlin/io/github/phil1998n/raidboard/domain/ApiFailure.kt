@@ -27,5 +27,7 @@ sealed class ApiFailure(message: String? = null, cause: Throwable? = null) : Exc
 
     /** Die Verbindung riss während einer Aktion ab. Sie kann trotzdem ausgeführt worden sein. */
     class OutcomeUnknown(cause: Throwable? = null) : ApiFailure(cause = cause)
+    /** Ein Fehler in Raidboard selbst, der Server kann nichts dafür. */
+    class AppError(val detail: String) : ApiFailure(detail)
     class ServerError(val detail: String) : ApiFailure(detail)
 }
