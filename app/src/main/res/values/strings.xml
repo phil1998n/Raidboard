@@ -209,7 +209,9 @@
     <string name="stopped_for">Stopped for %1$s</string>
     <string name="unhealthy">Reports problems</string>
     <string name="log">Log</string>
-    <string name="log_empty">The log is empty.</string>
+    <string name="log_empty">Unraid returned no log lines</string>
+    <string name="log_empty_reason">Unraid\'s API only passes on standard output. This container may write its messages to the error output, which is missing here.</string>
+    <string name="log_limits">Unraid\'s API leaves out what containers write to the error output.</string>
     <string name="details">Details</string>
     <string name="no_vms">There are no virtual machines on this server.</string>
     <string name="vm_shut_down">Shut down %1$s</string>

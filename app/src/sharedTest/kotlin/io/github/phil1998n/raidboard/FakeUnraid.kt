@@ -86,7 +86,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
                         if (sent == key) webSocket.send("""{"type":"connection_ack"}""") else webSocket.close(4403, "Forbidden")
                     }
                     "subscribe" -> webSocket.send(
-                        """{"id":${message["id"]},"type":"next","payload":{"data":{"dockerContainerStats":{"id":"c1","cpuPercent":7.5,"memUsage":"1.5GiB / 62.7GiB","memPercent":2.4}}}}""",
+                        """{"id":${message["id"]},"type":"next","payload":{"data":{"dockerContainerStats":{"id":"server:\u001b[J\u001b[Hc1","cpuPercent":7.5,"memUsage":"1.5GiB / 62.7GiB","memPercent":2.4}}}}""",
                     )
                 }
             }

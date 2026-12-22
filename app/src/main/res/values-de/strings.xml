@@ -208,7 +208,9 @@
     <string name="stopped_for">Gestoppt seit %1$s</string>
     <string name="unhealthy">Meldet Probleme</string>
     <string name="log">Log</string>
-    <string name="log_empty">Das Protokoll ist leer.</string>
+    <string name="log_empty">Unraid liefert keine Zeilen</string>
+    <string name="log_empty_reason">Unraids API gibt nur die Standardausgabe weiter. Dieser Container schreibt seine Meldungen vielleicht in die Fehlerausgabe, und die fehlt hier.</string>
+    <string name="log_limits">Unraids API lässt weg, was Container in die Fehlerausgabe schreiben.</string>
     <string name="details">Details</string>
     <string name="no_vms">Auf diesem Server gibt es keine virtuellen Maschinen.</string>
     <string name="vm_shut_down">%1$s herunterfahren</string>

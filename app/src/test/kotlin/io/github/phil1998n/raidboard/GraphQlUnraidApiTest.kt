@@ -78,7 +78,8 @@ class GraphQlUnraidApiTest {
         assertEquals(7.5, stats.cpuPercent, 0.0)
         assertEquals(1_610_612_736L, stats.memoryBytes)
         val container = api.containers().first { it.name == "web" }
-        val map = ContainerStatsMap() + ("server:$id" to stats)
+        assertEquals("Steuerzeichen vor der ersten Kennung fallen weg", "server:c1", id)
+        val map = ContainerStatsMap() + (id to stats)
         assertEquals(stats, map[container])
         assertNull("gestoppt heißt keine Werte", map[container.copy(state = ContainerState.STOPPED)])
     }
@@ -98,6 +99,46 @@ class GraphQlUnraidApiTest {
 
     @Test fun readsTemperaturesOnNewerVersions() = runBlocking {
         assertEquals(40.0, api.temperatures()!!.single().celsius, 0.01)
+    }
+
+    /** Sensoren eines echten Servers: Der Chip liefert auch Spannungen, Lüfter und Leistung in "Grad". */
+    @Test fun keepsOnlyRealTemperatures() = runBlocking {
+        val sensors = listOf(
+            Triple("amdgpu-pci-0400:vddgfx:in0_input", "CUSTOM", 1.0),
+            Triple("amdgpu-pci-0400:edge:temp1_input", "GPU", 47.0),
+            Triple("amdgpu-pci-0400:PPT:power1_input", "GPU", 15.0),
+            Triple("nvme-pci-0100:Composite:temp1_input", "NVME", 40.0),
+            Triple("nvme-pci-0100:Sensor 1:temp2_input", "NVME", 61.0),
+            Triple("it8613-isa-0a30:in0:in0_input", "CUSTOM", 1.0),
+            Triple("it8613-isa-0a30:Vbat:in8_input", "CUSTOM", 3.0),
+            Triple("it8613-isa-0a30:fan2:fan2_input", "CUSTOM", 1061.0),
+            Triple("it8613-isa-0a30:temp1:temp1_input", "CUSTOM", 25.0),
+            Triple("it8613-isa-0a30:temp3:temp3_input", "CUSTOM", -9.0),
+            Triple("k10temp-pci-00c3:CPU Temp:temp1_input", "CUSTOM", 50.0),
+            Triple("disk:abc", "NVME", 40.0),
+        ).joinToString(",") { (id, type, value) ->
+            val name = id.split(":").take(2).joinToString(" ")
+            """{"id":"$id","name":"$name","type":"$type","current":{"value":$value,"unit":"CELSIUS","status":"NORMAL"}}"""
+        }
+        unraid.answers["Temperatures"] = { FakeUnraid.data("""{"metrics":{"id":"m","temperature":{"id":"t","sensors":[$sensors]}}}""") }
+        val byKind = api.temperatures()!!.groupBy({ it.kind }, { it.celsius })
+        assertEquals(
+            mapOf(
+                TemperatureReading.Kind.GPU to listOf(47.0),
+                TemperatureReading.Kind.DRIVE to listOf(40.0, 61.0, 40.0),
+                TemperatureReading.Kind.BOARD to listOf(25.0),
+                TemperatureReading.Kind.CPU to listOf(50.0),
+            ),
+            byKind,
+        )
+    }
+
+    /** Leer und verweigert sind zweierlei: Nur das eine heißt, dass der Container nichts schreibt. */
+    @Test fun tellsEmptyLogsFromForbiddenOnes() {
+        unraid.answers["ContainerLogs"] = { FakeUnraid.data("""{"docker":{"id":"d","logs":{"containerId":"c1","lines":[]}}}""") }
+        assertEquals(emptyList<LogLine>(), runBlocking { api.containerLogs("c1", 10) })
+        unraid.answers["ContainerLogs"] = { FakeUnraid.error("Forbidden resource", "FORBIDDEN", """{"docker":null}""") }
+        assertFails<ApiFailure.MissingPermission> { api.containerLogs("c1", 10) }
     }
 
     @Test fun sortsContainersAndDropsUnsafeLinks() = runBlocking {
