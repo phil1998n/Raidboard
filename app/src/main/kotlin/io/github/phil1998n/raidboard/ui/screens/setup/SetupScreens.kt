@@ -133,7 +133,7 @@ fun AddServerScreen(state: AddServerUiState, actions: AddServerActions, modifier
 @Composable
 fun UnencryptedStep(url: String, busy: Boolean, onAccept: () -> Unit, onCancel: () -> Unit) {
     StepTitle(R.drawable.ic_warning, stringResource(R.string.http_title), stringResource(R.string.http_text))
-    RaidCard { Detail(R.string.cert_address_label, url) }
+    RaidCard(Modifier.fillMaxWidth()) { Detail(R.string.cert_address_label, url) }
     Text(stringResource(R.string.http_advice), color = Raid.colors.muted, style = MaterialTheme.typography.bodyMedium)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         PillButton(stringResource(R.string.cancel), onCancel, icon = R.drawable.ic_x, enabled = !busy)
