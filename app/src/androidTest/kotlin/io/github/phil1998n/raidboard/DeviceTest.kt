@@ -1,5 +1,6 @@
 package io.github.phil1998n.raidboard
 
+import android.os.Build
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -69,13 +70,19 @@ class DeviceTest {
     @Test fun confirmsASelfSignedCertificateAndControlsTheServer() = FakeUnraid().use { unraid ->
         // Bewusst ein fremder Name, wie bei einem Zugriff über die IP-Adresse.
         val certificate = HeldCertificate.Builder().commonName("tower.local").addSubjectAlternativeName("tower.local").build()
-        unraid.server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
-        unraid.server.start()
+        val url = if (Build.VERSION.SDK_INT >= 29) {
+            unraid.server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
+            unraid.server.start()
+            unraid.url
+        } else {
+            unraid.server.start()
+            TlsFront(unraid.server.port, certificate).url
+        }
         runBlocking {
-            val failure = runCatching { ServerProbe().check(ServerAddress(unraid.url)) }.exceptionOrNull()
+            val failure = runCatching { ServerProbe().check(ServerAddress(url)) }.exceptionOrNull()
             assertTrue("$failure", failure is ApiFailure.CertificateUntrusted)
             assertTrue(unraid.keysSeen.isEmpty())
-            val address = ServerAddress(unraid.url, (failure as ApiFailure.CertificateUntrusted).certificate.sha256)
+            val address = ServerAddress(url, (failure as ApiFailure.CertificateUntrusted).certificate.sha256)
             val api = GraphQlUnraidApi(Server("s", "T", address, apiKey = "secret-key"))
             assertEquals("Tower", api.system().hostname)
             assertEquals(7.5, withTimeout(15_000) { api.containerStats().first() }.second.cpuPercent, 0.0)

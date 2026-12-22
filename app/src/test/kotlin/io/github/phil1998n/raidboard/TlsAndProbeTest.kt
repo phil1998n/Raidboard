@@ -10,7 +10,9 @@ import io.github.phil1998n.raidboard.data.net.toFailure
 import io.github.phil1998n.raidboard.domain.*
 import java.io.IOException
 import java.net.InetAddress
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import okhttp3.Request
 import okhttp3.tls.HandshakeCertificates
@@ -45,6 +47,21 @@ class TlsAndProbeTest {
     @Test fun acceptsAConfirmedCertificateForAnotherName() = secured("tower.local") { unraid, certificate ->
         runBlocking {
             assertEquals("Tower", api(ServerAddress(unraid.url, certificate.certificate.sha256())).system().hostname)
+        }
+    }
+
+    @Test fun worksWithAServerWithoutHttp2() = FakeUnraid().use { unraid ->
+        unraid.server.start()
+        val certificate = HeldCertificate.Builder().commonName("tower.local").build()
+        TlsFront(unraid.server.port, certificate).use { front ->
+            assertFails<ApiFailure.CertificateUntrusted> { ServerProbe().check(ServerAddress(front.url)) }
+            assertTrue(unraid.keysSeen.isEmpty())
+            runBlocking {
+                val api = api(ServerAddress(front.url, certificate.certificate.sha256()))
+                assertEquals("Tower", api.system().hostname)
+                assertEquals(7.5, withTimeout(15_000) { api.containerStats().first() }.second.cpuPercent, 0.0)
+                api.close()
+            }
         }
     }
 

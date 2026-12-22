@@ -19,7 +19,8 @@ wait_for() {
   return 1
 }
 
-adb logcat -c
+# Android 8 meldet hier manchmal einen Fehler. Das Protokoll wird unten ohnehin nach dem Paket gefiltert.
+adb logcat -c || true
 adb install -r "$apk"
 adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity"
 wait_for "Try the demo"
