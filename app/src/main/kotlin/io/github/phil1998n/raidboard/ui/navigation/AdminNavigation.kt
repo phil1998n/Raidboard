@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,6 +27,7 @@ import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.admin.*
 import io.github.phil1998n.raidboard.ui.state.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -94,14 +96,13 @@ private fun ForConnection(context: AdminContext, content: @Composable (ServerCon
     if (current !== connection) LaunchedEffect(Unit) { context.nav.popBackStack() } else content(connection)
 }
 
-/** Mit Schlüssel oder gemerktem Passwort öffnet ein Tipp eine root-Shell. Davor steht einmal die Displaysperre des Handys. */
+/** Mit Schlüssel oder gemerktem Passwort öffnet ein Tipp eine root-Shell. Davor steht die Displaysperre des Handys. */
 @Composable
 private fun OwnerOnly(context: AdminContext, connection: ServerConnection, content: @Composable () -> Unit) {
     val platform = context.platform
-    // Bewusst nicht gespeichert, sonst wäre die Bestätigung nach einem Neustart der App schon da.
-    var confirmed by remember { mutableStateOf(connection.server.isDemo || platform.ownerConfirmed) }
-    if (confirmed) return content()
-    val confirm = { platform.confirmOwner { confirmed = true } }
+    // Bewusst jedes Mal neu gelesen: Nach längerer Pause verschwindet auch ein offenes Terminal wieder hinter der Sperre.
+    if (connection.server.isDemo || platform.ownerConfirmed) return content()
+    val confirm = { platform.confirmOwner {} }
     LaunchedEffect(Unit) { confirm() }
     ScreenList {
         block("header") { SubpageHeader(connection.server.name, leave(context.nav)) }
@@ -189,10 +190,10 @@ private fun TerminalPage(context: AdminContext, connection: ServerConnection, ta
     val state by viewModel.state.collectAsStateWithLifecycle()
     val title = stringResource(AdminPages.managementAccess.title)
     // Im Verlauf stehen oft Schlüssel und Passwörter. Die Demo zeigt nur Beispiele.
-    val protect = !connection.server.isDemo
-    DisposableEffect(protect) {
-        context.platform.protectScreen(protect)
-        onDispose { context.platform.protectScreen(false) }
+    if (!connection.server.isDemo) ProtectScreen(context.platform::protectScreen)
+    LifecycleStartEffect(viewModel) {
+        viewModel.returned()
+        onStopOrDispose { viewModel.left() }
     }
     TerminalScreen(
         viewModel.serverName, target, state,
@@ -206,13 +207,14 @@ private fun TerminalPage(context: AdminContext, connection: ServerConnection, ta
 
 @Composable
 private fun WebUi(context: AdminContext, connection: ServerConnection, route: WebUiRoute) {
-    val viewModel = viewModel(key = "web") { WebUiViewModel(connection) }
+    val viewModel = viewModel(key = "web") { WebUiViewModel(connection, context.container.networkGeneration) }
     val back = leave(context.nav)
     val state = viewModel.state.collectAsStateWithLifecycle().value
     if (state is WebUiState.Ready) {
         WebUiScreen(
             route.title, route.path, state.session,
             WebUiActions(viewModel::sessionExpired, { context.platform.openWebPage(it) }, viewModel::download, viewModel::load, back),
+            awaitNetworkChange = { context.container.network.first { it != state.networkGeneration } },
         )
         return
     }

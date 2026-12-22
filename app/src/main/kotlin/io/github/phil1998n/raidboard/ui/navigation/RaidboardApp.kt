@@ -93,14 +93,15 @@ interface Platform {
     /** [private]: ohne Verlauf, für die Freigabe mit Schlüssel in der Rücksprungadresse. */
     fun openWebPage(url: String, private: Boolean = false): Boolean
 
-    /** Sperrt Bildschirmfotos, solange ein Schlüssel eingegeben werden kann. */
+    /** Sperrt Bildschirmfotos. Zu jedem `true` gehört genau ein `false`, siehe [ProtectScreen]. */
     fun protectScreen(protect: Boolean)
     fun returnToApp()
 
     /** Ändert die App-Sperre erst nach erfolgreicher Bestätigung. */
     fun confirmLockChange(onConfirmed: () -> Unit)
 
-    /** Ob sich die Person seit dem Öffnen der App schon ausgewiesen hat oder das Handy keine Displaysperre hat. */
+    /** Ob sich die Person seit dem Öffnen der App schon ausgewiesen hat oder das Handy keine Displaysperre hat.
+     * Nach längerer Pause wieder `false`. Compose beobachtet den Wert. */
     val ownerConfirmed: Boolean
     fun confirmOwner(onConfirmed: () -> Unit)
 }
@@ -336,11 +337,7 @@ private fun AddServer(
     val state by viewModel.uiState.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     var browserMissing by remember { mutableIntStateOf(0) }
 
-    val showsKey = state.step is io.github.phil1998n.raidboard.ui.state.AddServerUiState.Step.Key
-    DisposableEffect(showsKey) {
-        platform.protectScreen(showsKey)
-        onDispose { platform.protectScreen(false) }
-    }
+    if (state.step is AddServerUiState.Step.Key) ProtectScreen(platform::protectScreen)
     LaunchedEffect(state.finished) { if (state.finished) nav.popBackStack() }
     LaunchedEffect(browserMissing) { if (browserMissing > 0) snackbar.showSnackbar(noBrowser) }
     BackHandler(state.step != AddServerUiState.Step.Address) {

@@ -40,10 +40,7 @@ fun SignInSheet(serverName: String, web: WebAdmin, protectScreen: (Boolean) -> U
     var address by remember(web) { mutableStateOf<ServerAddress?>(null) }
     var failure by remember(web) { mutableStateOf<ApiFailure?>(null) }
 
-    DisposableEffect(Unit) {
-        protectScreen(true)
-        onDispose { protectScreen(false) }
-    }
+    ProtectScreen(protectScreen)
     // Nach einem Fehler neu gelesen: Die Verbindung kann inzwischen über eine andere Adresse laufen.
     LaunchedEffect(web, failure) {
         attempt { web.address() }.onSuccess { address = it }.failureOrNull()?.let { if (failure == null) failure = it }

@@ -4,6 +4,9 @@
 
 package io.github.phil1998n.raidboard
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,8 +50,8 @@ class AdminFlowTest {
         override fun protectScreen(protect: Boolean) = Unit
         override fun returnToApp() = Unit
         override fun confirmLockChange(onConfirmed: () -> Unit) = onConfirmed()
-        override val ownerConfirmed = true
-        override fun confirmOwner(onConfirmed: () -> Unit) = onConfirmed()
+        override var ownerConfirmed by mutableStateOf(true)
+        override fun confirmOwner(onConfirmed: () -> Unit) = Unit
     }
 
     private object NoKeys : SshKeys {
@@ -120,6 +123,19 @@ class AdminFlowTest {
         compose.onNodeWithContentDescription("Zurück").performClick()
         tap("Plugins")
         waitFor("Der Demo-Server hat keine Weboberfläche")
+    }
+
+    @Test fun hidesAnOpenTerminalAgainAfterALongBreak() {
+        NoPlatform.ownerConfirmed = true
+        open(demo = false)
+        runBlocking { container.connection.value!!.terminal.confirmHostKey("ecdsa-sha2-nistp256 AAAA") }
+        tap("Terminal")
+        waitFor("Über SSH anmelden")
+        NoPlatform.ownerConfirmed = false
+        waitFor("Bestätige kurz")
+        compose.onNodeWithText("Über SSH anmelden").assertDoesNotExist()
+        NoPlatform.ownerConfirmed = true
+        waitFor("Über SSH anmelden")
     }
 
     @Test fun viewOnlyOffersNothing() {

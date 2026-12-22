@@ -110,7 +110,8 @@ private fun fingerprintCommand(hostKey: String): String {
 private fun Login(serverName: String, state: TerminalState.Login, actions: TerminalActions) = RaidCard(gap = 20.dp) {
     // Bewusst nur im Speicher: Das Passwort gehört nicht in den gespeicherten Bildschirmzustand.
     var password by remember { mutableStateOf("") }
-    var installKey by remember { mutableStateOf(true) }
+    // Der Schlüssel ist ein dauerhafter root-Zugang, deshalb nur auf ausdrücklichen Wunsch.
+    var installKey by remember { mutableStateOf(false) }
     val submit = { if (password.isNotEmpty()) actions.onSignIn(password, installKey) }
     SheetTitle(stringResource(R.string.ssh_login_title), stringResource(R.string.ssh_login_text, serverName))
     InputField(

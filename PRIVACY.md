@@ -16,7 +16,7 @@ from other servers. The developer receives no data.**
 | API key of each server | Signing in to the Unraid API | On your phone, encrypted with a key from the Android Keystore |
 | Root password, only if you turn on "Remember password" (offered over HTTPS only) | Signing in to Unraid again for shares, settings and power actions | On your phone, encrypted with a key from the Android Keystore |
 | Root password you type for signing in or for SSH | Signing in once | In memory only, not saved |
-| Sign-in cookie of Unraid | Staying signed in while the app runs | In memory. While a page of the web interface is open, also in Android's web component, deleted on closing |
+| Sign-in cookie of Unraid | Staying signed in while the app runs | In memory. While a page of the web interface is open, also in Android's web component. Deleted on closing, or at the next start if Android ended the app in between |
 | SSH port, public host key of the server and whether a key is set up | Terminal over SSH | In the app's private storage on your phone |
 | SSH key of this phone, only if you set it up | Signing in to the terminal without a password | Private part in the Android Keystore, which never releases it. Public part on your server |
 | Terminal input and output, files you upload or download in the web interface | Carrying out what you do there | Not saved by the app. A download goes where you choose |
@@ -34,7 +34,8 @@ App lock uses the Android system dialog. The app never receives your fingerprint
   page. The browser's own privacy policy applies there.
 - Under "Manage", the app shows pages of your Unraid server's web interface. Some of them, especially the app store and
   plugins, load images or other content from other servers such as GitHub, just as in a browser. Those servers see your
-  IP address, but neither your password nor your sign-in. If you do not want this, do not open these pages.
+  IP address, browser details such as the model of your phone and possibly the address of your server, but neither your
+  password nor your sign-in. If you do not want this, do not open these pages.
 - Nobody else. The app contains no ads, analytics, crash reporting or tracking, and the developer runs no server for it.
 
 If you install the app from an app store, that store processes data under its own policy, for example Google Play.
@@ -80,7 +81,7 @@ können zusätzlich Bilder von anderen Servern laden. Der Entwickler bekommt kei
 | API-Schlüssel je Server | Anmeldung an der Unraid-API | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
 | Root-Passwort, nur wenn du „Passwort merken“ einschaltest (nur über HTTPS möglich) | Erneute Anmeldung an Unraid für Freigaben, Einstellungen, Neustart und Herunterfahren | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
 | Root-Passwort, das du zum Anmelden oder für SSH eintippst | Einmalige Anmeldung | Nur im Arbeitsspeicher, wird nicht gespeichert |
-| Anmelde-Cookie von Unraid | Angemeldet bleiben, solange die App läuft | Im Arbeitsspeicher. Solange eine Seite der Weboberfläche offen ist, auch in der Webansicht von Android, beim Schließen gelöscht |
+| Anmelde-Cookie von Unraid | Angemeldet bleiben, solange die App läuft | Im Arbeitsspeicher. Solange eine Seite der Weboberfläche offen ist, auch in der Webansicht von Android. Gelöscht beim Schließen, oder beim nächsten Start, falls Android die App vorher beendet hat |
 | SSH-Port, öffentlicher Schlüssel des Servers und ob ein Schlüssel eingerichtet ist | Terminal über SSH | Im geschützten Speicher der App auf deinem Handy |
 | SSH-Schlüssel dieses Handys, nur wenn du ihn einrichtest | Anmeldung am Terminal ohne Passwort | Privater Teil im Android Keystore, der ihn nie herausgibt. Öffentlicher Teil auf deinem Server |
 | Ein- und Ausgaben im Terminal, Dateien, die du in der Weboberfläche hoch- oder herunterlädst | Ausführen, was du dort tust | Die App speichert sie nicht. Ein Download landet dort, wo du es auswählst |
@@ -98,7 +99,8 @@ Die App-Sperre nutzt den Systemdialog von Android. Fingerabdruck, Gesichtsdaten 
   folgst, zeigt dein Browser die Seite an. Dort gilt die Datenschutzerklärung des Browsers.
 - Unter „Verwaltung“ zeigt die App Seiten der Weboberfläche deines Unraid-Servers. Manche davon, vor allem App Store und
   Plugins, laden wie im Browser Bilder oder andere Inhalte von fremden Servern wie GitHub. Diese Server sehen deine
-  IP-Adresse, aber weder dein Passwort noch deine Anmeldung. Wenn du das nicht möchtest, öffne diese Seiten nicht.
+  IP-Adresse, Browserdaten wie das Modell deines Handys und eventuell die Adresse deines Servers, aber weder dein
+  Passwort noch deine Anmeldung. Wenn du das nicht möchtest, öffne diese Seiten nicht.
 - Sonst niemand. Die App enthält keine Werbung, keine Analyse, keine Absturzberichte und kein Tracking, und der
   Entwickler betreibt keinen Server dafür.
 
@@ -147,7 +149,7 @@ cargar además imágenes de otros servidores. El desarrollador no recibe ningún
 | Clave de API de cada servidor | Iniciar sesión en la API de Unraid | En tu teléfono, cifrada con una clave de Android Keystore |
 | Contraseña de root, solo si activas «Recordar contraseña» (solo posible con HTTPS) | Volver a iniciar sesión en Unraid para recursos compartidos, ajustes, reinicio y apagado | En tu teléfono, cifrada con una clave de Android Keystore |
 | Contraseña de root que escribes para iniciar sesión o para SSH | Iniciar sesión una vez | Solo en la memoria, no se guarda |
-| Cookie de sesión de Unraid | Mantener la sesión mientras la app está en marcha | En la memoria. Mientras hay una página de la interfaz web abierta, también en el componente web de Android, y se borra al cerrarla |
+| Cookie de sesión de Unraid | Mantener la sesión mientras la app está en marcha | En la memoria. Mientras hay una página de la interfaz web abierta, también en el componente web de Android. Se borra al cerrarla, o en el siguiente inicio si Android cerró antes la app |
 | Puerto SSH, clave pública del servidor y si hay una clave configurada | Terminal por SSH | En el almacenamiento privado de la app en tu teléfono |
 | Clave SSH de este teléfono, solo si la configuras | Entrar en el terminal sin contraseña | La parte privada en Android Keystore, que nunca la entrega. La parte pública en tu servidor |
 | Entrada y salida del terminal, archivos que subes o descargas en la interfaz web | Ejecutar lo que haces allí | La app no los guarda. Una descarga se guarda donde tú elijas |
@@ -165,7 +167,8 @@ El bloqueo de la app usa el diálogo del sistema Android. La app nunca recibe tu
   abre en tu navegador. Allí se aplica la política de privacidad del navegador.
 - En «Gestión», la app muestra páginas de la interfaz web de tu servidor Unraid. Algunas, sobre todo la tienda de
   aplicaciones y los plugins, cargan imágenes u otros contenidos de otros servidores como GitHub, igual que en un
-  navegador. Esos servidores ven tu dirección IP, pero no tu contraseña ni tu sesión. Si no lo quieres, no abras esas
+  navegador. Esos servidores ven tu dirección IP, datos del navegador como el modelo de tu teléfono y
+  posiblemente la dirección de tu servidor, pero no tu contraseña ni tu sesión. Si no lo quieres, no abras esas
   páginas.
 - Nadie más. La app no contiene publicidad, análisis, informes de fallos ni rastreo, y el desarrollador no gestiona
   ningún servidor para ella.

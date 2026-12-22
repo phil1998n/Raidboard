@@ -48,6 +48,7 @@ import java.io.OutputStream
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -64,7 +65,11 @@ class WebUiActions(
 
 /** Unraids Weboberfläche mit der Sitzung der App. Zugelassen ist nur der eigene Server. */
 @Composable
-fun WebUiScreen(title: String, path: String, session: BrowserSession, actions: WebUiActions, modifier: Modifier = Modifier) {
+fun WebUiScreen(
+    title: String, path: String, session: BrowserSession, actions: WebUiActions, modifier: Modifier = Modifier,
+    /** Kehrt zurück, sobald das Handy in einem anderen Netz ist. */
+    awaitNetworkChange: suspend () -> Unit = { awaitCancellation() },
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val current by rememberUpdatedState(actions)
@@ -123,6 +128,13 @@ fun WebUiScreen(title: String, path: String, session: BrowserSession, actions: W
     DisposableEffect(browser) {
         browser?.open(path)
         onDispose { browser?.close() }
+    }
+    LaunchedEffect(browser) {
+        if (session.address.isEncrypted) return@LaunchedEffect // Dort beweist das Zertifikat, dass es noch derselbe Server ist.
+        awaitNetworkChange()
+        // Unter derselben Adresse kann jetzt ein fremdes Gerät antworten. Erst schließen, dann neu prüfen und öffnen.
+        browser?.close()
+        current.onRestart()
     }
     BackHandler(canGoBack) { browser?.goBack() }
 

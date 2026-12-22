@@ -4,6 +4,7 @@
 
 package io.github.phil1998n.raidboard.ui.state
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.phil1998n.raidboard.data.ServerConnection
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +33,38 @@ sealed interface TerminalState {
     data class Failed(val failure: SshFailure, val port: Int) : TerminalState
 }
 
+/** Ruft [onExpired] auf, wenn jemand länger als [limitMillis] weg ist, spätestens bei der Rückkehr. */
+class AwayLimit(
+    private val scope: CoroutineScope,
+    private val limitMillis: Long = 10 * 60_000L,
+    // Zählt anders als delay() auch weiter, während das Handy schläft.
+    private val now: () -> Long = SystemClock::elapsedRealtime,
+    private val onExpired: () -> Unit,
+) {
+    private var leftAt: Long? = null
+    private var timer: Job? = null
+
+    fun left() {
+        leftAt = now()
+        timer?.cancel()
+        timer = scope.launch {
+            delay(limitMillis)
+            expire()
+        }
+    }
+
+    fun returned() {
+        timer?.cancel()
+        if (leftAt?.let { now() - it >= limitMillis } == true) expire()
+        leftAt = null
+    }
+
+    private fun expire() {
+        leftAt = null
+        onExpired()
+    }
+}
+
 /** Ein Terminal zum Server, der beim Öffnen gewählt war. Es endet, sobald der Bildschirm verlassen wird. */
 class TerminalViewModel(
     connection: ServerConnection,
@@ -43,6 +77,10 @@ class TerminalViewModel(
     private val stateFlow = MutableStateFlow<TerminalState>(TerminalState.Connecting)
     val state: StateFlow<TerminalState> = stateFlow.asStateFlow()
     private var job: Job? = null
+    private val away = AwayLimit(viewModelScope) { if (stateFlow.value is TerminalState.Open) job?.cancel() }
+
+    fun left() = away.left()
+    fun returned() = away.returned()
 
     init {
         connect()
