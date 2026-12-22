@@ -225,8 +225,14 @@
     <string name="slide_to_stop">Slide to stop</string>
     <string name="stop_array_shares">All shares on %1$s are gone until you start it again.</string>
     <string name="stop_nothing">Nothing is running that this would end.</string>
-    <string name="stop_containers_text">will be stopped</string>
-    <string name="stop_vms_text">will be shut down</string>
+    <plurals name="stop_containers_text">
+        <item quantity="one">will be stopped</item>
+        <item quantity="other">will be stopped</item>
+    </plurals>
+    <plurals name="stop_vms_text">
+        <item quantity="one">will be shut down</item>
+        <item quantity="other">will be shut down</item>
+    </plurals>
     <string name="stop_parity_text">will be cancelled</string>
     <string name="stop_unknown">Could not read what is running</string>
     <string name="confirm_vm_stop">Shut down %1$s?</string>

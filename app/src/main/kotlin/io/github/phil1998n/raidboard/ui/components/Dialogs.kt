@@ -113,12 +113,12 @@ private fun Ending(confirmation: Confirmation) = Column(verticalArrangement = Ar
     val unknown = stringResource(R.string.stop_unknown)
     if (containers != 0) IconRow(
         containers?.let { pluralStringResource(R.plurals.running_containers, it, it) } ?: stringResource(R.string.nav_docker),
-        if (containers == null) unknown else stringResource(R.string.stop_containers_text),
+        containers?.let { pluralStringResource(R.plurals.stop_containers_text, it) } ?: unknown,
         leading = { IconDisc(R.drawable.ic_cube) },
     )
     if (vms != 0) IconRow(
         vms?.let { pluralStringResource(R.plurals.running_vms, it, it) } ?: stringResource(R.string.nav_vms),
-        if (vms == null) unknown else stringResource(R.string.stop_vms_text),
+        vms?.let { pluralStringResource(R.plurals.stop_vms_text, it) } ?: unknown,
         leading = { IconDisc(R.drawable.ic_desktop) },
     )
     if (confirmation.parityActive != false) IconRow(

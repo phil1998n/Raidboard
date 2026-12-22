@@ -224,8 +224,14 @@
     <string name="slide_to_stop">Zum Stoppen schieben</string>
     <string name="stop_array_shares">Alle Freigaben auf %1$s sind dann weg, bis du es wieder startest.</string>
     <string name="stop_nothing">Gerade läuft nichts, was dadurch beendet wird.</string>
-    <string name="stop_containers_text">werden beendet</string>
-    <string name="stop_vms_text">werden heruntergefahren</string>
+    <plurals name="stop_containers_text">
+        <item quantity="one">wird beendet</item>
+        <item quantity="other">werden beendet</item>
+    </plurals>
+    <plurals name="stop_vms_text">
+        <item quantity="one">wird heruntergefahren</item>
+        <item quantity="other">werden heruntergefahren</item>
+    </plurals>
     <string name="stop_parity_text">bricht ab</string>
     <string name="stop_unknown">Nicht lesbar, ob etwas läuft</string>
     <string name="confirm_vm_stop">%1$s herunterfahren?</string>
