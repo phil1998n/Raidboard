@@ -11,6 +11,12 @@ CONTAINER UND VMS
 • Container einzeln oder alle auf einmal aktualisieren
 • Logs lesen und die Weboberfläche eines Containers öffnen
 
+DEINEN SERVER VERWALTEN
+• Server neu starten oder herunterfahren
+• Freigaben anlegen und bearbeiten
+• Terminal über SSH, mit geprüftem Schlüssel des Servers
+• Einstellungen, Plugins und Apps über die Weboberfläche deines Servers, direkt in der App
+
 MELDUNGEN
 • Warnungen von Unraid lesen und archivieren
 

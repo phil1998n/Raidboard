@@ -11,6 +11,12 @@ CONTAINERS AND VMS
 • Update containers one by one or all at once
 • Read logs and open a container's web interface
 
+MANAGE YOUR SERVER
+• Restart or shut down the server
+• Create and edit shares
+• Terminal over SSH, with the server's key verified
+• Settings, plugins and apps through your server's web interface, right in the app
+
 NOTIFICATIONS
 • Read and archive Unraid's warnings
 
