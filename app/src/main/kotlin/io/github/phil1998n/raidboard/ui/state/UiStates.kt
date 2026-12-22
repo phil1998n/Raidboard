@@ -1,0 +1,64 @@
+package io.github.phil1998n.raidboard.ui.state
+
+import io.github.phil1998n.raidboard.data.Section
+import io.github.phil1998n.raidboard.domain.*
+
+/** Welche Aktionen gerade möglich sind und warum nicht. */
+data class Access(
+    val permissions: Section<Permissions> = Section(),
+    val viewOnly: Boolean = false,
+    val running: Set<String> = emptySet(),
+) {
+    enum class Hint { VIEW_ONLY, NO_PERMISSION, PERMISSIONS_UNKNOWN }
+
+    fun canControl(area: Area): Boolean = !viewOnly && permissions.data?.canUpdate?.contains(area) == true
+    fun isRunning(target: String): Boolean = target in running
+
+    /** Erklärung, warum in diesem Bereich Schaltflächen fehlen. */
+    fun hint(area: Area): Hint? = when {
+        canControl(area) || permissions.isLoading -> null
+        viewOnly -> Hint.VIEW_ONLY
+        permissions.data == null -> Hint.PERMISSIONS_UNKNOWN
+        else -> Hint.NO_PERMISSION
+    }
+}
+
+data class OverviewUiState(
+    val system: Section<SystemStatus> = Section(),
+    val temperatures: Section<List<TemperatureReading>?> = Section(),
+    val storage: Section<StorageStatus> = Section(),
+    val containers: Section<List<Container>> = Section(),
+    val vms: Section<List<VirtualMachine>> = Section(),
+)
+
+data class StorageUiState(
+    val storage: Section<StorageStatus> = Section(),
+    val shares: Section<List<Share>> = Section(),
+    val access: Access = Access(),
+)
+
+data class DockerUiState(val containers: Section<List<Container>> = Section(), val access: Access = Access())
+
+data class ContainerUiState(
+    val container: Container?,
+    val containers: Section<List<Container>>,
+    val logs: Section<List<LogLine>>,
+    val access: Access,
+)
+
+data class VmsUiState(val vms: Section<List<VirtualMachine>> = Section(), val access: Access = Access())
+
+data class NotificationsUiState(
+    val unread: Section<List<ServerNotification>> = Section(),
+    val archive: Section<List<ServerNotification>> = Section(),
+    val access: Access = Access(),
+)
+
+/** Rückfrage vor einer Aktion. Beim Array-Stopp mit dem, was dadurch endet. `null` heißt unbekannt. */
+data class Confirmation(
+    val action: ServerAction,
+    val runningContainers: Int? = null,
+    val runningVms: Int? = null,
+    val parityActive: Boolean? = null,
+    val checking: Boolean = false,
+)

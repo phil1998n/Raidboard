@@ -1,0 +1,135 @@
+package io.github.phil1998n.raidboard.data.store
+
+import android.util.AtomicFile
+import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.domain.ServerAddress
+import java.io.File
+import java.io.FileNotFoundException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+data class AppData(
+    val servers: List<Server> = emptyList(),
+    val activeServerId: String? = null,
+    val lockEnabled: Boolean = false,
+    /** Blendet alle Aktionen aus, auch wenn der Schlüssel sie erlaubt. */
+    val viewOnly: Boolean = false,
+) {
+    val activeServer: Server?
+        get() = if (activeServerId == Server.DEMO_ID) Server.demo()
+        else servers.firstOrNull { it.id == activeServerId } ?: servers.firstOrNull()
+}
+
+@Serializable
+private data class StoredAddress(val url: String, val pin: String? = null)
+
+@Serializable
+private data class StoredServer(
+    val id: String,
+    val name: String,
+    val local: StoredAddress,
+    val remote: StoredAddress? = null,
+    @SerialName("key") val encryptedKey: String,
+)
+
+@Serializable
+private data class StoredData(
+    val servers: List<StoredServer> = emptyList(),
+    val active: String? = null,
+    val lock: Boolean = false,
+    val viewOnly: Boolean = false,
+)
+
+/** Server und Einstellungen in einer Datei. API-Schlüssel stehen darin nur verschlüsselt. */
+class AppStore(file: File, private val cipher: SecretCipher) {
+    private val file = AtomicFile(file)
+    private val lock = Mutex()
+    private val json = Json { ignoreUnknownKeys = true }
+    private var stored = StoredData()
+    private val state = MutableStateFlow<AppData?>(null)
+
+    /** `null`, bis die Datei gelesen ist. */
+    val data: StateFlow<AppData?> = state.asStateFlow()
+
+    suspend fun load() = lock.withLock {
+        if (state.value != null) return@withLock
+        withContext(Dispatchers.IO) {
+            stored = try {
+                json.decodeFromString(String(file.readFully()))
+            } catch (_: FileNotFoundException) {
+                StoredData()
+            }
+            state.value = stored.toAppData()
+        }
+    }
+
+    suspend fun saveServer(server: Server, activate: Boolean = false) = update { old ->
+        val key = server.apiKey?.let(cipher::encrypt)
+            ?: old.servers.firstOrNull { it.id == server.id }?.encryptedKey
+            ?: error("server without key")
+        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key)
+        val index = old.servers.indexOfFirst { it.id == server.id }
+        old.copy(
+            servers = if (index < 0) old.servers + entry else old.servers.toMutableList().also { it[index] = entry },
+            active = if (activate) server.id else old.active,
+        )
+    }
+
+    suspend fun removeServer(id: String) = update { old ->
+        old.copy(
+            servers = old.servers.filterNot { it.id == id },
+            active = old.active.takeUnless { it == id },
+        )
+    }
+
+    suspend fun activate(id: String?) = update { it.copy(active = id) }
+
+    suspend fun setLockEnabled(enabled: Boolean) = update { it.copy(lock = enabled) }
+
+    suspend fun setViewOnly(enabled: Boolean) = update { it.copy(viewOnly = enabled) }
+
+    private suspend fun update(change: (StoredData) -> StoredData) {
+        load()
+        lock.withLock {
+            withContext(Dispatchers.IO) {
+                val next = change(stored)
+                val stream = file.startWrite()
+                try {
+                    stream.write(json.encodeToString(next).toByteArray())
+                    file.finishWrite(stream)
+                } catch (e: Exception) {
+                    file.failWrite(stream)
+                    throw e
+                }
+                stored = next
+                state.value = next.toAppData()
+            }
+        }
+    }
+
+    private fun ServerAddress.store() = StoredAddress(url, pinnedCertificate)
+    private fun StoredAddress.toDomain() = ServerAddress(url, pin)
+
+    private fun StoredData.toAppData() = AppData(
+        servers = servers.map {
+            Server(
+                id = it.id,
+                name = it.name,
+                local = it.local.toDomain(),
+                remote = it.remote?.toDomain(),
+                apiKey = runCatching { cipher.decrypt(it.encryptedKey) }.getOrNull(),
+            )
+        },
+        activeServerId = active,
+        lockEnabled = lock,
+        viewOnly = viewOnly,
+    )
+}

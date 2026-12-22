@@ -1,0 +1,106 @@
+query Identity {
+  info { id os { id hostname } versions { id core { unraid api } } }
+}
+
+query Me {
+  me { id name roles permissions { resource actions } }
+}
+
+query System {
+  info { id cpu { id brand } os { id hostname uptime } versions { id core { unraid api } } }
+  metrics { id cpu { id percentTotal } memory { id total available percentTotal } }
+}
+
+# Eigene Abfrage: vor API 4.37.6 weckte sie schlafende Platten, deshalb nur ab dieser Version.
+query Temperatures {
+  metrics { id temperature { id sensors { id name type current { value unit status } } } }
+}
+
+fragment DiskFields on ArrayDisk {
+  id idx name device size status rotational temp numErrors fsSize fsFree fsUsed type fsType comment color isSpinning
+}
+
+# Bewusst "array" statt "disks": "disks" kann schlafende Platten wecken.
+query Array {
+  array {
+    id
+    state
+    capacity { kilobytes { free used total } }
+    parities { ...DiskFields }
+    disks { ...DiskFields }
+    caches { ...DiskFields }
+    parityCheckStatus { date duration speed status errors progress correcting paused running }
+  }
+}
+
+query Shares {
+  shares { id name free used size cache comment }
+}
+
+query Containers {
+  docker {
+    id
+    containers {
+      id names image state status autoStart iconUrl webUiUrl isUpdateAvailable
+      ports { ip privatePort publicPort type }
+    }
+  }
+}
+
+# Für ältere API-Versionen ohne iconUrl, webUiUrl und isUpdateAvailable.
+query ContainersBasic {
+  docker {
+    id
+    containers { id names image state status autoStart ports { ip privatePort publicPort type } }
+  }
+}
+
+query ContainerLogs($id: PrefixedID!, $tail: Int!) {
+  docker { id logs(id: $id, tail: $tail) { containerId lines { timestamp message } } }
+}
+
+query VirtualMachines {
+  vms { id domains { id name state } }
+}
+
+fragment Counts on NotificationCounts { info warning alert total }
+
+query NotificationSummary {
+  notifications { id overview { unread { ...Counts } archive { ...Counts } } }
+}
+
+query NotificationList($type: NotificationType!, $limit: Int!) {
+  notifications {
+    id
+    list(filter: { type: $type, offset: 0, limit: $limit }) {
+      id title subject description importance type timestamp
+    }
+  }
+}
+
+mutation SetArrayState($state: ArrayStateInputState!) {
+  array { setState(input: { desiredState: $state }) { id state } }
+}
+
+mutation ParityStart($correct: Boolean!) { parityCheck { start(correct: $correct) } }
+mutation ParityPause { parityCheck { pause } }
+mutation ParityResume { parityCheck { resume } }
+mutation ParityCancel { parityCheck { cancel } }
+
+mutation ContainerStart($id: PrefixedID!) { docker { start(id: $id) { id } } }
+mutation ContainerStop($id: PrefixedID!) { docker { stop(id: $id) { id } } }
+mutation ContainerRestart($id: PrefixedID!) { docker { restart(id: $id) { id } } }
+mutation ContainerPause($id: PrefixedID!) { docker { pause(id: $id) { id } } }
+mutation ContainerUnpause($id: PrefixedID!) { docker { unpause(id: $id) { id } } }
+mutation ContainerUpdate($id: PrefixedID!) { docker { updateContainer(id: $id) { id } } }
+mutation ContainerUpdateAll { docker { updateAllContainers { id } } }
+
+mutation VmStart($id: PrefixedID!) { vm { start(id: $id) } }
+mutation VmStop($id: PrefixedID!) { vm { stop(id: $id) } }
+mutation VmPause($id: PrefixedID!) { vm { pause(id: $id) } }
+mutation VmResume($id: PrefixedID!) { vm { resume(id: $id) } }
+mutation VmReboot($id: PrefixedID!) { vm { reboot(id: $id) } }
+mutation VmForceStop($id: PrefixedID!) { vm { forceStop(id: $id) } }
+
+mutation NotificationArchive($id: PrefixedID!) { archiveNotification(id: $id) { id } }
+mutation NotificationArchiveAll { archiveAll { unread { total } } }

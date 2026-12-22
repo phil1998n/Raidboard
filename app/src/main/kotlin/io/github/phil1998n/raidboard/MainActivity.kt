@@ -1,0 +1,126 @@
+package io.github.phil1998n.raidboard
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.WindowManager
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import androidx.biometric.BiometricPrompt
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.phil1998n.raidboard.ui.navigation.Platform
+import io.github.phil1998n.raidboard.ui.navigation.RaidboardApp
+import io.github.phil1998n.raidboard.ui.screens.lock.LockScreen
+import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
+
+/** Beim Drehen bleibt die App entsperrt, nach einem Neustart des Prozesses nicht. */
+class LockState : ViewModel() {
+    var unlocked by mutableStateOf(false)
+    var stoppedAt: Long? = null
+}
+
+class MainActivity : FragmentActivity(), Platform {
+    private val lock by viewModels<LockState>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val container = (application as RaidboardApplication).container
+        setContent {
+            RaidboardTheme {
+                // Bewahrt Navigation und Eingaben, während die Sperre die Oberfläche ersetzt.
+                val saved = rememberSaveableStateHolder()
+                val data = container.store.data.collectAsStateWithLifecycle().value
+                Surface {
+                    if (data == null) return@Surface
+                    LaunchedEffect(data.lockEnabled) {
+                        // Kein Vorschaubild in der App-Übersicht, solange die Sperre eingeschaltet ist.
+                        if (data.lockEnabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                    // Ohne Displaysperre auf dem Gerät gäbe es keinen Weg zurück in die App.
+                    if (!data.lockEnabled || lock.unlocked || !lockAvailable) {
+                        saved.SaveableStateProvider("app") { RaidboardApp(container, this@MainActivity) }
+                    } else {
+                        LaunchedEffect(Unit) { authenticate { lock.unlocked = true } }
+                        LockScreen(onUnlock = { authenticate { lock.unlocked = true } })
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        lock.stoppedAt = SystemClock.elapsedRealtime()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val away = lock.stoppedAt?.let { SystemClock.elapsedRealtime() - it } ?: return
+        if (away > LOCK_AFTER_MILLIS) lock.unlocked = false
+    }
+
+    override val lockAvailable: Boolean
+        get() = BiometricManager.from(this).canAuthenticate(AUTHENTICATORS) == BiometricManager.BIOMETRIC_SUCCESS
+
+    override fun confirmLockChange(onConfirmed: () -> Unit) {
+        if (!lockAvailable) return onConfirmed()
+        authenticate {
+            lock.unlocked = true
+            onConfirmed()
+        }
+    }
+
+    override fun openWebPage(url: String): Boolean = try {
+        CustomTabsIntent.Builder().build().launchUrl(this, url.toUri())
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
+
+    /** Schließt den Browser-Tab, der über der App liegt. */
+    override fun returnToApp() {
+        startActivity(
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+    }
+
+    private fun authenticate(onSuccess: () -> Unit) {
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
+            },
+        )
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle(getString(R.string.app_name))
+                .setSubtitle(getString(R.string.setting_lock_text))
+                .setAllowedAuthenticators(AUTHENTICATORS)
+                .build(),
+        )
+    }
+
+    private companion object {
+        const val AUTHENTICATORS = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+        const val LOCK_AFTER_MILLIS = 30_000L
+    }
+}

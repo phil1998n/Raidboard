@@ -1,0 +1,23 @@
+package io.github.phil1998n.raidboard.ui.components
+
+import android.content.Context
+import io.github.phil1998n.raidboard.R
+import io.github.phil1998n.raidboard.domain.ApiFailure
+
+/** Verständlicher Text zu jedem Fehler. */
+fun ApiFailure.text(context: Context): String = when (this) {
+    is ApiFailure.Unreachable -> context.getString(R.string.fail_unreachable)
+    is ApiFailure.Timeout -> context.getString(R.string.fail_timeout)
+    is ApiFailure.KeyRejected -> context.getString(R.string.fail_key_rejected)
+    is ApiFailure.KeyUnreadable -> context.getString(R.string.fail_key_unreadable)
+    is ApiFailure.MissingPermission -> context.getString(R.string.fail_permission)
+    is ApiFailure.CertificateUntrusted -> context.getString(R.string.fail_cert_untrusted)
+    is ApiFailure.CertificateChanged -> context.getString(R.string.fail_cert_changed)
+    is ApiFailure.TlsFailed -> context.getString(R.string.fail_tls)
+    is ApiFailure.Redirected -> context.getString(R.string.fail_redirected, target)
+    is ApiFailure.NotUnraid -> context.getString(R.string.fail_not_unraid)
+    is ApiFailure.Unsupported -> context.getString(R.string.fail_unsupported)
+    is ApiFailure.RateLimited -> context.getString(R.string.fail_rate_limited)
+    is ApiFailure.OutcomeUnknown -> context.getString(R.string.fail_outcome_unknown)
+    is ApiFailure.ServerError -> context.getString(R.string.fail_server, detail.take(200))
+}

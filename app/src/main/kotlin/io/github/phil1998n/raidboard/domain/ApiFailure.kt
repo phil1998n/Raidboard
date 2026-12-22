@@ -1,0 +1,29 @@
+package io.github.phil1998n.raidboard.domain
+
+data class CertificateInfo(
+    val sha256: String,
+    val subject: String,
+    val issuer: String,
+    val validUntilEpochMillis: Long,
+)
+
+/** Alle Fehler, die die Oberfläche unterscheiden kann. */
+sealed class ApiFailure(message: String? = null, cause: Throwable? = null) : Exception(message, cause) {
+    /** Keine Verbindung zustande gekommen, es wurde sicher nichts ausgeführt. */
+    class Unreachable(cause: Throwable? = null) : ApiFailure(cause = cause)
+    class Timeout(cause: Throwable? = null) : ApiFailure(cause = cause)
+    class KeyRejected : ApiFailure()
+    class KeyUnreadable : ApiFailure()
+    class MissingPermission : ApiFailure()
+    class CertificateUntrusted(val address: String, val certificate: CertificateInfo) : ApiFailure()
+    class CertificateChanged(val address: String, val certificate: CertificateInfo) : ApiFailure()
+    class TlsFailed(cause: Throwable? = null) : ApiFailure(cause = cause)
+    class Redirected(val target: String) : ApiFailure()
+    class NotUnraid : ApiFailure()
+    class Unsupported(detail: String? = null) : ApiFailure(detail)
+    class RateLimited : ApiFailure()
+
+    /** Die Verbindung riss während einer Aktion ab. Sie kann trotzdem ausgeführt worden sein. */
+    class OutcomeUnknown(cause: Throwable? = null) : ApiFailure(cause = cause)
+    class ServerError(val detail: String) : ApiFailure(detail)
+}

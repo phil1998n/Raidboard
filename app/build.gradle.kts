@@ -1,0 +1,100 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.apollo)
+}
+
+android {
+    namespace = "io.github.phil1998n.raidboard"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+
+    defaultConfig {
+        applicationId = "io.github.phil1998n.raidboard"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    androidResources {
+        localeFilters += listOf("en", "de")
+        generateLocaleConfig = true
+    }
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all { it.maxParallelForks = 2 }
+    }
+    lint {
+        warningsAsErrors = false
+        abortOnError = true
+    }
+}
+
+apollo {
+    service("unraid") {
+        packageName.set("io.github.phil1998n.raidboard.graphql")
+        mapScalar("PrefixedID", "kotlin.String", "com.apollographql.apollo.api.StringAdapter")
+        mapScalar("DateTime", "kotlin.String", "com.apollographql.apollo.api.StringAdapter")
+        // Die API schickt BigInt je nach Version als Zahl oder als Text.
+        mapScalar(
+            "BigInt",
+            "kotlin.Long",
+            "io.github.phil1998n.raidboard.data.api.BigIntAdapter",
+        )
+        mapScalar("JSON", "kotlin.Any", "com.apollographql.apollo.api.AnyAdapter")
+    }
+}
+
+dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.icons)
+    implementation(libs.navigation.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.lifecycle.process)
+    implementation(libs.activity.compose)
+    implementation(libs.core.ktx)
+    implementation(libs.biometric)
+    implementation(libs.browser)
+    implementation(libs.apollo.runtime)
+    implementation(libs.okhttp)
+    implementation(libs.coroutines.android)
+    implementation(libs.serialization.json)
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.junit)
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
+}

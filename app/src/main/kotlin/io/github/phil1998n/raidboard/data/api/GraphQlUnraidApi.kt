@@ -1,0 +1,251 @@
+package io.github.phil1998n.raidboard.data.api
+
+import com.apollographql.apollo.ApolloClient
+import com.apollographql.apollo.annotations.ApolloExperimental
+import com.apollographql.apollo.api.ApolloResponse
+import com.apollographql.apollo.api.Mutation
+import com.apollographql.apollo.api.Operation
+import com.apollographql.apollo.api.Query
+import com.apollographql.apollo.exception.ApolloException
+import com.apollographql.apollo.exception.ApolloHttpException
+import com.apollographql.apollo.network.okHttpClient
+import io.github.phil1998n.raidboard.data.net.ServerHttpClient
+import io.github.phil1998n.raidboard.data.net.ServerUrl
+import io.github.phil1998n.raidboard.data.net.failureForGraphQlError
+import io.github.phil1998n.raidboard.data.net.failureForStatus
+import io.github.phil1998n.raidboard.data.net.toFailure
+import io.github.phil1998n.raidboard.domain.ApiFailure
+import io.github.phil1998n.raidboard.domain.Permissions
+import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.domain.ServerAction
+import io.github.phil1998n.raidboard.domain.ServerIdentity
+import io.github.phil1998n.raidboard.domain.UnraidApi
+import io.github.phil1998n.raidboard.graphql.*
+import io.github.phil1998n.raidboard.graphql.type.ArrayStateInputState
+import io.github.phil1998n.raidboard.graphql.type.NotificationType
+import java.io.IOException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrl
+
+/** Spricht mit einem echten Unraid-Server und wählt selbst zwischen lokaler und entfernter Adresse. */
+class GraphQlUnraidApi(server: Server) : UnraidApi {
+    private class Endpoint(val http: ServerHttpClient, val queries: ApolloClient, val actions: ApolloClient)
+
+    private val hasKey = server.apiKey != null
+    private val endpoints = server.addresses.map { address ->
+        val http = ServerHttpClient(address)
+        fun client(okHttp: okhttp3.OkHttpClient) = ApolloClient.Builder()
+            .serverUrl("${address.url}/graphql")
+            .okHttpClient(okHttp)
+            .addHttpHeader("x-api-key", server.apiKey.orEmpty())
+            .httpExposeErrorBody(true)
+            .build()
+        Endpoint(http, client(http.queries), client(http.actions))
+    }
+
+    @Volatile private var active: Endpoint? = null
+    @Volatile private var apiVersion: ApiVersion? = null
+    @Volatile private var basicContainersOnly = false
+
+    /** Nach einem Netzwechsel wieder zuerst die lokale Adresse versuchen. */
+    fun forgetActiveAddress() {
+        active = null
+    }
+
+    fun close() = endpoints.forEach {
+        it.queries.close()
+        it.actions.close()
+        it.http.queries.connectionPool.evictAll()
+    }
+
+    override suspend fun identity(): ServerIdentity {
+        val info = query(IdentityQuery()).info
+        apiVersion = ApiVersion.parse(info.versions.core.api)
+        return ServerIdentity(info.os.hostname, info.versions.core.unraid, info.versions.core.api)
+    }
+
+    override suspend fun permissions(): Permissions = query(MeQuery()).toDomain()
+
+    override suspend fun system() = query(SystemQuery()).toDomain().also {
+        apiVersion = ApiVersion.parse(it.apiVersion)
+    }
+
+    override suspend fun temperatures() =
+        if (knownApiVersion().let { it != null && it >= ApiVersion.SAFE_TEMPERATURES }) {
+            query(TemperaturesQuery()).toDomain()
+        } else {
+            null
+        }
+
+    override suspend fun storage() = query(ArrayQuery()).toDomain()
+
+    override suspend fun shares() = query(SharesQuery()).toDomain()
+
+    override suspend fun containers() =
+        if (basicContainersOnly) {
+            query(ContainersBasicQuery()).toDomain()
+        } else {
+            try {
+                query(ContainersQuery()).toDomain()
+            } catch (_: ApiFailure.Unsupported) {
+                basicContainersOnly = true
+                query(ContainersBasicQuery()).toDomain()
+            }
+        }
+
+    override suspend fun containerLogs(id: String, lines: Int) = query(ContainerLogsQuery(id, lines)).toDomain()
+
+    override suspend fun virtualMachines() = query(VirtualMachinesQuery()).toDomain()
+
+    override suspend fun unreadCounts() = query(NotificationSummaryQuery()).toDomain()
+
+    override suspend fun notifications(archived: Boolean) =
+        query(NotificationListQuery(if (archived) NotificationType.ARCHIVE else NotificationType.UNREAD, NOTIFICATION_LIMIT))
+            .toDomain()
+
+    override suspend fun run(action: ServerAction) {
+        val mutation = action.toMutation()
+        // Erst eine Abfrage, damit die Adresse feststeht. Die Aktion selbst geht genau einmal raus.
+        val endpoint = active ?: run {
+            query(MeQuery())
+            active ?: throw ApiFailure.Unreachable()
+        }
+        val succeeded = when (val data = endpoint.execute(mutation)) {
+            is VmStartMutation.Data -> data.vm.start
+            is VmStopMutation.Data -> data.vm.stop
+            is VmPauseMutation.Data -> data.vm.pause
+            is VmResumeMutation.Data -> data.vm.resume
+            is VmRebootMutation.Data -> data.vm.reboot
+            is VmForceStopMutation.Data -> data.vm.forceStop
+            else -> true
+        }
+        if (!succeeded) throw ApiFailure.ServerError("false")
+    }
+
+    private suspend fun knownApiVersion(): ApiVersion? {
+        if (apiVersion == null) identity()
+        return apiVersion
+    }
+
+    private suspend fun <D : Query.Data> query(query: Query<D>): D {
+        val first = active
+        var failure: ApiFailure? = null
+        for (endpoint in listOfNotNull(first) + endpoints.filter { it !== first }) {
+            try {
+                return endpoint.execute(query).also { active = endpoint }
+            } catch (e: ApiFailure) {
+                if (!e.concernsAddressOnly()) throw e
+                // "Nicht erreichbar" ist die am wenigsten hilfreiche Meldung.
+                if (failure == null || failure is ApiFailure.Unreachable) failure = e
+            }
+        }
+        active = null
+        throw failure ?: ApiFailure.Unreachable()
+    }
+
+    /** Unterwegs kann unter der lokalen Adresse ein fremdes Gerät antworten. Dann lohnt die nächste Adresse. */
+    private fun ApiFailure.concernsAddressOnly() = when (this) {
+        is ApiFailure.Unreachable, is ApiFailure.Timeout, is ApiFailure.TlsFailed, is ApiFailure.NotUnraid,
+        is ApiFailure.Redirected, is ApiFailure.CertificateUntrusted, is ApiFailure.CertificateChanged,
+        -> true
+        else -> false
+    }
+
+    @OptIn(ApolloExperimental::class)
+    private suspend fun <D : Operation.Data> Endpoint.execute(operation: Operation<D>): D {
+        if (!hasKey) throw ApiFailure.KeyUnreadable()
+        val isAction = operation is Mutation<*>
+        @Suppress("UNCHECKED_CAST")
+        val response = when (operation) {
+            is Query<*> -> queries.query(operation).execute()
+            is Mutation<*> -> actions.mutation(operation).execute()
+            else -> error("unsupported operation")
+        } as ApolloResponse<D>
+
+        response.exception?.let { throw http.translate(it, isAction) }
+        val firstError = response.errors?.firstOrNull()
+        val data = response.data
+        // Teilantworten sind bei Abfragen brauchbar, bei Aktionen zählt jeder Fehler.
+        if (data == null || (isAction && firstError != null)) {
+            throw firstError
+                ?.let { failureForGraphQlError(it.message, it.extensions?.get("code") as? String) }
+                ?: ApiFailure.NotUnraid()
+        }
+        if (firstError != null && data.isHollow()) {
+            throw failureForGraphQlError(firstError.message, firstError.extensions?.get("code") as? String)
+        }
+        return data
+    }
+
+    /** Der Server meldete einen Fehler, und der abgefragte Dienst fehlt in der Antwort ganz. */
+    private fun Operation.Data.isHollow(): Boolean = when (this) {
+        is ContainersQuery.Data -> docker == null
+        is ContainersBasicQuery.Data -> docker == null
+        is ContainerLogsQuery.Data -> docker == null
+        is VirtualMachinesQuery.Data -> vms?.domains == null
+        else -> false
+    }
+
+    private fun ServerHttpClient.translate(error: ApolloException, isAction: Boolean): ApiFailure {
+        if (error is ApolloHttpException) {
+            val body = error.body?.use { it.readUtf8() }.orEmpty()
+            if (error.statusCode in 300..399) {
+                val location = error.headers.firstOrNull { it.name.equals("Location", ignoreCase = true) }?.value
+                val target = location?.let { "${address.url}/graphql".toHttpUrl().resolve(it) }?.let(ServerUrl::baseOf)
+                return if (target == null || target == address.url) ApiFailure.NotUnraid() else ApiFailure.Redirected(target)
+            }
+            return graphQlFailureIn(body) ?: failureForStatus(error.statusCode) ?: ApiFailure.NotUnraid()
+        }
+        val io = generateSequence<Throwable>(error) { it.cause }.take(10).filterIsInstance<IOException>().firstOrNull()
+        return when {
+            io != null -> toFailure(io, isAction)
+            isAction -> ApiFailure.OutcomeUnknown(error)
+            // Antwort war kein passendes JSON, etwa eine HTML-Seite.
+            else -> ApiFailure.NotUnraid()
+        }
+    }
+
+    private fun graphQlFailureIn(body: String): ApiFailure? {
+        val json = runCatching { Json.parseToJsonElement(body) }.getOrNull() as? JsonObject ?: return null
+        val error = (json["errors"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
+        val message = (error["message"] as? JsonPrimitive)?.contentOrNull ?: return null
+        val code = ((error["extensions"] as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull
+        return failureForGraphQlError(message, code)
+    }
+
+    private fun ServerAction.toMutation(): Mutation<*> = when (this) {
+        ServerAction.StartArray -> SetArrayStateMutation(ArrayStateInputState.START)
+        ServerAction.StopArray -> SetArrayStateMutation(ArrayStateInputState.STOP)
+        is ServerAction.StartParityCheck -> ParityStartMutation(correct)
+        ServerAction.PauseParityCheck -> ParityPauseMutation()
+        ServerAction.ResumeParityCheck -> ParityResumeMutation()
+        ServerAction.CancelParityCheck -> ParityCancelMutation()
+        is ServerAction.ContainerAction -> when (kind) {
+            ServerAction.ContainerAction.Kind.START -> ContainerStartMutation(id)
+            ServerAction.ContainerAction.Kind.STOP -> ContainerStopMutation(id)
+            ServerAction.ContainerAction.Kind.RESTART -> ContainerRestartMutation(id)
+            ServerAction.ContainerAction.Kind.PAUSE -> ContainerPauseMutation(id)
+            ServerAction.ContainerAction.Kind.RESUME -> ContainerUnpauseMutation(id)
+            ServerAction.ContainerAction.Kind.UPDATE -> ContainerUpdateMutation(id)
+        }
+        ServerAction.UpdateAllContainers -> ContainerUpdateAllMutation()
+        is ServerAction.VmAction -> when (kind) {
+            ServerAction.VmAction.Kind.START -> VmStartMutation(id)
+            ServerAction.VmAction.Kind.STOP -> VmStopMutation(id)
+            ServerAction.VmAction.Kind.PAUSE -> VmPauseMutation(id)
+            ServerAction.VmAction.Kind.RESUME -> VmResumeMutation(id)
+            ServerAction.VmAction.Kind.REBOOT -> VmRebootMutation(id)
+            ServerAction.VmAction.Kind.FORCE_STOP -> VmForceStopMutation(id)
+        }
+        is ServerAction.ArchiveNotification -> NotificationArchiveMutation(id)
+        ServerAction.ArchiveAllNotifications -> NotificationArchiveAllMutation()
+    }
+
+    private companion object {
+        const val NOTIFICATION_LIMIT = 100
+    }
+}

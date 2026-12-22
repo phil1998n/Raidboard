@@ -1,0 +1,76 @@
+package io.github.phil1998n.raidboard.data
+
+import io.github.phil1998n.raidboard.data.api.DemoUnraidApi
+import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.domain.ApiFailure
+import io.github.phil1998n.raidboard.domain.Permissions
+import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.domain.ServerAction
+import io.github.phil1998n.raidboard.domain.UnraidApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class ActionResult(val action: ServerAction, val failure: ApiFailure?)
+
+/** Die Verbindung zum gerade gewählten Server samt Rechten und laufenden Aktionen. */
+class ServerConnection(
+    val server: Server,
+    private val scope: CoroutineScope,
+    private val isViewOnly: () -> Boolean = { false },
+    val api: UnraidApi = if (server.isDemo) DemoUnraidApi() else GraphQlUnraidApi(server),
+) {
+    private val permissionState = MutableStateFlow<Permissions?>(null)
+    private val runningTargets = MutableStateFlow<Set<String>>(emptySet())
+    private val resultFlow = MutableSharedFlow<ActionResult>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** `null`, solange die Rechte nicht gelesen werden konnten. Dann ist nichts erlaubt. */
+    val permissions: StateFlow<Permissions?> = permissionState.asStateFlow()
+    val running: StateFlow<Set<String>> = runningTargets.asStateFlow()
+    val results: SharedFlow<ActionResult> = resultFlow.asSharedFlow()
+
+    suspend fun refreshPermissions() {
+        permissionState.value = api.permissions()
+    }
+
+    /** Startet eine Aktion unabhängig vom sichtbaren Bildschirm. Läuft das Ziel schon, passiert nichts. */
+    fun run(action: ServerAction) {
+        if (action.target in runningTargets.getAndUpdate { it + action.target }) return
+        scope.launch {
+            val failure = try {
+                if (isViewOnly() || permissionState.value?.allows(action) != true) throw ApiFailure.MissingPermission()
+                api.run(action)
+                null
+            } catch (e: ApiFailure) {
+                e
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ApiFailure.OutcomeUnknown(e)
+            } finally {
+                runningTargets.update { it - action.target }
+            }
+            resultFlow.emit(ActionResult(action, failure))
+        }
+    }
+
+    fun onNetworkChanged() {
+        (api as? GraphQlUnraidApi)?.forgetActiveAddress()
+    }
+
+    /** Wartet laufende Aktionen ab, damit ein Serverwechsel sie nicht abbricht. */
+    suspend fun closeWhenIdle() {
+        running.first { it.isEmpty() }
+        (api as? GraphQlUnraidApi)?.close()
+    }
+}

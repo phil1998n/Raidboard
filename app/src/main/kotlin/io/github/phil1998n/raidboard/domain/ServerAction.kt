@@ -1,0 +1,70 @@
+package io.github.phil1998n.raidboard.domain
+
+enum class Area { ARRAY, DOCKER, VMS, NOTIFICATIONS }
+
+/** Was der API-Schlüssel darf. Unbekanntes gilt als nicht erlaubt. */
+data class Permissions(val canUpdate: Set<Area>) {
+    fun allows(action: ServerAction): Boolean = action.area in canUpdate
+
+    companion object {
+        val NONE = Permissions(emptySet())
+        val ALL = Permissions(Area.entries.toSet())
+    }
+}
+
+/** Jede Änderung am Server läuft über eine dieser Aktionen, damit Rechte an einer Stelle geprüft werden. */
+sealed interface ServerAction {
+    val area: Area
+
+    /** Gleiche Ziele laufen nie doppelt, auch nicht bei schnellem Doppeltippen. */
+    val target: String
+
+    /** Aktionen, die Dienste unterbrechen oder Daten gefährden können, brauchen eine Rückfrage. */
+    val needsConfirmation: Boolean
+
+    sealed interface ArrayAction : ServerAction {
+        override val area get() = Area.ARRAY
+        override val target get() = "array"
+    }
+
+    data object StartArray : ArrayAction { override val needsConfirmation = true }
+    data object StopArray : ArrayAction { override val needsConfirmation = true }
+    data class StartParityCheck(val correct: Boolean) : ArrayAction { override val needsConfirmation = true }
+    data object PauseParityCheck : ArrayAction { override val needsConfirmation = false }
+    data object ResumeParityCheck : ArrayAction { override val needsConfirmation = false }
+    data object CancelParityCheck : ArrayAction { override val needsConfirmation = true }
+
+    data class ContainerAction(val id: String, val name: String, val kind: Kind) : ServerAction {
+        enum class Kind { START, STOP, RESTART, PAUSE, RESUME, UPDATE }
+
+        override val area get() = Area.DOCKER
+        override val target get() = "container:$id"
+        override val needsConfirmation get() = kind == Kind.STOP || kind == Kind.RESTART || kind == Kind.UPDATE
+    }
+
+    data object UpdateAllContainers : ServerAction {
+        override val area = Area.DOCKER
+        override val target = "containers"
+        override val needsConfirmation = true
+    }
+
+    data class VmAction(val id: String, val name: String, val kind: Kind) : ServerAction {
+        enum class Kind { START, STOP, PAUSE, RESUME, REBOOT, FORCE_STOP }
+
+        override val area get() = Area.VMS
+        override val target get() = "vm:$id"
+        override val needsConfirmation get() = kind == Kind.STOP || kind == Kind.REBOOT || kind == Kind.FORCE_STOP
+    }
+
+    data class ArchiveNotification(val id: String) : ServerAction {
+        override val area get() = Area.NOTIFICATIONS
+        override val target get() = "notification:$id"
+        override val needsConfirmation get() = false
+    }
+
+    data object ArchiveAllNotifications : ServerAction {
+        override val area = Area.NOTIFICATIONS
+        override val target = "notifications"
+        override val needsConfirmation = true
+    }
+}
