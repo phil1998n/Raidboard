@@ -303,6 +303,7 @@ class GraphQlUnraidApi(
     private fun ServerAction.toMutation(): Mutation<*> = when (this) {
         ServerAction.StartArray -> SetArrayStateMutation(ArrayStateInputState.START)
         ServerAction.StopArray -> SetArrayStateMutation(ArrayStateInputState.STOP)
+        is ServerAction.PowerAction -> throw ApiFailure.Unsupported()
         is ServerAction.StartParityCheck -> ParityStartMutation(correct)
         ServerAction.PauseParityCheck -> ParityPauseMutation()
         ServerAction.ResumeParityCheck -> ParityResumeMutation()

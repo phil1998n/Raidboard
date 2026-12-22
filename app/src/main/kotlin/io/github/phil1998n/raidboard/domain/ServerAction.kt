@@ -34,6 +34,16 @@ sealed interface ServerAction {
     data object ResumeParityCheck : ArrayAction { override val needsConfirmation = false }
     data object CancelParityCheck : ArrayAction { override val needsConfirmation = true }
 
+    /** Betrifft den ganzen Server. Danach ist er für die App erst einmal nicht erreichbar. */
+    sealed interface PowerAction : ServerAction {
+        override val area get() = Area.ARRAY
+        override val target get() = "power"
+        override val needsConfirmation get() = true
+    }
+
+    data object RestartServer : PowerAction
+    data object ShutDownServer : PowerAction
+
     data class ContainerAction(val id: String, val name: String, val kind: Kind) : ServerAction {
         enum class Kind { START, STOP, RESTART, PAUSE, RESUME, UPDATE }
 

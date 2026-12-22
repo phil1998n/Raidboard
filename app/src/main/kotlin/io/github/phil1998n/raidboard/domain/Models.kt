@@ -17,7 +17,8 @@ data class SystemStatus(
     val memoryAvailableBytes: Long?,
 )
 
-data class TemperatureReading(val id: String, val name: String, val celsius: Double, val level: Level) {
+data class TemperatureReading(val id: String, val name: String, val celsius: Double, val level: Level, val kind: Kind = Kind.OTHER) {
+    enum class Kind { CPU, GPU, BOARD, DRIVE, OTHER }
     enum class Level { NORMAL, WARNING, CRITICAL, UNKNOWN }
 }
 

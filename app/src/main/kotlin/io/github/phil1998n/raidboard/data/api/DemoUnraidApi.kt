@@ -60,8 +60,8 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
     }
 
     override suspend fun temperatures() = listOf(
-        TemperatureReading("t1", "CPU", 46.0, TemperatureReading.Level.NORMAL),
-        TemperatureReading("t2", "Mainboard", 34.0, TemperatureReading.Level.NORMAL),
+        TemperatureReading("t1", "CPU", 46.0, TemperatureReading.Level.NORMAL, TemperatureReading.Kind.CPU),
+        TemperatureReading("t2", "Mainboard", 34.0, TemperatureReading.Level.NORMAL, TemperatureReading.Kind.BOARD),
     )
 
     override suspend fun storage(): StorageStatus = lock.withLock {
@@ -131,6 +131,8 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
             when (action) {
                 ServerAction.StartArray -> arrayStarted = true
                 ServerAction.StopArray -> arrayStarted = false
+                ServerAction.RestartServer -> arrayStarted = true
+                ServerAction.ShutDownServer -> arrayStarted = false
                 is ServerAction.StartParityCheck -> parity =
                     ParityStatus(ParityStatus.Phase.RUNNING, 3, "184", 0, action.correct, now())
                 ServerAction.PauseParityCheck -> parity = parity.copy(phase = ParityStatus.Phase.PAUSED)
