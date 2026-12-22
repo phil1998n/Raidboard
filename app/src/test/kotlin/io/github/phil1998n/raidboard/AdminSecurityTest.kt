@@ -1,0 +1,81 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
+package io.github.phil1998n.raidboard
+
+import android.view.WindowManager
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.phil1998n.raidboard.data.store.AppStore
+import io.github.phil1998n.raidboard.data.web.DemoWebAdmin
+import io.github.phil1998n.raidboard.data.web.toShareExport
+import io.github.phil1998n.raidboard.data.web.toShareSettings
+import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.domain.ServerAddress
+import io.github.phil1998n.raidboard.ui.screens.admin.SignInSheet
+import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowDialog
+
+/** Angriffe und Fehlbedienungen rund um die Anmeldung als root. */
+@RunWith(AndroidJUnit4::class)
+class AdminSecurityTest {
+    @get:Rule val folder = TemporaryFolder()
+    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    private val tower = Server("s", "Tower", ServerAddress("https://tower", "AA"), apiKey = "secret-key")
+
+    private fun passwordAfter(change: (Server) -> Server): String? = runBlocking {
+        val store = AppStore(folder.newFile().also { it.delete() }, ReversingCipher)
+        store.saveServer(tower, activate = true)
+        store.passwords("s").write("rootpass")
+        store.saveServer(change(tower))
+        store.passwords("s").read()
+    }
+
+    @Test fun renamingKeepsTheRememberedPassword() = assertEquals("rootpass", passwordAfter { it.copy(name = "Turm") })
+
+    @Test fun aNewCertificateForgetsTheRememberedPassword() =
+        assertNull(passwordAfter { it.copy(local = ServerAddress("https://tower", "BB")) })
+
+    @Test fun aNewAddressForgetsTheRememberedPassword() =
+        assertNull(passwordAfter { it.copy(remote = ServerAddress("https://other.example")) })
+
+    /** Sonst macht das nächste Speichern eine geschützte Freigabe für alle offen. */
+    @Test fun anUnknownProtectionIsNeverReadAsPublic() {
+        val result = runCatching { mapOf("export" to "e", "security" to "restricted").toShareExport() }
+        assertTrue("gelesen als ${result.getOrNull()?.security}", result.isFailure)
+    }
+
+    @Test fun anUnknownAllocationIsNotReplaced() {
+        val result = runCatching { mapOf("name" to "media", "allocator" to "neu").toShareSettings() }
+        assertTrue("gelesen als ${result.getOrNull()?.allocation}", result.isFailure)
+    }
+
+    /** Das Blatt hat ein eigenes Fenster. Dort muss die Sperre für Bildschirmfotos ankommen. */
+    @Test fun screenshotsAreBlockedOnTheSignInSheet() {
+        var secure by mutableStateOf(false)
+        compose.setContent {
+            LaunchedEffect(secure) {
+                val flag = WindowManager.LayoutParams.FLAG_SECURE
+                if (secure) compose.activity.window.addFlags(flag) else compose.activity.window.clearFlags(flag)
+            }
+            RaidboardTheme { SignInSheet("Tower", DemoWebAdmin { false }, { secure = it }, {}, {}) }
+        }
+        compose.waitForIdle()
+        assertTrue("Activity", compose.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+        val dialog = ShadowDialog.getLatestDialog()
+        assertNotNull(dialog)
+        assertTrue("Blatt", dialog.window!!.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+    }
+}
