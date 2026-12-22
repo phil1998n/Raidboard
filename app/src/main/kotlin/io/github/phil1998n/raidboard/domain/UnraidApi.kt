@@ -1,5 +1,7 @@
 package io.github.phil1998n.raidboard.domain
 
+import kotlinx.coroutines.flow.Flow
+
 /** Zugriff auf einen Server. Alle Funktionen werfen bei Fehlern [ApiFailure]. */
 interface UnraidApi {
     suspend fun identity(): ServerIdentity
@@ -12,6 +14,9 @@ interface UnraidApi {
     suspend fun shares(): List<Share>
     suspend fun containers(): List<Container>
     suspend fun containerLogs(id: String, lines: Int): List<LogLine>
+
+    /** Fortlaufende Auslastung, je Element ein Container. */
+    fun containerStats(): Flow<Pair<String, ContainerStats>>
     suspend fun virtualMachines(): List<VirtualMachine>
     suspend fun unreadCounts(): NotificationCounts
     suspend fun notifications(archived: Boolean): List<ServerNotification>

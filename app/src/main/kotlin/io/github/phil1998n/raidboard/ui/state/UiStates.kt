@@ -46,12 +46,18 @@ data class StorageUiState(
     val access: Access = Access(),
 )
 
-data class DockerUiState(val containers: Section<List<Container>> = Section(), val access: Access = Access())
+data class DockerUiState(
+    val containers: Section<List<Container>> = Section(),
+    /** Fällt unabhängig von der Liste aus. Zugriff mit `stats.data?.get(container)`. */
+    val stats: Section<ContainerStatsMap> = Section(),
+    val access: Access = Access(),
+)
 
 data class ContainerUiState(
     val container: Container?,
     val containers: Section<List<Container>>,
     val logs: Section<List<LogLine>>,
+    val stats: Section<ContainerStatsMap>,
     val access: Access,
 )
 

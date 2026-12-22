@@ -1,5 +1,6 @@
 package io.github.phil1998n.raidboard
 
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
@@ -8,7 +9,9 @@ import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.ui.state.ServerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -28,6 +31,7 @@ class ServerViewModelTest {
     @get:Rule val folder = TemporaryFolder()
     private val first = FakeUnraid()
     private val second = FakeUnraid()
+    private var model: ServerViewModel? = null
 
     @Before fun start() {
         Dispatchers.setMain(Dispatchers.Unconfined)
@@ -36,6 +40,8 @@ class ServerViewModelTest {
     }
 
     @After fun stop() {
+        // Erst alles beenden, was noch auf Dispatchers.Main läuft.
+        runBlocking { model?.viewModelScope?.coroutineContext?.job?.cancelAndJoin() }
         first.close()
         second.close()
         Dispatchers.resetMain()
@@ -45,7 +51,7 @@ class ServerViewModelTest {
         val container = AppContainer(folder.root, ReversingCipher)
         container.store.saveServer(Server("1", "Eins", ServerAddress(first.url), apiKey = "secret-key"), activate = true)
         container.store.saveServer(Server("2", "Zwei", ServerAddress(second.url), apiKey = "secret-key"))
-        return ServerViewModel(container)
+        return ServerViewModel(container).also { model = it }
     }
 
     @Test fun summarisesAllServersAndKeepsFailuresApart() = runBlocking {

@@ -55,6 +55,9 @@ data class Disk(
     val health: DiskHealth,
     val rotational: Boolean?,
     val comment: String?,
+    /** In Unraid eingestellte Grenzwerte. `null`, wenn der Server sie für diese Platte nicht liefert. */
+    val warnTemperatureCelsius: Int? = null,
+    val criticalTemperatureCelsius: Int? = null,
 )
 
 data class ParityStatus(
@@ -93,6 +96,22 @@ data class Container(
     val updateAvailable: Boolean?,
     val ports: List<String>,
 )
+
+/** Live-Auslastung. [cpuPercent] kann bei mehreren Kernen über 100 liegen. */
+data class ContainerStats(val cpuPercent: Double, val memoryBytes: Long?, val memoryPercent: Double)
+
+/** Neueste Werte je Container. Gestoppte Container haben keine, auch wenn noch alte gespeichert sind. */
+data class ContainerStatsMap(private val byShortId: Map<String, ContainerStats> = emptyMap()) {
+    operator fun get(container: Container): ContainerStats? =
+        if (container.state == ContainerState.RUNNING) byShortId[shortId(container.id)] else null
+
+    operator fun plus(update: Pair<String, ContainerStats>) = ContainerStatsMap(byShortId + (shortId(update.first) to update.second))
+
+    private companion object {
+        /** Die API nennt Container mal mit Server-Präfix, mal kurz mit 12 Zeichen. */
+        fun shortId(id: String) = id.substringAfterLast(':').take(12)
+    }
+}
 
 data class LogLine(val timestamp: String, val message: String)
 

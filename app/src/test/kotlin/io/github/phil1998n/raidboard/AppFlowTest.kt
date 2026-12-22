@@ -44,7 +44,7 @@ class AppFlowTest {
         waitFor("Demo ansehen")
         compose.onNodeWithText("Demo ansehen").performClick()
         waitFor("Demo-Tower")
-        waitFor("4 von 5 laufen")
+        waitFor("7 von 8 laufen")
     }
 
     @Test fun stoppingTheArrayNamesWhatEndsAndThenStops() {
@@ -53,7 +53,7 @@ class AppFlowTest {
         compose.onNodeWithText("Speicher").performClick()
         waitFor("Array stoppen")
         compose.onNodeWithText("Array stoppen").performClick()
-        waitFor("Laufende Container: 4")
+        waitFor("Laufende Container: 7")
         compose.onNodeWithText("Laufende VMs: 1").assertExists()
         compose.onNode(hasText("Array stoppen") and hasAnyAncestor(isDialog())).performClick()
         waitFor("Array starten")

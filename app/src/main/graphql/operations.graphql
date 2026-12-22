@@ -104,3 +104,11 @@ mutation VmForceStop($id: PrefixedID!) { vm { forceStop(id: $id) } }
 
 mutation NotificationArchive($id: PrefixedID!) { archiveNotification(id: $id) { id } }
 mutation NotificationArchiveAll { archiveAll { unread { total } } }
+
+query TemperatureLimits {
+  display { id hot max }
+}
+
+subscription ContainerStats {
+  dockerContainerStats { id cpuPercent memUsage memPercent }
+}

@@ -162,6 +162,34 @@ internal fun SharesQuery.Data.toDomain(): List<Share> = shares
     }
     .sortedBy { it.name.lowercase() }
 
+/** Liest den benutzten Teil aus Angaben wie `123.4MiB / 62.7GiB`. */
+internal fun parseMemoryUsage(text: String): Long? {
+    val (number, unit) = Regex("""^\s*([\d.]+)\s*([KMGT]?)(i?)B""", RegexOption.IGNORE_CASE).find(text)
+        ?.let { it.groupValues[1] to it.groupValues[2].uppercase() + it.groupValues[3].lowercase() } ?: return null
+    val base = if (unit.endsWith("i")) 1024.0 else 1000.0
+    val exponent = "KMGT".indexOf(unit.firstOrNull() ?: ' ') + 1
+    return number.toDoubleOrNull()?.let { (it * Math.pow(base, exponent.toDouble())).toLong() }
+}
+
+internal fun ContainerStatsSubscription.Data.toDomain(): Pair<String, ContainerStats> =
+    dockerContainerStats.id to ContainerStats(
+        cpuPercent = dockerContainerStats.cpuPercent,
+        memoryBytes = parseMemoryUsage(dockerContainerStats.memUsage),
+        memoryPercent = dockerContainerStats.memPercent,
+    )
+
+/** Die API liefert nur die Grenzwerte für Festplatten, nicht die eigenen Werte für SSDs. */
+internal fun StorageStatus.withLimits(limits: TemperatureLimitsQuery.Display?): StorageStatus {
+    fun List<Disk>.apply() = map {
+        if (it.rotational == true && limits != null) {
+            it.copy(warnTemperatureCelsius = limits.hot.takeIf { t -> t > 0 }, criticalTemperatureCelsius = limits.max?.takeIf { t -> t > 0 })
+        } else {
+            it
+        }
+    }
+    return copy(parities = parities.apply(), disks = disks.apply(), pools = pools.apply())
+}
+
 private fun ApiContainerState.toDomain() = when (this) {
     ApiContainerState.RUNNING -> ContainerState.RUNNING
     ApiContainerState.PAUSED -> ContainerState.PAUSED

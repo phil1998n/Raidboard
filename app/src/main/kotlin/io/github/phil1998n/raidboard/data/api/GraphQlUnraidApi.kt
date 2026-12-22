@@ -9,6 +9,9 @@ import com.apollographql.apollo.api.Query
 import com.apollographql.apollo.exception.ApolloException
 import com.apollographql.apollo.exception.ApolloHttpException
 import com.apollographql.apollo.network.okHttpClient
+import com.apollographql.apollo.network.websocket.GraphQLWsProtocol
+import com.apollographql.apollo.network.websocket.WebSocketEngine
+import com.apollographql.apollo.network.websocket.WebSocketNetworkTransport
 import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerUrl
 import io.github.phil1998n.raidboard.data.net.failureForGraphQlError
@@ -24,6 +27,7 @@ import io.github.phil1998n.raidboard.graphql.*
 import io.github.phil1998n.raidboard.graphql.type.ArrayStateInputState
 import io.github.phil1998n.raidboard.graphql.type.NotificationType
 import java.io.IOException
+import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -43,6 +47,13 @@ class GraphQlUnraidApi(server: Server) : UnraidApi {
             .okHttpClient(okHttp)
             .addHttpHeader("x-api-key", server.apiKey.orEmpty())
             .httpExposeErrorBody(true)
+            .subscriptionNetworkTransport(
+                WebSocketNetworkTransport.Builder()
+                    .serverUrl("${address.url}/graphql")
+                    .webSocketEngine(WebSocketEngine(okHttp))
+                    .wsProtocol(GraphQLWsProtocol { mapOf("x-api-key" to server.apiKey.orEmpty()) })
+                    .build(),
+            )
             .build()
         Endpoint(http, client(http.queries), client(http.actions))
     }
@@ -50,6 +61,8 @@ class GraphQlUnraidApi(server: Server) : UnraidApi {
     @Volatile private var active: Endpoint? = null
     @Volatile private var apiVersion: ApiVersion? = null
     @Volatile private var basicContainersOnly = false
+    @Volatile private var limitsRead = false
+    @Volatile private var limits: TemperatureLimitsQuery.Display? = null
 
     /** Nach einem Netzwechsel wieder zuerst die lokale Adresse versuchen. */
     fun forgetActiveAddress() {
@@ -81,7 +94,31 @@ class GraphQlUnraidApi(server: Server) : UnraidApi {
             null
         }
 
-    override suspend fun storage() = query(ArrayQuery()).toDomain()
+    override suspend fun storage() = query(ArrayQuery()).toDomain().withLimits(temperatureLimits())
+
+    /** Die Grenzwerte ändern sich selten. Fehlen sie, bleibt der Speicherbereich trotzdem nutzbar. */
+    private suspend fun temperatureLimits(): TemperatureLimitsQuery.Display? {
+        if (!limitsRead) {
+            limits = try {
+                query(TemperatureLimitsQuery()).display
+            } catch (_: ApiFailure) {
+                null
+            }
+            limitsRead = true
+        }
+        return limits
+    }
+
+    override fun containerStats() = flow {
+        val endpoint = endpoint()
+        endpoint.queries.subscription(ContainerStatsSubscription()).toFlow().collect { response ->
+            response.exception?.let { throw endpoint.http.translate(it, isAction = false) }
+            response.errors?.firstOrNull()?.let {
+                throw failureForGraphQlError(it.message, it.extensions?.get("code") as? String)
+            }
+            response.data?.let { emit(it.toDomain()) }
+        }
+    }
 
     override suspend fun shares() = query(SharesQuery()).toDomain()
 
@@ -110,10 +147,7 @@ class GraphQlUnraidApi(server: Server) : UnraidApi {
     override suspend fun run(action: ServerAction) {
         val mutation = action.toMutation()
         // Erst eine Abfrage, damit die Adresse feststeht. Die Aktion selbst geht genau einmal raus.
-        val endpoint = active ?: run {
-            query(MeQuery())
-            active ?: throw ApiFailure.Unreachable()
-        }
+        val endpoint = endpoint()
         val succeeded = when (val data = endpoint.execute(mutation)) {
             is VmStartMutation.Data -> data.vm.start
             is VmStopMutation.Data -> data.vm.stop
@@ -124,6 +158,13 @@ class GraphQlUnraidApi(server: Server) : UnraidApi {
             else -> true
         }
         if (!succeeded) throw ApiFailure.ServerError("false")
+    }
+
+    private suspend fun endpoint(): Endpoint {
+        if (!hasKey) throw ApiFailure.KeyUnreadable()
+        active?.let { return it }
+        query(MeQuery())
+        return active ?: throw ApiFailure.Unreachable()
     }
 
     private suspend fun knownApiVersion(): ApiVersion? {

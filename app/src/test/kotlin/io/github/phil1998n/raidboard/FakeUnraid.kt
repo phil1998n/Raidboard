@@ -8,6 +8,9 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 
 /** Nachgestellter Unraid-Server. Antwortet wie die GraphQL-API und merkt sich jede Anfrage. */
 class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
@@ -15,6 +18,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     val operations = CopyOnWriteArrayList<String>()
     val keysSeen = CopyOnWriteArrayList<String?>()
     val answers = mutableMapOf<String, () -> MockResponse>()
+    private val sockets = CopyOnWriteArrayList<WebSocket>()
     var arrayState = "STARTED"
     var roles = """["VIEWER"]"""
     var permissions = "[]"
@@ -22,6 +26,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     init {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.headers["Upgrade"] != null) return statsSocket()
                 keysSeen += request.headers["x-api-key"]
                 val body = Json.parseToJsonElement(request.body!!.utf8()).jsonObject
                 val name = body["operationName"]?.jsonPrimitive?.content ?: "Probe"
@@ -39,7 +44,10 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
 
     val url: String get() = server.url("/").toString().trimEnd('/')
 
-    override fun close() = server.close()
+    override fun close() {
+        sockets.forEach { it.close(1001, null) }
+        server.close()
+    }
 
     private fun defaults(name: String): String = when (name) {
         "Identity" -> """{"info":{"__typename":"Info","id":"i","os":{"id":"o","hostname":"Tower"},"versions":{"id":"v","core":{"unraid":"7.4.1","api":"4.37.16+abc"}}}}"""
@@ -50,6 +58,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
             "parities":[${disk("parity", 0, "PARITY")}],
             "disks":[${disk("disk1", 1, "DATA")},${disk("disk2", 2, "DATA", temp = "null", spinning = false)},${disk("", 3, "DATA", status = "DISK_NP")}],
             "caches":[],"parityCheckStatus":{"date":null,"duration":null,"speed":"0","status":"RUNNING","errors":null,"progress":41,"correcting":false,"paused":false,"running":true}}}"""
+        "TemperatureLimits" -> """{"display":{"id":"d","hot":45,"max":55}}"""
         "Containers" -> """{"docker":{"id":"d","containers":[
             {"id":"c1","names":["/web"],"image":"nginx","state":"RUNNING","status":"Up","autoStart":true,"iconUrl":null,"webUiUrl":"javascript:alert(1)","isUpdateAvailable":true,"ports":[{"ip":"0.0.0.0","privatePort":80,"publicPort":8080,"type":"TCP"}]},
             {"id":"c2","names":["/Alpha"],"image":"db","state":"EXITED","status":"Exited","autoStart":false,"iconUrl":null,"webUiUrl":null,"isUpdateAvailable":null,"ports":[]}]}}"""
@@ -59,6 +68,27 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
         "VmStop" -> """{"vm":{"stop":false}}"""
         else -> error("no default for $name")
     }
+
+    /** Spricht graphql-transport-ws und schickt einen Messwert. */
+    private fun statsSocket() = MockResponse.Builder().addHeader("Sec-WebSocket-Protocol", "graphql-transport-ws")
+        .webSocketUpgrade(object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                sockets += webSocket
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                val message = Json.parseToJsonElement(text).jsonObject
+                when (message.getValue("type").jsonPrimitive.content) {
+                    "connection_init" -> {
+                        val sent = message["payload"]?.jsonObject?.get("x-api-key")?.jsonPrimitive?.content
+                        if (sent == key) webSocket.send("""{"type":"connection_ack"}""") else webSocket.close(4403, "Forbidden")
+                    }
+                    "subscribe" -> webSocket.send(
+                        """{"id":${message["id"]},"type":"next","payload":{"data":{"dockerContainerStats":{"id":"c1","cpuPercent":7.5,"memUsage":"1.5GiB / 62.7GiB","memPercent":2.4}}}}""",
+                    )
+                }
+            }
+        }).build()
 
     companion object {
         fun data(json: String) = json("""{"data":$json}""")

@@ -5,6 +5,7 @@ import java.time.Duration
 import java.time.Instant
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -20,10 +21,13 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
         ParityStatus.Phase.COMPLETED, 100, null, 0, false, started.minus(Duration.ofDays(12)),
     )
     private var containers = listOf(
+        container("adguard-home", "adguard/adguardhome:latest", ContainerState.RUNNING, update = false, "53 → 53/udp"),
+        container("home-assistant", "homeassistant/home-assistant:stable", ContainerState.RUNNING, update = false, "8123 → 8123/tcp"),
+        container("immich", "ghcr.io/immich-app/immich-server:release", ContainerState.RUNNING, update = true, "2283 → 2283/tcp"),
         container("jellyfin", "jellyfin/jellyfin:latest", ContainerState.RUNNING, update = true, "8096 → 8096/tcp"),
         container("nextcloud", "nextcloud:stable", ContainerState.RUNNING, update = false, "8443 → 443/tcp"),
         container("paperless-ngx", "paperlessngx/paperless-ngx:latest", ContainerState.RUNNING, update = false, "8000 → 8000/tcp"),
-        container("postgres16", "postgres:16", ContainerState.RUNNING, update = true, "5432 → 5432/tcp"),
+        container("mariadb", "mariadb:11", ContainerState.RUNNING, update = false, "3306 → 3306/tcp"),
         container("minecraft", "itzg/minecraft-server:latest", ContainerState.STOPPED, update = false),
     )
     private var vms = listOf(
@@ -64,14 +68,16 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
         StorageStatus(
             state = if (arrayStarted) ArrayState.STARTED else ArrayState.STOPPED,
             rawState = if (arrayStarted) "STARTED" else "STOPPED",
-            totalBytes = 36 * tb,
-            usedBytes = 21 * tb,
-            freeBytes = 15 * tb,
+            totalBytes = 60 * tb,
+            usedBytes = 37 * tb,
+            freeBytes = 23 * tb,
             parities = listOf(disk("parity", "sdb", 12 * tb, null, 38, spinning = true)),
             disks = listOf(
                 disk("disk1", "sdc", 12 * tb, 9 * tb, 37, spinning = true),
                 disk("disk2", "sdd", 12 * tb, 8 * tb, null, spinning = false),
                 disk("disk3", "sde", 12 * tb, 4 * tb, 49, spinning = true, health = DiskHealth.WARNING, errors = 3),
+                disk("disk4", "sdf", 12 * tb, 10 * tb, 36, spinning = true),
+                disk("disk5", "sdg", 12 * tb, 6 * tb, null, spinning = false),
             ),
             pools = listOf(disk("cache", "nvme0n1", 2 * tb, 640 * gb, 42, spinning = true, rotational = false, fs = "zfs")),
             parity = parity,
@@ -88,6 +94,20 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
 
     override suspend fun containerLogs(id: String, lines: Int) = List(12) {
         LogLine(started.minusSeconds((12L - it) * 30).toString(), "demo: request ${it + 1} handled in ${20 + it * 3} ms")
+    }
+
+    override fun containerStats() = flow {
+        while (true) {
+            val seconds = Duration.between(started, now()).seconds.toDouble()
+            containers().forEachIndexed { index, container ->
+                if (container.state == ContainerState.RUNNING) {
+                    val memory = (180 + 210L * index) * 1_000_000
+                    val cpu = 1.5 + index + index * sin(seconds / 5 + index) / 2
+                    emit(container.id to ContainerStats(cpu, memory, memory * 100.0 / (64 * gb)))
+                }
+            }
+            delay(2_000)
+        }
     }
 
     override suspend fun virtualMachines() = lock.withLock { vms }
@@ -159,6 +179,7 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
         id = name, name = name, device = device, sizeBytes = size, usedBytes = used, freeBytes = used?.let { size - it },
         fileSystem = fs.takeIf { used != null }, temperatureCelsius = temp, spinning = spinning, errors = errors,
         health = health, rotational = rotational, comment = null,
+        warnTemperatureCelsius = 45.takeIf { rotational }, criticalTemperatureCelsius = 55.takeIf { rotational },
     )
 
     private fun notification(

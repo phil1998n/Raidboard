@@ -5,6 +5,7 @@
 schema {
   query: Query
   mutation: Mutation
+  subscription: Subscription
 }
 
 scalar PrefixedID
@@ -22,6 +23,27 @@ type Query {
   docker: Docker
   vms: Vms
   notifications: Notifications!
+  display: InfoDisplay!
+}
+
+type Subscription {
+  """Liefert reihum Werte für jeden laufenden Container."""
+  dockerContainerStats: DockerContainerStats!
+}
+
+type DockerContainerStats {
+  id: PrefixedID!
+  cpuPercent: Float!
+  memUsage: String!
+  memPercent: Float!
+}
+
+type InfoDisplay {
+  id: PrefixedID!
+  """Warntemperatur für Festplatten"""
+  hot: Int!
+  """Kritische Temperatur für Festplatten"""
+  max: Int
 }
 
 type Mutation {

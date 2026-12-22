@@ -8,6 +8,7 @@ import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.attempt
+import io.github.phil1998n.raidboard.data.follow
 import io.github.phil1998n.raidboard.data.poll
 import io.github.phil1998n.raidboard.data.store.AppData
 import io.github.phil1998n.raidboard.domain.*
@@ -39,6 +40,10 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     private val storage = section(10.seconds) { it.api.storage() }
     private val shares = section(60.seconds) { it.api.shares() }
     private val containers = section(10.seconds) { it.api.containers() }
+    private val containerStats: StateFlow<Section<ContainerStatsMap>> = container.connection.flatMapLatest { connection ->
+        if (connection == null) flowOf(Section())
+        else follow(ContainerStatsMap(), stream = connection.api::containerStats, add = ContainerStatsMap::plus)
+    }.state(Section())
     private val vms = section(10.seconds) { it.api.virtualMachines() }
     private val unreadList = section(30.seconds) { it.api.notifications(archived = false) }
     private val archiveList = section(60.seconds) { it.api.notifications(archived = true) }
@@ -54,7 +59,7 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
 
     val overview = combine(system, temperatures, storage, containers, vms, ::OverviewUiState).state(OverviewUiState())
     val storageScreen = combine(storage, shares, access, ::StorageUiState).state(StorageUiState())
-    val docker = combine(containers, access, ::DockerUiState).state(DockerUiState())
+    val docker = combine(containers, containerStats, access, ::DockerUiState).state(DockerUiState())
     val vmScreen = combine(vms, access, ::VmsUiState).state(VmsUiState())
     val notifications = combine(unreadList, archiveList, access, ::NotificationsUiState).state(NotificationsUiState())
 
@@ -86,8 +91,8 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         val logs = container.connection.filterNotNull().flatMapLatest { connection ->
             poll(5.seconds, refresh) { connection.api.containerLogs(id, LOG_LINES) }
         }
-        return combine(containers, logs, access) { all, log, access ->
-            ContainerUiState(all.data?.firstOrNull { it.id == id }, all, log, access)
+        return combine(containers, logs, containerStats, access) { all, log, stats, access ->
+            ContainerUiState(all.data?.firstOrNull { it.id == id }, all, log, stats, access)
         }
     }
 

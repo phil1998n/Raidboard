@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import mockwebserver3.MockResponse
 import mockwebserver3.SocketEffect
@@ -65,9 +66,26 @@ class GraphQlUnraidApiTest {
         assertEquals(41, storage.parity.progressPercent)
     }
 
+    @Test fun storageWorksWithoutTemperatureLimits() = runBlocking {
+        assertEquals(45, api.storage().disks[0].warnTemperatureCelsius)
+        unraid.answers["TemperatureLimits"] = { FakeUnraid.error("Forbidden resource", "FORBIDDEN") }
+        val limited = api(ServerAddress(unraid.url))
+        assertNull(limited.storage().disks[0].warnTemperatureCelsius)
+    }
+
+    @Test fun followsContainerStats() = runBlocking {
+        val (id, stats) = withTimeout(10_000) { api.containerStats().first() }
+        assertEquals(7.5, stats.cpuPercent, 0.0)
+        assertEquals(1_610_612_736L, stats.memoryBytes)
+        val container = api.containers().first { it.name == "web" }
+        val map = ContainerStatsMap() + ("server:$id" to stats)
+        assertEquals(stats, map[container])
+        assertNull("gestoppt heißt keine Werte", map[container.copy(state = ContainerState.STOPPED)])
+    }
+
     @Test fun storageNeverUsesTheDisksQuery() {
         runBlocking { api.storage() }
-        assertEquals(listOf("Array"), unraid.operations)
+        assertEquals(listOf("Array", "TemperatureLimits"), unraid.operations)
     }
 
     @Test fun skipsTemperaturesWhereTheyWouldWakeDisks() = runBlocking {
