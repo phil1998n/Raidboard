@@ -4,6 +4,7 @@ import android.util.AtomicFile
 import io.github.phil1998n.raidboard.data.web.PasswordStore
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
+import io.github.phil1998n.raidboard.domain.SshSettings
 import java.io.File
 import java.io.FileNotFoundException
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,8 @@ data class AppData(
     val viewOnly: Boolean = false,
     /** Server, für die ein root-Passwort gemerkt ist. */
     val rememberedPasswords: Set<String> = emptySet(),
+    /** SSH-Zugang je Server. */
+    val ssh: Map<String, SshSettings> = emptyMap(),
 ) {
     val activeServer: Server?
         get() = if (activeServerId == Server.DEMO_ID) Server.demo()
@@ -35,6 +38,9 @@ data class AppData(
 private data class StoredAddress(val url: String, val pin: String? = null)
 
 @Serializable
+private data class StoredSsh(val port: Int, val hostKey: String? = null, val keyInstalled: Boolean = false)
+
+@Serializable
 private data class StoredServer(
     val id: String,
     val name: String,
@@ -42,6 +48,7 @@ private data class StoredServer(
     val remote: StoredAddress? = null,
     @SerialName("key") val encryptedKey: String,
     @SerialName("password") val encryptedPassword: String? = null,
+    val ssh: StoredSsh? = null,
 )
 
 @Serializable
@@ -86,7 +93,7 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         val unchanged = known != null && state.value?.servers?.any { it.id == server.id && it.apiKey == server.apiKey } == true
         val key = (if (unchanged) known else server.apiKey?.let(cipher::encrypt) ?: known)
             ?: error("server without key")
-        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, previous?.encryptedPassword)
+        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, previous?.encryptedPassword, previous?.ssh)
         val index = old.servers.indexOfFirst { it.id == server.id }
         old.copy(
             servers = if (index < 0) old.servers + entry else old.servers.toMutableList().also { it[index] = entry },
@@ -118,6 +125,11 @@ class AppStore(file: File, private val cipher: SecretCipher) {
                 old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(encryptedPassword = password?.let(cipher::encrypt)) else it })
             }
         }
+    }
+
+    suspend fun setSsh(serverId: String, settings: SshSettings) = update { old ->
+        val ssh = StoredSsh(settings.port, settings.hostKey, settings.keyInstalled)
+        old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(ssh = ssh) else it })
     }
 
     suspend fun activate(id: String?) = update { it.copy(active = id) }
@@ -161,6 +173,9 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         activeServerId = active,
         lockEnabled = lock,
         viewOnly = viewOnly,
+        ssh = servers.associate { server ->
+            server.id to (server.ssh?.let { SshSettings(it.port, it.hostKey, it.keyInstalled) } ?: SshSettings())
+        },
         rememberedPasswords = servers.filter { it.encryptedPassword != null }.map { it.id }.toSet(),
     )
 }

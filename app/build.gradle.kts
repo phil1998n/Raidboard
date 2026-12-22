@@ -98,6 +98,8 @@ dependencies {
     implementation(libs.browser)
     implementation(libs.apollo.runtime)
     implementation(libs.okhttp)
+    implementation(libs.jsch)
+    implementation(libs.termlib)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
     debugImplementation(libs.compose.ui.tooling)
@@ -111,6 +113,7 @@ dependencies {
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.okhttp.tls)
+    testImplementation(libs.sshd.core)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.androidx.test.junit)
