@@ -71,7 +71,7 @@ class WebSessionTest {
         plain.server.start()
         val api = GraphQlUnraidApi(Server("s", "Tower", ServerAddress(plain.url), apiKey = "secret-key"))
         val session = WebSession(api::http)
-        runBlocking { session.signIn("rootpass", remember = false, allowUnencrypted = true) }
+        runBlocking { session.signIn("rootpass", remember = false, allowUnencrypted = ServerAddress(plain.url)) }
         plain.web.changeAnswer = { MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build() }
         assertFails<ApiFailure.OutcomeUnknown> { session.reboot() }
         assertEquals(1, plain.web.changes.size)
@@ -137,8 +137,10 @@ class WebSessionTest {
         val api = GraphQlUnraidApi(Server("s", "Tower", ServerAddress(plain.url), apiKey = "secret-key"))
         val session = WebSession(api::http, store)
         assertFails<ApiFailure.PasswordUnencrypted> { session.signIn("rootpass", remember = true) }
+        // Das Ja gilt nur für die Adresse, die dabei zu sehen war.
+        assertFails<ApiFailure.PasswordUnencrypted> { session.signIn("rootpass", remember = true, allowUnencrypted = ServerAddress("http://192.168.1.9")) }
         assertTrue(plain.web.signIns.isEmpty())
-        runBlocking { session.signIn("rootpass", remember = true, allowUnencrypted = true) }
+        runBlocking { session.signIn("rootpass", remember = true, allowUnencrypted = ServerAddress(plain.url)) }
         assertNull("über HTTP wird nichts gemerkt", store.saved)
         store.saved = "rootpass"
         plain.web.session = null

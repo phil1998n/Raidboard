@@ -114,7 +114,8 @@ fun SettingsScreen(
     if (choosingLanguage) LanguageSheet(language, actions.onLanguage) { choosingLanguage = false }
     removing?.let { server ->
         ConfirmSheet(
-            stringResource(R.string.remove_server_title, server.name), stringResource(R.string.remove_server_text),
+            stringResource(R.string.remove_server_title, server.name), stringResource(R.string.remove_server_text) +
+                if (data.ssh[server.id]?.keyInstalled == true) " " + stringResource(R.string.remove_server_ssh) else "",
             stringResource(R.string.remove_server),
             onConfirm = { removing = null; actions.onRemove(server) }, onDismiss = { removing = null },
             icon = R.drawable.ic_trash, danger = true,

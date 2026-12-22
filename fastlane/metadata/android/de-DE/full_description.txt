@@ -11,6 +11,12 @@ CONTAINER UND VMS
 • Container einzeln oder alle auf einmal aktualisieren
 • Logs lesen und die Weboberfläche eines Containers öffnen
 
+DEINEN SERVER VERWALTEN
+• Server neu starten oder herunterfahren
+• Freigaben anlegen und bearbeiten
+• Terminal über SSH, mit geprüftem Schlüssel des Servers
+• Einstellungen, Plugins und Apps über die Weboberfläche deines Servers, direkt in der App
+
 MELDUNGEN
 • Warnungen von Unraid lesen und archivieren
 
@@ -21,7 +27,7 @@ SICHERHEIT
 • Zugangsdaten liegen verschlüsselt auf deinem Handy
 
 PRIVAT
-Raidboard spricht nur mit den Servern, die du einträgst. Kein Konto, keine Werbung, kein Tracking. Der Quellcode ist offen und steht unter der GPL 3.0.
+Raidboard verbindet sich nur mit den Servern, die du einträgst. Öffnest du die Weboberfläche von Unraid, können deren Seiten wie im Browser Bilder von anderen Servern laden, etwa bei Apps und Plugins. Kein Konto, keine Werbung, kein Tracking. Der Quellcode ist offen und steht unter der GPL 3.0.
 
 VORAUSSETZUNGEN
 • Unraid 7.2 oder neuer

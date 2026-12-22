@@ -11,10 +11,25 @@ Never include a working API key. Only the latest version receives fixes.
 Delete the API key on your server under *Settings → Management Access → API Keys*. It stops working for the app.
 Removing the server in the app only deletes the key from the phone.
 
+If you managed the server with the app, also do this on the server:
+
+- Change the root password if the app remembered it. You find it under *Users → root*.
+- Delete the line ending in `raidboard` from `/root/.ssh/authorized_keys` if you set up an SSH key.
+
 ## Known limits
 
 - `http` only works with private addresses and after you agree. The API key still travels unencrypted: anyone on the same network can read it, and a device that
   imitates an Unraid server at the same address can obtain it. Use HTTPS, or Tailscale or WireGuard when away from home.
+- Managing shares, settings and power needs the root password, because the API does not offer these functions. Root can
+  do everything on the server. "View only" in the settings turns these areas off.
+- Over `http`, the root password and the sign-in cookie can be read on the network. The app asks before each such
+  sign-in and never remembers the password in that case. SSH is always encrypted.
+- The first SSH connection shows the host key fingerprint. Compare it, otherwise a device in between could obtain the
+  password. A changed host key is never accepted silently.
+- The SSH key of the phone cannot be copied from it, but the app can use it without asking again. Turn on the app lock.
+- Pages of the web interface run the JavaScript of your server and its plugins. The app gives them no access to the
+  phone, only opens your own server and sends other links to the browser. Images from other servers are loaded as in a
+  browser.
 - App lock protects against someone picking up your unlocked phone. It does not protect against a rooted phone or
   someone who knows its PIN.
 - Debug builds can be read over USB debugging. For your own server use the `preview` or `release` build type.

@@ -9,11 +9,15 @@ import android.net.ConnectivityManager
 import android.net.Network
 import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.net.ServerProbe
+import io.github.phil1998n.raidboard.data.ssh.DemoTerminalAccess
+import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
+import io.github.phil1998n.raidboard.data.ssh.SshAccess
+import io.github.phil1998n.raidboard.data.ssh.SshKeys
 import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.store.KeystoreCipher
 import io.github.phil1998n.raidboard.data.store.SecretCipher
+import io.github.phil1998n.raidboard.domain.Server
 import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,15 +27,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Hält die langlebigen Teile der App zusammen. */
-class AppContainer(directory: File, cipher: SecretCipher) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: SshKeys = KeystoreSshKeys()) {
+    /** Überlebt jeden Bildschirm. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val current = MutableStateFlow<ServerConnection?>(null)
 
-    private val networkCounter = AtomicInteger()
-    val networkGeneration: () -> Int = networkCounter::get
+    private val networkCounter = MutableStateFlow(0)
+    /** Zählt bei jedem neuen Netz weiter. */
+    val network: StateFlow<Int> = networkCounter.asStateFlow()
+    val networkGeneration: () -> Int = networkCounter::value
 
     val store = AppStore(File(directory, "servers.json"), cipher)
     val probe = ServerProbe()
@@ -42,25 +51,42 @@ class AppContainer(directory: File, cipher: SecretCipher) {
         scope.launch {
             store.data.filterNotNull().map { it.activeServer }.distinctUntilChanged().collect { server ->
                 val old = current.value
-                val next = server?.let {
-                    ServerConnection(
-                        it, scope, isViewOnly = { store.data.value?.viewOnly != false }, networkGeneration, passwords = store.passwords(it.id),
-                    )
-                }
+                val next = server?.let(::connect)
                 current.value = next
                 if (old != null) launch { old.closeWhenIdle() }
             }
         }
     }
 
+    private fun connect(server: Server): ServerConnection {
+        val isViewOnly = { store.data.value?.viewOnly != false }
+        return ServerConnection(
+            server, scope, isViewOnly, networkGeneration, passwords = store.passwords(server.id),
+            terminal = if (server.isDemo) DemoTerminalAccess(isViewOnly) else SshAccess(server, store.sshSettings(server.id), sshKeys, isViewOnly),
+        )
+    }
+
+    /** Entfernt mit dem Server auch den SSH-Schlüssel dieses Handys. */
+    suspend fun removeServer(id: String) {
+        store.removeServer(id)
+        withContext(Dispatchers.IO) { runCatching { sshKeys.delete(id) } }
+    }
+
     fun watchNetwork(connectivity: ConnectivityManager) {
         connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                networkCounter.incrementAndGet()
+                networkCounter.update { it + 1 }
             }
         })
     }
 }
+
+/**
+ * Die Webansicht von Android legt auch Sitzungscookies auf der Platte ab. Beendet Android die App bei offener Seite,
+ * bleibt das der root-Anmeldung liegen. Löscht nur Dateien, bevor eine Webansicht entsteht, und lädt sie dafür nicht.
+ */
+internal fun deleteWebViewData(data: File, cache: File) =
+    listOf(File(data, "app_webview"), File(cache, "WebView"), File(cache, "org.chromium.android_webview")).forEach { it.deleteRecursively() }
 
 class RaidboardApplication : Application() {
     lateinit var container: AppContainer
@@ -68,6 +94,7 @@ class RaidboardApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        deleteWebViewData(dataDir, cacheDir)
         container = AppContainer(noBackupFilesDir, KeystoreCipher())
         container.watchNetwork(getSystemService(ConnectivityManager::class.java))
     }

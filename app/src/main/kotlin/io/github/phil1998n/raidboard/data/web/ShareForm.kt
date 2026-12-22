@@ -5,6 +5,7 @@
 package io.github.phil1998n.raidboard.data.web
 
 import io.github.phil1998n.raidboard.domain.Allocation
+import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.ShareExport
 import io.github.phil1998n.raidboard.domain.ShareSettings
 import io.github.phil1998n.raidboard.domain.ShareSettings.Secondary
@@ -36,7 +37,8 @@ internal fun Map<String, String>.toShareSettings(): ShareSettings {
         },
         moverToPrimary = hasPool && mode == "prefer",
         floorKilobytes = value("floor").toLongOrNull() ?: 0,
-        allocation = Allocation.entries.firstOrNull { it.value == value("allocator") } ?: Allocation.HIGH_WATER,
+        // Ein unbekannter Wert würde beim Speichern ersetzt. Dann lieber gar nicht bearbeiten.
+        allocation = Allocation.entries.firstOrNull { it.value == value("allocator").ifEmpty { "highwater" } } ?: throw ApiFailure.Unsupported("allocator"),
         splitLevel = value("splitLevel"),
         include = value("include").names(),
         exclude = value("exclude").names(),
@@ -69,7 +71,8 @@ internal fun ShareSettings.toForm(isNew: Boolean): Map<String, String> = buildMa
 
 internal fun Map<String, String>.toShareExport() = ShareExport(
     mode = this["export"].orEmpty().ifEmpty { ShareExport.OFF },
-    security = ShareExport.Security.entries.firstOrNull { it.value == this["security"] } ?: ShareExport.Security.PUBLIC,
+    // Nie raten: Das nächste Speichern würde die Freigabe sonst für alle öffnen.
+    security = ShareExport.Security.entries.firstOrNull { it.value == this["security"] } ?: throw ApiFailure.Unsupported("security"),
     caseSensitive = this["caseSensitive"].orEmpty().ifEmpty { "auto" },
     timeMachineLimit = this["volsizelimit"].orEmpty(),
 )

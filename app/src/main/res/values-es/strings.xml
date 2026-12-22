@@ -56,6 +56,7 @@
     <string name="fail_not_unraid">En esta dirección no responde ninguna API de Unraid. Raidboard necesita Unraid 7.2 o posterior.</string>
     <string name="fail_unsupported">La versión de la API del servidor no admite esta función.</string>
     <string name="fail_rate_limited">Demasiadas solicitudes. El servidor hace una breve pausa.</string>
+    <string name="fail_no_stats">Unraid no envía datos de uso. Es posible que su servicio de API esté bloqueado. Suele ayudar ejecutar «unraid-api restart» en el terminal de Unraid.</string>
     <string name="fail_outcome_unknown">Se ha cortado la conexión. Puede que la acción se haya realizado de todos modos, comprueba el estado.</string>
     <string name="fail_app">Es un error de Raidboard, no de tu servidor. Avísanos con este texto: %1$s</string>
     <string name="fail_server">El servidor ha devuelto un error: %1$s</string>

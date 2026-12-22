@@ -5,6 +5,7 @@
 package io.github.phil1998n.raidboard.data.store
 
 import android.util.AtomicFile
+import io.github.phil1998n.raidboard.data.ssh.SshSettingsStore
 import io.github.phil1998n.raidboard.data.web.PasswordStore
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
@@ -97,7 +98,10 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         val unchanged = known != null && state.value?.servers?.any { it.id == server.id && it.apiKey == server.apiKey } == true
         val key = (if (unchanged) known else server.apiKey?.let(cipher::encrypt) ?: known)
             ?: error("server without key")
-        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, previous?.encryptedPassword, previous?.ssh)
+        // An ein neues Ziel ginge das gemerkte Passwort sonst ohne Rückfrage.
+        val trusted = listOfNotNull(previous?.local, previous?.remote)
+        val password = previous?.encryptedPassword?.takeIf { listOfNotNull(server.local, server.remote).all { it.store() in trusted } }
+        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, password, previous?.ssh)
         val index = old.servers.indexOfFirst { it.id == server.id }
         old.copy(
             servers = if (index < 0) old.servers + entry else old.servers.toMutableList().also { it[index] = entry },
@@ -131,9 +135,16 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         }
     }
 
-    suspend fun setSsh(serverId: String, settings: SshSettings) = update { old ->
-        val ssh = StoredSsh(settings.port, settings.hostKey, settings.keyInstalled)
-        old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(ssh = ssh) else it })
+    fun sshSettings(serverId: String) = object : SshSettingsStore {
+        override suspend fun read(): SshSettings {
+            load()
+            return state.value?.ssh?.get(serverId) ?: SshSettings()
+        }
+
+        override suspend fun write(settings: SshSettings) = update { old ->
+            val ssh = StoredSsh(settings.port, settings.hostKey, settings.keyInstalled)
+            old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(ssh = ssh) else it })
+        }
     }
 
     suspend fun activate(id: String?) = update { it.copy(active = id) }

@@ -63,7 +63,7 @@ android {
         // Der nachgestellte Server dient den lokalen Tests und denen auf dem Gerät.
         listOf("test", "androidTest").forEach { getByName(it).kotlin.directories.add("src/sharedTest/kotlin") }
     }
-    packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1,versions/9/OSGI-INF/MANIFEST.MF}"
+    packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1,versions/9/OSGI-INF/MANIFEST.MF,DEPENDENCIES}"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -141,5 +141,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.okhttp.mockwebserver)
+    androidTestImplementation(libs.sshd.core)
     androidTestImplementation(libs.okhttp.tls)
 }

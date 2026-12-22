@@ -67,6 +67,7 @@ fun StorageScreen(
     onDisk: (Disk) -> Unit,
     onRetry: () -> Unit,
     onCheckCertificate: (ApiFailure) -> Unit,
+    onShare: (Share) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -103,7 +104,7 @@ fun StorageScreen(
             else -> block("shares") {
                 SectionContent(state.shares, onRetry, onCheckCertificate) { shares ->
                     if (shares.isEmpty()) MessageCard(R.drawable.ic_folder, null, stringResource(R.string.no_shares))
-                    else SharesCard(shares)
+                    else SharesCard(shares, onShare.takeUnless { state.access.viewOnly })
                 }
             }
         }
@@ -309,9 +310,13 @@ private fun PoolCard(pool: Disk, onDisk: (Disk) -> Unit) = RaidCard(onClick = { 
 }
 
 @Composable
-private fun SharesCard(shares: List<Share>) = RaidCard(gap = 18.dp) {
+private fun SharesCard(shares: List<Share>, onShare: ((Share) -> Unit)?) = RaidCard(gap = 18.dp) {
     shares.forEach { share ->
-        IconRow(share.name, share.comment?.takeIf(String::isNotBlank), leading = { IconDisc(R.drawable.ic_folder) }) {
+        IconRow(
+            share.name, share.comment?.takeIf(String::isNotBlank),
+            if (onShare == null) Modifier else Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { onShare(share) },
+            leading = { IconDisc(R.drawable.ic_folder) },
+        ) {
             Text(stringResource(R.string.space_free, bytesText(share.freeBytes)), style = MaterialTheme.typography.titleSmall)
         }
     }

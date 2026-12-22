@@ -6,12 +6,17 @@ package io.github.phil1998n.raidboard
 
 import android.os.Build
 import android.os.NetworkOnMainThreadException
+import androidx.activity.compose.setContent
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.phil1998n.raidboard.data.auth.AuthorizationFlow
@@ -19,13 +24,23 @@ import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.net.sha256
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
+import io.github.phil1998n.raidboard.data.ssh.SshAccess
+import io.github.phil1998n.raidboard.data.ssh.SshSettingsStore
 import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.store.KeystoreCipher
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.ArrayState
+import io.github.phil1998n.raidboard.domain.BrowserSession
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.ServerAddress
+import io.github.phil1998n.raidboard.domain.SshFailure
+import io.github.phil1998n.raidboard.domain.SshSettings
+import io.github.phil1998n.raidboard.domain.TerminalLogin
+import io.github.phil1998n.raidboard.domain.TerminalTarget
+import io.github.phil1998n.raidboard.ui.screens.admin.WebUiActions
+import io.github.phil1998n.raidboard.ui.screens.admin.WebUiScreen
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -174,5 +189,94 @@ class DeviceTest {
         compose.activityRule.scenario.recreate()
         waitFor(string(R.string.hero_free))
         assertNull(container.store.data.value!!.servers.firstOrNull())
+    }
+
+    /** JSch braucht Verfahren, die Android anders mitbringt als ein PC, und der Schlüssel liegt im echten Keystore. */
+    @Test fun signsInOverSshWithAKeystoreKey() {
+        val home = File(context.noBackupFilesDir, "ssh-test").also { it.deleteRecursively(); it.mkdirs() }
+        val keys = KeystoreSshKeys()
+        try {
+            FakeSsh(home).use { ssh ->
+                var settings = SshSettings(ssh.port)
+                val store = object : SshSettingsStore {
+                    override suspend fun read() = settings
+                    override suspend fun write(settings: SshSettings) = replace(settings)
+                    private fun replace(new: SshSettings) { settings = new }
+                }
+                val access = SshAccess(Server("ssh-test", "T", ServerAddress("https://127.0.0.1"), apiKey = "k"), store, keys) { false }
+                val target = TerminalTarget(TerminalTarget.Kind.SERVER)
+                runBlocking {
+                    val unknown = runCatching { access.open(TerminalLogin.Password("", false), target, 80, 24) }.exceptionOrNull()
+                    assertTrue("$unknown", unknown is SshFailure.HostKeyUnknown)
+                    assertEquals(ssh.fingerprint, (unknown as SshFailure.HostKeyUnknown).fingerprint)
+                    access.confirmHostKey(unknown.hostKey)
+                    withTimeout(30_000) { access.open(TerminalLogin.Password(ssh.password, installKey = true), target, 80, 24) }.close()
+                    assertTrue(settings.keyInstalled)
+                    repeat(3) { withTimeout(30_000) { access.open(TerminalLogin.Key, target, 80, 24) }.close() }
+                    assertEquals(1, ssh.passwordsSeen.size)
+                    assertTrue(access.forgetKey())
+                }
+            }
+        } finally {
+            keys.delete("ssh-test")
+            home.deleteRecursively()
+        }
+    }
+
+    @Test fun theDemoTerminalAnswers() {
+        val container = (context.applicationContext as RaidboardApplication).container
+        runBlocking { container.store.activate(Server.DEMO_ID) }
+        try {
+            openAdmin()
+            tap(string(R.string.terminal))
+            // Die Leiste mit Zusatztasten gibt es nur bei offener Sitzung.
+            compose.waitUntilAtLeastOneExists(hasContentDescription("PgUp") or hasText("Esc"), 20_000)
+            compose.onNodeWithText("/").performClick()
+            compose.onNodeWithText("Ctrl").performClick()
+            compose.activityRule.scenario.recreate()
+            compose.waitUntilAtLeastOneExists(hasText("Esc"), 20_000)
+        } finally {
+            runBlocking { container.store.activate(null) }
+        }
+    }
+
+    @Test fun showsTheWebInterfaceWithTheConfirmedCertificateOnly() = FakeUnraid().use { unraid ->
+        val certificate = HeldCertificate.Builder().commonName("tower.local").build()
+        val address = ServerAddress(unraid.startWithTls(certificate), certificate.certificate.sha256())
+        val container = (context.applicationContext as RaidboardApplication).container
+        try {
+            runBlocking {
+                container.store.saveServer(Server("web", "Web-Tower", address, apiKey = "secret-key"), activate = true)
+                val connection = withTimeout(15_000) { container.connection.first { it?.server?.id == "web" } }!!
+                connection.web.signIn(unraid.web.password, remember = false)
+            }
+            openAdmin()
+            tap(string(R.string.web_ui_full))
+            compose.waitUntil(30_000) { "/Dashboard" in unraid.web.pagesInWebView }
+
+            unraid.web.pagesInWebView.clear()
+            val wrong = BrowserSession(address.copy(pinnedCertificate = "00"), "unraid_test=${unraid.web.session}")
+            compose.runOnUiThread {
+                compose.activity.setContent { WebUiScreen("x", "/Dashboard", wrong, WebUiActions({}, {}, { _, _ -> null }, {}, {})) }
+            }
+            waitFor(string(R.string.web_ui_certificate))
+            assertTrue(unraid.web.pagesInWebView.isEmpty())
+        } finally {
+            runBlocking {
+                container.removeServer("web")
+                container.store.activate(null)
+            }
+        }
+    }
+
+    private fun openAdmin() {
+        compose.waitUntilAtLeastOneExists(hasContentDescription(string(R.string.nav_admin)), 20_000)
+        compose.onNode(hasContentDescription(string(R.string.nav_admin)) and hasClickAction()).performClick()
+        waitFor(string(R.string.admin_system))
+    }
+
+    private fun tap(text: String) {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text) and hasClickAction())
+        compose.onNode(hasText(text) and hasClickAction()).performClick()
     }
 }

@@ -36,6 +36,7 @@ import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.ui.components.*
+import io.github.phil1998n.raidboard.ui.screens.admin.AdminPages
 import io.github.phil1998n.raidboard.ui.screens.admin.SignInSheet
 import io.github.phil1998n.raidboard.ui.screens.docker.ContainerActions
 import io.github.phil1998n.raidboard.ui.screens.docker.ContainerScreen
@@ -59,6 +60,8 @@ import io.github.phil1998n.raidboard.ui.state.AddServerUiState
 import io.github.phil1998n.raidboard.ui.state.AddServerViewModel
 import io.github.phil1998n.raidboard.ui.state.ServerViewModel
 import io.github.phil1998n.raidboard.ui.theme.Raid
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable data object OverviewRoute
@@ -79,6 +82,7 @@ private val tabs = listOf(
     Tab(StorageRoute, R.string.nav_storage, R.drawable.ic_hard_drives),
     Tab(DockerRoute, R.string.nav_docker, R.drawable.ic_cube),
     Tab(VmsRoute, R.string.nav_vms, R.drawable.ic_desktop),
+    Tab(AdminRoute, R.string.nav_admin, R.drawable.ic_sliders_horizontal),
 )
 
 /** Was nur die Activity kann. */
@@ -89,12 +93,17 @@ interface Platform {
     /** [private]: ohne Verlauf, für die Freigabe mit Schlüssel in der Rücksprungadresse. */
     fun openWebPage(url: String, private: Boolean = false): Boolean
 
-    /** Sperrt Bildschirmfotos, solange ein Schlüssel eingegeben werden kann. */
+    /** Sperrt Bildschirmfotos. Zu jedem `true` gehört genau ein `false`, siehe [ProtectScreen]. */
     fun protectScreen(protect: Boolean)
     fun returnToApp()
 
     /** Ändert die App-Sperre erst nach erfolgreicher Bestätigung. */
     fun confirmLockChange(onConfirmed: () -> Unit)
+
+    /** Ob sich die Person seit dem Öffnen der App schon ausgewiesen hat oder das Handy keine Displaysperre hat.
+     * Nach längerer Pause wieder `false`. Compose beobachtet den Wert. */
+    val ownerConfirmed: Boolean
+    fun confirmOwner(onConfirmed: () -> Unit)
 }
 
 @Composable
@@ -116,6 +125,8 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
         }
     }
 
+    val scope = rememberCoroutineScope()
+    val admin = AdminContext(container, platform, nav, viewModel, { message -> scope.launch { snackbar.showSnackbar(message) } }, { certificateFailure = it })
     var settingUpAccess by remember { mutableStateOf(false) }
 
     val server = data.activeServer
@@ -138,7 +149,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 composable<StorageRoute> {
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
-                    StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it })
+                    StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it }, { nav.navigate(ShareRoute(it.name)) })
                 }
                 composable<DiskRoute> { backStack ->
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
@@ -168,6 +179,8 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                                 onAction = viewModel::request,
                                 onOpenWebUi = { url -> platform.openWebPage(url) },
                                 onLog = { nav.navigate(LogRoute(route.id, route.name)) },
+                                onTerminal = { kind -> nav.navigate(TerminalRoute(kind, route.name)) },
+                                onEdit = { nav.navigate(WebUiRoute(AdminPages.containerPath(route.name), route.name)) },
                                 onBack = onBack,
                                 onRetry = viewModel::refresh,
                             ),
@@ -206,6 +219,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                         onBack = back(nav),
                     )
                 }
+                adminScreens(admin)
                 composable<LicensesRoute> { LicensesScreen(back(nav)) }
                 composable<AddServerRoute> { backStack ->
                     AddServer(container, platform, backStack.toRoute<AddServerRoute>().extendServerId, nav, snackbar)
@@ -319,14 +333,11 @@ private fun AddServer(
     val doneText = stringResource(R.string.key_browser_done)
     val noBrowser = stringResource(R.string.no_browser)
     val viewModel = viewModel { AddServerViewModel(container, extendServerId, doneText) }
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Sofort statt erst mit dem nächsten Durchlauf, sonst gehen bei schnellem Tippen Zeichen verloren.
+    val state by viewModel.uiState.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     var browserMissing by remember { mutableIntStateOf(0) }
 
-    val showsKey = state.step is io.github.phil1998n.raidboard.ui.state.AddServerUiState.Step.Key
-    DisposableEffect(showsKey) {
-        platform.protectScreen(showsKey)
-        onDispose { platform.protectScreen(false) }
-    }
+    if (state.step is AddServerUiState.Step.Key) ProtectScreen(platform::protectScreen)
     LaunchedEffect(state.finished) { if (state.finished) nav.popBackStack() }
     LaunchedEffect(browserMissing) { if (browserMissing > 0) snackbar.showSnackbar(noBrowser) }
     BackHandler(state.step != AddServerUiState.Step.Address) {

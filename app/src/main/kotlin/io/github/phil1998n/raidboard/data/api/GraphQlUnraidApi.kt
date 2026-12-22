@@ -32,10 +32,16 @@ import io.github.phil1998n.raidboard.graphql.*
 import io.github.phil1998n.raidboard.graphql.type.ArrayStateInputState
 import io.github.phil1998n.raidboard.graphql.type.NotificationType
 import java.io.IOException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.timeout
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,6 +58,8 @@ class GraphQlUnraidApi(
     server: Server,
     /** Zählt bei jedem Netzwechsel hoch. Danach kann unter derselben Adresse ein anderes Gerät stehen. */
     private val networkGeneration: () -> Int = { 0 },
+    /** Unraid meldet sonst zweimal je Sekunde. */
+    private val statsTimeout: Duration = 15.seconds,
 ) : UnraidApi {
     private class Endpoint(val http: ServerHttpClient, val queries: ApolloClient, val actions: ApolloClient) {
         val checking = Mutex()
@@ -137,6 +145,7 @@ class GraphQlUnraidApi(
         return limits
     }
 
+    @OptIn(FlowPreview::class)
     override fun containerStats() = flow {
         val endpoint = endpoint().also { it.checkBeforeSendingKey() }
         endpoint.queries.subscription(ContainerStatsSubscription()).toFlow().collect { response ->
@@ -146,7 +155,7 @@ class GraphQlUnraidApi(
             }
             response.data?.let { emit(it.toDomain()) }
         }
-    }.flowOn(Dispatchers.IO)
+    }.timeout(statsTimeout).catch { throw if (it is TimeoutCancellationException) ApiFailure.NoStats() else it }.flowOn(Dispatchers.IO)
 
     override suspend fun shares() = query(SharesQuery()).toDomain()
 

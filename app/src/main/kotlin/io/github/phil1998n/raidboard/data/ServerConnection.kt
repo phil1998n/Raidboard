@@ -6,6 +6,7 @@ package io.github.phil1998n.raidboard.data
 
 import io.github.phil1998n.raidboard.data.api.DemoUnraidApi
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.data.ssh.DemoTerminalAccess
 import io.github.phil1998n.raidboard.data.web.DemoWebAdmin
 import io.github.phil1998n.raidboard.data.web.PasswordStore
 import io.github.phil1998n.raidboard.data.web.WebSession
@@ -13,6 +14,7 @@ import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Permissions
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
+import io.github.phil1998n.raidboard.domain.TerminalAccess
 import io.github.phil1998n.raidboard.domain.UnraidApi
 import io.github.phil1998n.raidboard.domain.WebAdmin
 import kotlinx.coroutines.CancellationException
@@ -39,6 +41,7 @@ class ServerConnection(
     networkGeneration: () -> Int = { 0 },
     val api: UnraidApi = if (server.isDemo) DemoUnraidApi() else GraphQlUnraidApi(server, networkGeneration),
     passwords: PasswordStore = PasswordStore.None,
+    val terminal: TerminalAccess = DemoTerminalAccess(isViewOnly),
 ) {
     /** Verwaltung über die Weboberfläche, mit eigener Anmeldung als root. */
     val web: WebAdmin = if (api is GraphQlUnraidApi) WebSession(api::http, passwords, isViewOnly) else DemoWebAdmin(isViewOnly)

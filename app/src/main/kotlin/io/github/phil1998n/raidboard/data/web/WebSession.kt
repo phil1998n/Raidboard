@@ -15,6 +15,7 @@ import io.github.phil1998n.raidboard.domain.ShareExport
 import io.github.phil1998n.raidboard.domain.ShareSettings
 import io.github.phil1998n.raidboard.domain.WebAdmin
 import java.io.IOException
+import java.io.OutputStream
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.Response
 
@@ -63,11 +65,16 @@ class WebSession(
 
     override suspend fun address(): ServerAddress = connect().address
 
-    override suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: Boolean) = signingIn.withLock {
+    override suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: ServerAddress?) = signingIn.withLock {
         val http = connect()
-        if (!http.address.isEncrypted && !allowUnencrypted) throw ApiFailure.PasswordUnencrypted()
+        if (!http.address.isEncrypted && http.address != allowUnencrypted) throw ApiFailure.PasswordUnencrypted()
         http.signIn(password)
         passwords.write(password.takeIf { remember && http.address.isEncrypted })
+    }
+
+    override suspend fun requireSignIn() {
+        requireControl()
+        token(signedInHttp())
     }
 
     override suspend fun signOut() = signingIn.withLock {
@@ -96,6 +103,24 @@ class WebSession(
         val http = signedInHttp()
         token(http)
         return BrowserSession(http.address, cookies[http.address.url] ?: throw ApiFailure.SignInRequired())
+    }
+
+    override suspend fun download(url: String, target: OutputStream) {
+        requireControl()
+        val http = signedInHttp()
+        val source = url.toHttpUrlOrNull()?.takeIf { ServerUrl.baseOf(it) == http.address.url } ?: throw ApiFailure.Unsupported("download")
+        val request = Request.Builder().url(source).header("Cookie", cookies[http.address.url].orEmpty()).build()
+        try {
+            runInterruptible(Dispatchers.IO) {
+                http.queries.newCall(request).execute().use { response ->
+                    if (response.code in 300..399) throw ApiFailure.SignInRequired()
+                    if (!response.isSuccessful) throw failureForStatus(response.code) ?: ApiFailure.ServerError("HTTP ${response.code}")
+                    response.body.byteStream().copyTo(target)
+                }
+            }
+        } catch (e: IOException) {
+            throw http.toFailure(e, false)
+        }
     }
 
     override suspend fun reboot() = power("reboot")

@@ -24,6 +24,8 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     val keysSeen = CopyOnWriteArrayList<String?>()
     val answers = mutableMapOf<String, () -> MockResponse>()
     private val sockets = CopyOnWriteArrayList<WebSocket>()
+    /** Die Verbindung steht, aber es kommt kein Messwert. */
+    @Volatile var silentStats = false
     var arrayState = "STARTED"
     var roles = """["VIEWER"]"""
     var permissions = "[]"
@@ -65,6 +67,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
             "parities":[${disk("parity", 0, "PARITY")}],
             "disks":[${disk("disk1", 1, "DATA")},${disk("disk2", 2, "DATA", temp = "null", spinning = false)},${disk("", 3, "DATA", status = "DISK_NP")}],
             "caches":[],"parityCheckStatus":{"date":null,"duration":null,"speed":"0","status":"RUNNING","errors":null,"progress":41,"correcting":false,"paused":false,"running":true}}}"""
+        "Shares" -> """{"shares":[{"id":"s1","name":"media","free":1000,"used":3000,"size":0,"cache":true,"comment":"Filme"}]}"""
         "TemperatureLimits" -> """{"display":{"id":"d","hot":45,"max":55}}"""
         "Containers" -> """{"docker":{"id":"d","containers":[
             {"id":"c1","names":["/web"],"image":"nginx","state":"RUNNING","status":"Up","autoStart":true,"iconUrl":null,"webUiUrl":"javascript:alert(1)","isUpdateAvailable":true,"ports":[{"ip":"0.0.0.0","privatePort":80,"publicPort":8080,"type":"TCP"}]},
@@ -91,7 +94,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
                         val sent = message["payload"]?.jsonObject?.get("x-api-key")?.jsonPrimitive?.content
                         if (sent == key) webSocket.send("""{"type":"connection_ack"}""") else webSocket.close(4403, "Forbidden")
                     }
-                    "subscribe" -> webSocket.send(
+                    "subscribe" -> if (!silentStats) webSocket.send(
                         """{"id":${message["id"]},"type":"next","payload":{"data":{"dockerContainerStats":{"id":"server:\u001b[J\u001b[Hc1","cpuPercent":7.5,"memUsage":"1.5GiB / 62.7GiB","memPercent":2.4}}}}""",
                     )
                 }

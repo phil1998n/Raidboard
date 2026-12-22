@@ -15,6 +15,7 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.annotation.StringRes
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
@@ -22,6 +23,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -39,11 +41,24 @@ import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 class LockState : ViewModel() {
     var unlocked by mutableStateOf(false)
     var stoppedAt: Long? = null
+
+    /** Dateiauswahl und Ähnliches öffnet die App selbst. Dafür ist etwas mehr Zeit, sonst ginge ein Upload verloren. */
+    var awaitsResult = false
+}
+
+/** Zählt mit: Terminal und Anmeldeblatt können zugleich offen sein, und keins darf den Schutz des anderen aufheben. */
+class ScreenProtection {
+    private var requests by mutableIntStateOf(0)
+    val active: Boolean get() = requests > 0
+
+    fun request(protect: Boolean) {
+        requests += if (protect) 1 else -1
+    }
 }
 
 class MainActivity : FragmentActivity(), Platform {
     private val lock by viewModels<LockState>()
-    private var screenProtected by mutableStateOf(false)
+    private val protection = ScreenProtection()
 
     private val languages by lazy { LanguageStore(applicationContext) }
 
@@ -54,6 +69,8 @@ class MainActivity : FragmentActivity(), Platform {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Andere Apps dürfen beim Start keinen Bildschirm vorgeben. Navigation würde ihn sonst aus den Extras lesen.
+        intent = Intent(intent).setData(null).replaceExtras(null as Bundle?)
         enableEdgeToEdge()
         // Andere Apps dürfen keine Fenster über Rückfragen wie den Array-Stopp legen.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
@@ -66,7 +83,7 @@ class MainActivity : FragmentActivity(), Platform {
                 Surface {
                     if (data == null) return@Surface
                     // Kein Vorschaubild in der App-Übersicht, solange die Sperre an ist oder ein Schlüssel sichtbar sein kann.
-                    val secure = data.lockEnabled || screenProtected
+                    val secure = data.lockEnabled || protection.active
                     LaunchedEffect(secure) {
                         if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -91,7 +108,19 @@ class MainActivity : FragmentActivity(), Platform {
     override fun onStart() {
         super.onStart()
         val away = lock.stoppedAt?.let { SystemClock.elapsedRealtime() - it } ?: return
-        if (away > LOCK_AFTER_MILLIS) lock.unlocked = false
+        if (away > if (lock.awaitsResult) LOCK_AFTER_RESULT_MILLIS else LOCK_AFTER_MILLIS) lock.unlocked = false
+    }
+
+    override fun onResume() {
+        super.onResume()
+        lock.awaitsResult = false
+    }
+
+    @Deprecated("Nur überschrieben, weil jeder Aufruf mit Ergebnis hier vorbeikommt.")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        lock.awaitsResult = true
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode, options)
     }
 
     override val language: AppLanguage get() = languages.current
@@ -112,9 +141,17 @@ class MainActivity : FragmentActivity(), Platform {
         }
     }
 
-    override fun protectScreen(protect: Boolean) {
-        screenProtected = protect
+    override val ownerConfirmed: Boolean get() = lock.unlocked || !lockAvailable
+
+    override fun confirmOwner(onConfirmed: () -> Unit) {
+        if (ownerConfirmed) return onConfirmed()
+        authenticate(R.string.owner_confirm_text) {
+            lock.unlocked = true
+            onConfirmed()
+        }
     }
+
+    override fun protectScreen(protect: Boolean) = protection.request(protect)
 
     override fun openWebPage(url: String, private: Boolean): Boolean = try {
         CustomTabsIntent.Builder().setEphemeralBrowsingEnabled(private).build().launchUrl(this, url.toUri())
@@ -130,7 +167,7 @@ class MainActivity : FragmentActivity(), Platform {
         )
     }
 
-    private fun authenticate(onSuccess: () -> Unit) {
+    private fun authenticate(@StringRes reason: Int = R.string.setting_lock_text, onSuccess: () -> Unit) {
         val prompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),
@@ -141,7 +178,7 @@ class MainActivity : FragmentActivity(), Platform {
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
                 .setTitle(getString(R.string.app_name))
-                .setSubtitle(getString(R.string.setting_lock_text))
+                .setSubtitle(getString(reason))
                 .setAllowedAuthenticators(AUTHENTICATORS)
                 .build(),
         )
@@ -150,5 +187,6 @@ class MainActivity : FragmentActivity(), Platform {
     private companion object {
         const val AUTHENTICATORS = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
         const val LOCK_AFTER_MILLIS = 30_000L
+        const val LOCK_AFTER_RESULT_MILLIS = 5 * 60_000L
     }
 }

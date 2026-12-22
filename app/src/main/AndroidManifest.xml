@@ -15,6 +15,8 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Raidboard">
+        <!-- Sonst schickt die Webansicht von Android Nutzungsdaten an Google, wenn das Handy es erlaubt. -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

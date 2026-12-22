@@ -4,6 +4,7 @@
 
 package io.github.phil1998n.raidboard.domain
 
+import java.io.OutputStream
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -19,9 +20,13 @@ interface WebAdmin {
 
     /**
      * Meldet als root an. Nach drei falschen Passwörtern sperrt Unraid die Anmeldung für 15 Minuten.
-     * [allowUnencrypted] ist das ausdrückliche Ja zu einer HTTP-Adresse. Gemerkt wird das Passwort nur bei HTTPS.
+     * [allowUnencrypted] ist die HTTP-Adresse, für die es ein ausdrückliches Ja gibt. Für eine andere gilt es nicht.
+     * Gemerkt wird das Passwort nur bei HTTPS.
      */
-    suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: Boolean = false)
+    suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: ServerAddress? = null)
+
+    /** Wirft [ApiFailure.SignInRequired], wenn erst das Passwort eingegeben werden muss. */
+    suspend fun requireSignIn()
 
     /** Beendet die Sitzung und vergisst ein gemerktes Passwort. */
     suspend fun signOut()
@@ -41,6 +46,9 @@ interface WebAdmin {
 
     /** Angemeldete Sitzung für die eingebettete Weboberfläche. */
     suspend fun browserSession(): BrowserSession
+
+    /** Lädt eine Datei des Servers mit der angemeldeten Sitzung, etwa die Diagnose. */
+    suspend fun download(url: String, target: OutputStream)
 }
 
 class BrowserSession(val address: ServerAddress, val cookie: String) {

@@ -4,7 +4,8 @@
 
 [English](README.md) · [Deutsch](README.de.md) · Español
 
-App de Android para servidores Unraid®: almacenamiento, contenedores Docker, máquinas virtuales y avisos.
+App de Android para servidores Unraid®: almacenamiento, recursos compartidos, contenedores Docker, máquinas virtuales,
+ajustes, terminal y avisos.
 Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible en español, inglés y alemán.
 
 > En fase inicial de desarrollo, probada hasta ahora con Unraid 7.4.1. Raidboard es un proyecto independiente. No lo
@@ -27,6 +28,8 @@ en la WebGUI, que crea una clave de API propia para la app, o pegar tú mismo un
 - HTTP sin cifrar requiere tu consentimiento expreso y solo funciona con direcciones privadas (red doméstica o VPN).
   Cualquiera que esté en la misma red puede leer entonces la clave. Tras cada cambio de red, la app comprueba primero sin
   la clave que responde una API de Unraid, pero un dispositivo que la imite puede obtener la clave. Es preferible HTTPS.
+- La API no permite editar recursos compartidos, cambiar ajustes ni reiniciar el servidor. Para eso puedes iniciar sesión
+  con la contraseña de root, que solo se recuerda con HTTPS y si tú quieres. El terminal usa SSH con una clave de servidor confirmada.
 - Para acceder fuera de casa, usa Tailscale o WireGuard. No expongas tu servidor a internet.
 - Los discos en reposo siguen en reposo: la app solo usa consultas que no los activan.
 

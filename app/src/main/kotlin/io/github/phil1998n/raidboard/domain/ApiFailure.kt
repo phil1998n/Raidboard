@@ -29,6 +29,9 @@ sealed class ApiFailure(message: String? = null, cause: Throwable? = null) : Exc
     class Unsupported(detail: String? = null) : ApiFailure(detail)
     class RateLimited : ApiFailure()
 
+    /** Die Verbindung steht, aber es kommen keine Werte. Stirbt `docker stats` auf dem Server, startet Unraid es nicht neu. */
+    class NoStats : ApiFailure()
+
     /** Die Verbindung riss während einer Aktion ab. Sie kann trotzdem ausgeführt worden sein. */
     class OutcomeUnknown(cause: Throwable? = null) : ApiFailure(cause = cause)
     /** Die Aktion geht nur mit Anmeldung an der Weboberfläche, und es gibt keine gültige Sitzung. */

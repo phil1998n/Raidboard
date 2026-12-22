@@ -1,23 +1,26 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
 package io.github.phil1998n.raidboard
 
+import io.github.phil1998n.raidboard.data.ssh.SshAccess
 import io.github.phil1998n.raidboard.data.ssh.SshClient
+import io.github.phil1998n.raidboard.data.ssh.SshKeys
 import io.github.phil1998n.raidboard.data.ssh.SshLogin
+import io.github.phil1998n.raidboard.data.ssh.SshSettingsStore
+import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.SshFailure
+import io.github.phil1998n.raidboard.domain.SshSettings
+import io.github.phil1998n.raidboard.domain.TerminalLogin
+import io.github.phil1998n.raidboard.domain.TerminalTarget
+import io.github.phil1998n.raidboard.ui.screens.admin.AdminPages
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.net.ServerSocket
 import java.security.KeyPair
-import java.security.KeyPairGenerator
-import java.security.spec.ECGenParameterSpec
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.apache.sshd.common.config.keys.AuthorizedKeyEntry
-import org.apache.sshd.common.config.keys.KeyUtils
-import org.apache.sshd.common.keyprovider.KeyPairProvider
-import org.apache.sshd.server.SshServer
-import org.apache.sshd.server.shell.ProcessShellCommandFactory
-import org.apache.sshd.server.shell.ProcessShellFactory
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -25,38 +28,18 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Gegen einen echten SSH-Server in diesem Prozess. Er führt Befehle in einem leeren Heimatverzeichnis aus. */
+/** Gegen einen echten SSH-Server in diesem Prozess. */
 class SshClientTest {
     @get:Rule val folder = TemporaryFolder()
-    private val hostKeys = ecKeys()
-    private val passwords = CopyOnWriteArrayList<String>()
-    private lateinit var server: SshServer
-    private val authorized get() = File(folder.root, ".ssh/authorized_keys")
-
-    private fun ecKeys(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+    private lateinit var ssh: FakeSsh
 
     @Before fun start() {
-        server = SshServer.setUpDefaultServer().apply {
-            host = "127.0.0.1"
-            keyPairProvider = KeyPairProvider.wrap(hostKeys)
-            setPasswordAuthenticator { user, password, _ -> passwords += password; user == "root" && password == "rootpass" }
-            setPublickeyAuthenticator { user, key, _ ->
-                user == "root" && authorized.exists() && AuthorizedKeyEntry.readAuthorizedKeys(authorized.toPath())
-                    .any { KeyUtils.compareKeys(it.resolvePublicKey(null, null), key) }
-            }
-            setCommandFactory { channel, command ->
-                ProcessShellCommandFactory.INSTANCE.createCommand(channel, "/bin/sh -c 'export HOME=${folder.root}; . ${script(command)}'")
-            }
-            shellFactory = ProcessShellFactory("sh", "/bin/sh", "-i")
-            start()
-        }
+        ssh = FakeSsh(folder.root)
     }
 
-    private fun script(command: String) = folder.newFile().apply { writeText(command) }.path
+    @After fun stop() = ssh.close()
 
-    @After fun stop() = server.stop(true)
-
-    private fun client(known: String? = null, port: Int = server.port) = SshClient(listOf("127.0.0.1"), port, known)
+    private fun client(known: String? = null, port: Int = ssh.port) = SshClient(listOf("127.0.0.1"), port, known)
 
     private fun hostKey(): String = failure<SshFailure.HostKeyUnknown> { client().connect(SshLogin.Password("rootpass")) }.hostKey
 
@@ -68,15 +51,15 @@ class SshClientTest {
 
     @Test fun showsTheHostKeyBeforeSendingAPassword() {
         val unknown = failure<SshFailure.HostKeyUnknown> { client().connect(SshLogin.Password("rootpass")) }
-        assertEquals(KeyUtils.getFingerPrint(hostKeys.public), unknown.fingerprint)
-        assertTrue(passwords.isEmpty())
+        assertEquals(ssh.fingerprint, unknown.fingerprint)
+        assertTrue(ssh.passwordsSeen.isEmpty())
     }
 
     @Test fun refusesAnotherHostKeyBeforeSendingAPassword() {
         val known = hostKey()
-        server.keyPairProvider = KeyPairProvider.wrap(ecKeys())
+        ssh.hostKeys = FakeSsh.ecKeys()
         failure<SshFailure.HostKeyChanged> { client(known).connect(SshLogin.Password("rootpass")) }
-        assertTrue(passwords.isEmpty())
+        assertTrue(ssh.passwordsSeen.isEmpty())
     }
 
     @Test fun runsCommandsAndReportsTheirResult() = runBlocking {
@@ -89,21 +72,21 @@ class SshClientTest {
     @Test fun triesAWrongPasswordOnlyOnce() {
         val known = hostKey()
         failure<SshFailure.Rejected> { client(known).connect(SshLogin.Password("falsch")) }
-        assertEquals(listOf("falsch"), passwords.distinct())
-        assertTrue("zu viele Versuche: $passwords", passwords.size <= 2)
+        assertEquals(listOf("falsch"), ssh.passwordsSeen.distinct())
+        assertTrue("zu viele Versuche: $ssh.passwordsSeen", ssh.passwordsSeen.size <= 2)
     }
 
     @Test fun replacesThePasswordWithAKeyAndRevokesItAgain() = runBlocking {
         val known = hostKey()
-        val keys = ecKeys()
+        val keys = FakeSsh.ecKeys()
         failure<SshFailure.Rejected> { client(known).connect(SshLogin.Key(keys)) }
-        authorized.parentFile!!.mkdirs()
-        authorized.writeText("# ohne Zeilenende")
+        ssh.authorizedKeys.parentFile!!.mkdirs()
+        ssh.authorizedKeys.writeText("# ohne Zeilenende")
         val connection = client(known).connect(SshLogin.Password("rootpass"))
         assertTrue(connection.authorize(keys))
         assertTrue(connection.authorize(keys))
-        assertEquals("# ohne Zeilenende", authorized.readLines().first())
-        assertEquals(2, authorized.readLines().size)
+        assertEquals("# ohne Zeilenende", ssh.authorizedKeys.readLines().first())
+        assertEquals(2, ssh.authorizedKeys.readLines().size)
         connection.close()
 
         // Mehrere Unterschriften, weil r und s je nach Zufall verschieden lang sind.
@@ -115,7 +98,7 @@ class SshClientTest {
         val last = client(known).connect(SshLogin.Key(keys))
         assertTrue(last.revoke(keys))
         last.close()
-        assertEquals(listOf("# ohne Zeilenende"), authorized.readLines())
+        assertEquals(listOf("# ohne Zeilenende"), ssh.authorizedKeys.readLines())
         failure<SshFailure.Rejected> { client(known).connect(SshLogin.Key(keys)) }
         Unit
     }
@@ -134,5 +117,54 @@ class SshClientTest {
     @Test fun tellsClosedPortsApart() {
         val free = ServerSocket(0).use { it.localPort }
         failure<SshFailure.Refused> { client(port = free).connect(SshLogin.Password("x")) }
+    }
+
+    private class MemorySettings(var value: SshSettings) : SshSettingsStore {
+        override suspend fun read() = value
+        override suspend fun write(settings: SshSettings) { value = settings }
+    }
+
+    private class MemoryKeys : SshKeys {
+        val keys = mutableMapOf<String, KeyPair>()
+        override fun getOrCreate(serverId: String) = keys.getOrPut(serverId) { FakeSsh.ecKeys() }
+        override fun delete(serverId: String) { keys.remove(serverId) }
+    }
+
+    private val settings by lazy { MemorySettings(SshSettings(ssh.port)) }
+    private val keys = MemoryKeys()
+    private var viewOnly = false
+    private val access by lazy { SshAccess(Server("s", "Tower", ServerAddress("https://127.0.0.1:444"), apiKey = "k"), settings, keys) { viewOnly } }
+    private val target = TerminalTarget(TerminalTarget.Kind.SERVER)
+
+    @Test fun setsUpAKeyOnceAndForgetsItOnBothSides() = runBlocking {
+        settings.value = settings.value.copy(hostKey = hostKey())
+        access.open(TerminalLogin.Password("rootpass", installKey = true), target, 80, 24).close()
+        assertTrue(settings.value.keyInstalled)
+        access.open(TerminalLogin.Key, target, 80, 24).close()
+        assertEquals(1, ssh.passwordsSeen.size)
+        assertTrue(access.forgetKey())
+        assertTrue(keys.keys.isEmpty())
+        assertFalse(settings.value.keyInstalled)
+        assertEquals("", ssh.authorizedKeys.readText().trim())
+    }
+
+    @Test fun asksForThePasswordAgainWhenTheServerDroppedTheKey() {
+        settings.value = settings.value.copy(hostKey = hostKey(), keyInstalled = true)
+        failure<SshFailure.Rejected> { access.open(TerminalLogin.Key, target, 80, 24) }
+        assertFalse(settings.value.keyInstalled)
+    }
+
+    @Test fun viewOnlyConnectsToNothing() {
+        viewOnly = true
+        failure<SshFailure.ViewOnly> { access.open(TerminalLogin.Password("rootpass", true), target, 80, 24) }
+        assertTrue(ssh.passwordsSeen.isEmpty())
+    }
+
+    @Test fun containerNamesCannotCarryCommands() {
+        listOf("a;reboot", "\$(reboot)", "a b", "-it", "", "a'b", "a\nb").forEach {
+            assertTrue(it, runCatching { TerminalTarget(TerminalTarget.Kind.CONTAINER_LOG, it) }.isFailure)
+            assertTrue(it, runCatching { AdminPages.containerPath(it) }.isFailure)
+        }
+        assertEquals("docker logs --tail 500 --follow ad-guard_1.x", TerminalTarget(TerminalTarget.Kind.CONTAINER_LOG, "ad-guard_1.x").command)
     }
 }
