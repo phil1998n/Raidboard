@@ -208,7 +208,9 @@
     <string name="stopped_for">Detenido desde hace %1$s</string>
     <string name="unhealthy">Indica problemas</string>
     <string name="log">Registro</string>
-    <string name="log_empty">El registro está vacío.</string>
+    <string name="log_empty">Unraid no devuelve ninguna línea</string>
+    <string name="log_empty_reason">La API de Unraid solo transmite la salida estándar. Puede que este contenedor escriba sus mensajes en la salida de errores, que aquí falta.</string>
+    <string name="log_limits">La API de Unraid omite lo que los contenedores escriben en la salida de errores.</string>
     <string name="details">Detalles</string>
     <string name="no_vms">No hay máquinas virtuales en este servidor.</string>
     <string name="vm_shut_down">Apagar %1$s</string>
