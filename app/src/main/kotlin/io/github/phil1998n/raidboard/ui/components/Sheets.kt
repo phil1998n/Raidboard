@@ -93,7 +93,7 @@ fun SlideToConfirm(text: String, enabled: Boolean, onConfirm: () -> Unit, modifi
     val offset = remember { Animatable(0f) }
     val confirm by rememberUpdatedState(onConfirm)
     BoxWithConstraints(
-        modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(34.dp)).background(Raid.colors.soft)
+        modifier.fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(34.dp)).background(Raid.colors.soft)
             .clearAndSetSemantics {
                 role = Role.Button
                 contentDescription = text
@@ -104,7 +104,7 @@ fun SlideToConfirm(text: String, enabled: Boolean, onConfirm: () -> Unit, modifi
         val end = with(LocalDensity.current) { (maxWidth - 68.dp).toPx() }
         val drag = rememberDraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceIn(0f, end)) } }
         Text(
-            text, Modifier.fillMaxWidth().padding(start = 66.dp, end = 20.dp).alpha(1f - (offset.value / end).coerceIn(0f, 1f)),
+            text, Modifier.fillMaxWidth().padding(start = 66.dp, top = 8.dp, end = 20.dp, bottom = 8.dp).alpha(1f - (offset.value / end).coerceIn(0f, 1f)),
             style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
         )
         Box(
