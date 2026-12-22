@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
 package io.github.phil1998n.raidboard
 
 import java.net.URLDecoder

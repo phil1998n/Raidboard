@@ -4,11 +4,16 @@
 
 package io.github.phil1998n.raidboard.domain
 
-enum class Area { ARRAY, DOCKER, VMS, NOTIFICATIONS }
+enum class Area {
+    ARRAY, DOCKER, VMS, NOTIFICATIONS,
+
+    /** Neustart und Herunterfahren. Läuft über die Anmeldung als root, der API-Schlüssel sagt darüber nichts aus. */
+    POWER,
+}
 
 /** Was der API-Schlüssel darf. Unbekanntes gilt als nicht erlaubt. */
 data class Permissions(val canUpdate: Set<Area>) {
-    fun allows(action: ServerAction): Boolean = action.area in canUpdate
+    fun allows(action: ServerAction): Boolean = action.area == Area.POWER || action.area in canUpdate
 
     companion object {
         val NONE = Permissions(emptySet())
@@ -40,7 +45,7 @@ sealed interface ServerAction {
 
     /** Betrifft den ganzen Server. Danach ist er für die App erst einmal nicht erreichbar. */
     sealed interface PowerAction : ServerAction {
-        override val area get() = Area.ARRAY
+        override val area get() = Area.POWER
         override val target get() = "power"
         override val needsConfirmation get() = true
     }

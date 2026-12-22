@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fail_sign_in_required">Inicia sesión como root para hacer esto.</string>
+    <string name="fail_password_rejected">La contraseña de root no es correcta. Tras tres intentos fallidos, Unraid bloquea el inicio de sesión durante 15 minutos.</string>
+    <string name="fail_sign_in_blocked">Unraid ha bloqueado el inicio de sesión tras demasiados intentos fallidos. Vuelve a intentarlo en 15 minutos.</string>
+    <string name="fail_password_unencrypted">Esta conexión no está cifrada. Confirma que quieres enviar la contraseña de todos modos.</string>
+    <string name="fail_changed_meanwhile">Este ajuste se ha cambiado mientras tanto en otro lugar. No se ha sobrescrito nada. Vuelve a cargarlo e inténtalo de nuevo.</string>
+    <string name="fail_not_applied">El servidor no ha aplicado el cambio como se pidió. Revisa los valores actuales.</string>
+    <string name="sign_in_title">Iniciar sesión como root</string>
+    <string name="sign_in_text">La clave de API no puede reiniciar el servidor, editar recursos compartidos ni cambiar ajustes. Para eso, Unraid exige la contraseña de root.</string>
+    <string name="sign_in_unencrypted">Sin cifrar: cualquiera en esta red puede leer la contraseña.</string>
+    <string name="root_password">Contraseña de root</string>
+    <string name="remember_password">Recordar contraseña</string>
+    <string name="remember_password_text">Se guarda cifrada en este teléfono. Activa también el bloqueo de la app.</string>
+    <string name="sign_in">Iniciar sesión</string>
+    <string name="sign_in_anyway">Iniciar sesión sin cifrar</string>
+</resources>

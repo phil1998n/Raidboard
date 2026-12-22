@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -320,6 +321,7 @@ private fun UsageCard(container: Container, section: Section<ContainerStatsMap>)
             Usage(stringResource(R.string.ram), stats?.let { it.memoryBytes?.let { bytes -> bytesText(bytes) } ?: decimalPercentText(it.memoryPercent) } ?: unknown, Modifier.weight(1f))
         }
         if (section.isStale) Muted(stringResource(R.string.stale_since, timeText(section.updatedAt)), color = Raid.colors.warning)
+        section.failure?.let { Muted(it.text(LocalContext.current)) }
     }
 }
 
@@ -335,8 +337,9 @@ fun LogScreen(state: ContainerUiState, name: String, onBack: () -> Unit, onRetry
     block("header") { SubpageHeader(stringResource(R.string.log_title, name), onBack, Modifier.padding(bottom = 10.dp)) }
     val lines = state.logs.data
     if (lines.isNullOrEmpty() || state.logs.failure != null) block("section") {
-        SectionContent(state.logs, onRetry) { if (it.isEmpty()) MessageCard(R.drawable.ic_terminal_window, null, stringResource(R.string.log_empty)) }
+        SectionContent(state.logs, onRetry) { if (it.isEmpty()) MessageCard(R.drawable.ic_terminal_window, stringResource(R.string.log_empty), stringResource(R.string.log_empty_reason)) }
     }
+    if (!lines.isNullOrEmpty()) block("limits") { Muted(stringResource(R.string.log_limits)) }
     items(lines.orEmpty().asReversed()) { line ->
         Text(line.message, Modifier.gutter(), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
     }

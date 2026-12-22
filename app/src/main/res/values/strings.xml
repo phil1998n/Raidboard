@@ -209,7 +209,9 @@
     <string name="stopped_for">Stopped for %1$s</string>
     <string name="unhealthy">Reports problems</string>
     <string name="log">Log</string>
-    <string name="log_empty">The log is empty.</string>
+    <string name="log_empty">Unraid returned no log lines</string>
+    <string name="log_empty_reason">Unraid\'s API only passes on standard output. This container may write its messages to the error output, which is missing here.</string>
+    <string name="log_limits">Unraid\'s API leaves out what containers write to the error output.</string>
     <string name="details">Details</string>
     <string name="no_vms">There are no virtual machines on this server.</string>
     <string name="vm_shut_down">Shut down %1$s</string>
@@ -225,8 +227,14 @@
     <string name="slide_to_stop">Slide to stop</string>
     <string name="stop_array_shares">All shares on %1$s are gone until you start it again.</string>
     <string name="stop_nothing">Nothing is running that this would end.</string>
-    <string name="stop_containers_text">will be stopped</string>
-    <string name="stop_vms_text">will be shut down</string>
+    <plurals name="stop_containers_text">
+        <item quantity="one">will be stopped</item>
+        <item quantity="other">will be stopped</item>
+    </plurals>
+    <plurals name="stop_vms_text">
+        <item quantity="one">will be shut down</item>
+        <item quantity="other">will be shut down</item>
+    </plurals>
     <string name="stop_parity_text">will be cancelled</string>
     <string name="stop_unknown">Could not read what is running</string>
     <string name="confirm_vm_stop">Shut down %1$s?</string>

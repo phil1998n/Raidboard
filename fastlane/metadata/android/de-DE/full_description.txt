@@ -1,0 +1,32 @@
+Raidboard zeigt dir auf dem Handy, wie es deinem Unraid-Server geht, und lässt dich eingreifen, wenn etwas zu tun ist.
+
+SPEICHER
+• Freier Platz im Array, in Pools und Freigaben
+• Belegung, Temperatur und Lesefehler jeder Platte
+• Array starten und stoppen, Parität prüfen
+• Schlafende Platten schlafen weiter
+
+CONTAINER UND VMS
+• Starten, stoppen, neu starten und pausieren
+• Container einzeln oder alle auf einmal aktualisieren
+• Logs lesen und die Weboberfläche eines Containers öffnen
+
+MELDUNGEN
+• Warnungen von Unraid lesen und archivieren
+
+SICHERHEIT
+• Riskante Aktionen musst du bestätigen, den Array-Stopp per Schieberegler
+• „Nur ansehen“ blendet alles aus, was den Server verändert
+• App-Sperre mit Fingerabdruck, Gesicht oder Displaysperre
+• Zugangsdaten liegen verschlüsselt auf deinem Handy
+
+PRIVAT
+Raidboard spricht nur mit den Servern, die du einträgst. Kein Konto, keine Werbung, kein Tracking. Der Quellcode ist offen und steht unter der GPL 3.0.
+
+VORAUSSETZUNGEN
+• Unraid 7.2 oder neuer
+• Dein Handy erreicht den Server im Heimnetz oder über ein VPN wie Tailscale oder WireGuard
+
+Noch kein Server? Der eingebaute Demo-Server zeigt dir alles mit erfundenen Daten.
+
+Unraid® ist eine eingetragene Marke von Lime Technology, Inc. Raidboard ist ein unabhängiges Projekt und steht in keiner Verbindung zu Lime Technology, Inc. oder Unraid. Es wird von ihnen weder unterstützt noch gesponsert.

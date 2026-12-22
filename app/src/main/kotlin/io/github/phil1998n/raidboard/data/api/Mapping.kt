@@ -21,6 +21,7 @@ import io.github.phil1998n.raidboard.graphql.type.NotificationType
 import io.github.phil1998n.raidboard.graphql.type.ParityCheckStatus
 import io.github.phil1998n.raidboard.graphql.type.Resource
 import io.github.phil1998n.raidboard.graphql.type.Role
+import io.github.phil1998n.raidboard.graphql.type.SensorType
 import io.github.phil1998n.raidboard.graphql.type.TemperatureStatus
 import io.github.phil1998n.raidboard.graphql.type.TemperatureUnit
 import java.time.Instant
@@ -73,14 +74,37 @@ internal fun TemperaturesQuery.Data.toDomain(): List<TemperatureReading> =
             TemperatureUnit.RANKINE -> value / 1.8 - 273.15
             else -> return@mapNotNull null
         }
+        val kind = sensorKind(sensor.id, sensor.name, sensor.type)
+        // Nicht angeschlossene Fühler melden 0 oder den Anschlag.
+        if (kind == null || celsius <= 0 || celsius >= 120) return@mapNotNull null
         val level = when (sensor.current.status) {
             TemperatureStatus.NORMAL -> TemperatureReading.Level.NORMAL
             TemperatureStatus.WARNING -> TemperatureReading.Level.WARNING
             TemperatureStatus.CRITICAL -> TemperatureReading.Level.CRITICAL
             else -> TemperatureReading.Level.UNKNOWN
         }
-        TemperatureReading(sensor.id, sensor.name, celsius, level)
+        TemperatureReading(sensor.id, sensor.name, celsius, level, kind)
     }
+
+/**
+ * Unraid meldet jeden Wert von lm-sensors als Temperatur, auch Spannungen, Lüfter und Leistung.
+ * Die Kennung lautet dort `chip:beschriftung:temp1_input`, und nur `temp` misst Grad. `null` heißt: keine Temperatur.
+ */
+internal fun sensorKind(id: String, name: String, type: SensorType): TemperatureReading.Kind? {
+    val channel = id.substringAfterLast(':')
+    if (channel.endsWith("_input") && !channel.startsWith("temp")) return null
+    val text = name.lowercase()
+    fun chip(vararg prefixes: String) = prefixes.any(text::startsWith)
+    return when {
+        type == SensorType.DISK || type == SensorType.NVME || chip("nvme", "drivetemp") -> TemperatureReading.Kind.DRIVE
+        type == SensorType.GPU || chip("amdgpu", "radeon", "nouveau", "i915", "xe-") -> TemperatureReading.Kind.GPU
+        type == SensorType.CPU_PACKAGE || type == SensorType.CPU_CORE || chip("k10temp", "zenpower", "coretemp") || "cpu" in text ->
+            TemperatureReading.Kind.CPU
+        type == SensorType.MOTHERBOARD || type == SensorType.CHIPSET || type == SensorType.VRM || type == SensorType.AMBIENT ||
+            chip("it8", "nct", "w83", "f71", "acpitz", "asus") -> TemperatureReading.Kind.BOARD
+        else -> TemperatureReading.Kind.OTHER
+    }
+}
 
 internal fun ArrayQuery.Data.toDomain(): StorageStatus {
     val kib = array.capacity.kilobytes
@@ -175,8 +199,11 @@ internal fun parseMemoryUsage(text: String): Long? {
     return number.toDoubleOrNull()?.let { (it * Math.pow(base, exponent.toDouble())).toLong() }
 }
 
+private val terminalCodes = Regex("\u001B\\[[0-9;?]*[A-Za-z]")
+
+/** Unraid lässt vor der Kennung des ersten Containers Steuerzeichen von `docker stats` stehen. */
 internal fun ContainerStatsSubscription.Data.toDomain(): Pair<String, ContainerStats> =
-    dockerContainerStats.id to ContainerStats(
+    dockerContainerStats.id.replace(terminalCodes, "") to ContainerStats(
         cpuPercent = dockerContainerStats.cpuPercent,
         memoryBytes = parseMemoryUsage(dockerContainerStats.memUsage),
         memoryPercent = dockerContainerStats.memPercent,

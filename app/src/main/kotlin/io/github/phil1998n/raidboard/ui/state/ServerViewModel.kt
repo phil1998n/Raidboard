@@ -62,9 +62,17 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         ::Access,
     ).state(Access())
 
+    /** Neustart und Herunterfahren brauchen die Anmeldung als root, jetzt offen oder mit gemerktem Passwort. */
+    private val powerSupported = container.connection.flatMapLatest { connection ->
+        connection?.web?.signedIn?.combine(app) { signedIn, data ->
+            signedIn || data?.rememberedPasswords?.contains(connection.server.id) == true
+        } ?: flowOf(false)
+    }
+
     val overview = combine(system, temperatures, storage, containers, vms) { system, temperatures, storage, containers, vms ->
         OverviewUiState(system, temperatures, storage, containers, vms)
-    }.combine(access) { state, access -> state.copy(access = access, powerSupported = app.value?.activeServer?.isDemo == true) }.state(OverviewUiState())
+    }.combine(access) { state, access -> state.copy(access = access) }
+        .combine(powerSupported) { state, supported -> state.copy(powerSupported = supported) }.state(OverviewUiState())
     val storageScreen = combine(storage, shares, access, ::StorageUiState).state(StorageUiState())
     val docker = combine(containers, containerStats, access, ::DockerUiState).state(DockerUiState())
     val vmScreen = combine(vms, access, ::VmsUiState).state(VmsUiState())
