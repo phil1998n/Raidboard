@@ -11,6 +11,12 @@ CONTENEDORES Y VM
 • Actualizar los contenedores uno a uno o todos a la vez
 • Leer los registros y abrir la interfaz web de un contenedor
 
+GESTIONA TU SERVIDOR
+• Reiniciar o apagar el servidor
+• Crear y editar recursos compartidos
+• Terminal por SSH, con la clave del servidor verificada
+• Ajustes, plugins y apps con la interfaz web de tu servidor, sin salir de la app
+
 AVISOS
 • Leer y archivar los avisos de Unraid
 
