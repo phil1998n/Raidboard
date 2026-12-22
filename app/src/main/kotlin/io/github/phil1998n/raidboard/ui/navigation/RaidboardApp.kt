@@ -266,12 +266,16 @@ private fun CertificateSheet(failure: ApiFailure, viewModel: ServerViewModel, on
             stringResource(if (changed) R.string.cert_changed_text else R.string.cert_text),
         )
         CertificateDetails(address, certificate)
+        val trust = { close { viewModel.trustCertificate(address, certificate); onClose() } }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            PillButton(
-                stringResource(R.string.cert_trust), { close { viewModel.trustCertificate(address, certificate); onClose() } },
-                icon = R.drawable.ic_shield_check,
-            )
-            QuietButton(stringResource(R.string.cancel), { close(onClose) })
+            if (changed) {
+                // Ein neues Zertifikat kann auch ein fremdes Gerät sein. Betont ist deshalb der sichere Weg.
+                PillButton(stringResource(R.string.cancel), { close(onClose) }, icon = R.drawable.ic_x)
+                QuietButton(stringResource(R.string.cert_trust), trust, color = Raid.colors.bad)
+            } else {
+                PillButton(stringResource(R.string.cert_trust), trust, icon = R.drawable.ic_shield_check)
+                QuietButton(stringResource(R.string.cancel), { close(onClose) })
+            }
         }
     }
 }

@@ -38,8 +38,8 @@ If you install the app from an app store, that store processes data under its ow
 
 Data stays on your phone until you remove the server in the settings, clear the app's data or uninstall the app.
 It is excluded from cloud backups and device transfers.
-If the settings file is damaged, the app keeps a copy of it (keys still encrypted) until you clear the app's data or
-uninstall the app. Removing a server in the app does not revoke its API key: delete the key on your
+If the settings file is damaged, the app keeps a copy of it (keys still encrypted) until you remove a server,
+clear the app's data or uninstall the app. Removing a server in the app does not revoke its API key: delete the key on your
 server under *Settings → Management Access → API Keys*.
 
 ## Contact
@@ -91,7 +91,7 @@ Installierst du die App über einen App-Store, verarbeitet dieser Daten nach sei
 Die Daten bleiben auf deinem Handy, bis du den Server in den Einstellungen entfernst, die App-Daten löschst oder die
 App deinstallierst. Von Cloud-Sicherungen und der Übertragung auf ein neues Gerät sind sie
 ausgenommen. Ist die Einstellungsdatei beschädigt, behält die App eine Kopie davon (Schlüssel weiter verschlüsselt),
-bis du die App-Daten löschst oder die App deinstallierst. Das Entfernen eines Servers in der App widerruft den
+bis du einen Server entfernst, die App-Daten löschst oder die App deinstallierst. Das Entfernen eines Servers in der App widerruft den
 API-Schlüssel nicht: Lösche ihn auf deinem Server unter *Settings → Management Access → API Keys*.
 
 ## Kontakt

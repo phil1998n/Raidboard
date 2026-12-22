@@ -50,6 +50,7 @@ private data class StoredData(
 
 /** Server und Einstellungen in einer Datei. API-Schlüssel stehen darin nur verschlüsselt. */
 class AppStore(file: File, private val cipher: SecretCipher) {
+    private val damaged = File(file.path + ".damaged")
     private val file = AtomicFile(file)
     private val lock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
@@ -68,7 +69,7 @@ class AppStore(file: File, private val cipher: SecretCipher) {
                 StoredData()
             } catch (_: Exception) {
                 // Beschädigt oder unlesbar: beiseitelegen, damit die App startet und nichts überschrieben wird.
-                file.baseFile.renameTo(File(file.baseFile.path + ".damaged"))
+                file.baseFile.renameTo(damaged)
                 StoredData()
             }
             state.value = stored.toAppData()
@@ -88,11 +89,15 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         )
     }
 
-    suspend fun removeServer(id: String) = update { old ->
-        old.copy(
-            servers = old.servers.filterNot { it.id == id },
-            active = old.active.takeUnless { it == id },
-        )
+    suspend fun removeServer(id: String) {
+        update { old ->
+            old.copy(
+                servers = old.servers.filterNot { it.id == id },
+                active = old.active.takeUnless { it == id },
+            )
+        }
+        // Wer einen Server entfernt, erwartet, dass auch in der beiseitegelegten Datei kein Schlüssel bleibt.
+        withContext(Dispatchers.IO) { damaged.delete() }
     }
 
     suspend fun activate(id: String?) = update { it.copy(active = id) }

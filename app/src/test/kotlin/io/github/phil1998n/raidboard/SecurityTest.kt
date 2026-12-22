@@ -160,5 +160,7 @@ class SecurityTest {
         store.saveServer(server("1", "https://a"))
         assertEquals("kaputt", java.io.File(file.path + ".damaged").readText())
         assertEquals(1, AppStore(file, ReversingCipher).also { it.load() }.data.value!!.servers.size)
+        store.removeServer("1")
+        assertFalse("mit dem Server verschwindet auch die Kopie", java.io.File(file.path + ".damaged").exists())
     }
 }
