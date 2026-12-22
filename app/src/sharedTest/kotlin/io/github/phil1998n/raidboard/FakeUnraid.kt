@@ -37,7 +37,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
                     val wanted = body.getValue("variables").jsonObject.getValue("state").jsonPrimitive.content
                     arrayState = if (wanted == "STOP") "STOPPED" else "STARTED"
                 }
-                return data(defaults(name))
+                return defaults(name)?.let(::data) ?: error("no default for $name", "INTERNAL_SERVER_ERROR")
             }
         }
     }
@@ -49,7 +49,8 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
         server.close()
     }
 
-    private fun defaults(name: String): String = when (name) {
+    /** `null` bei Abfragen, die kein Test braucht. Eine Ausnahme hier würde auf Android die App mitreißen. */
+    private fun defaults(name: String): String? = when (name) {
         "Identity" -> """{"info":{"__typename":"Info","id":"i","os":{"id":"o","hostname":"Tower"},"versions":{"id":"v","core":{"unraid":"7.4.1","api":"4.37.16+abc"}}}}"""
         "Me" -> """{"me":{"id":"u","name":"key","roles":$roles,"permissions":$permissions}}"""
         "System" -> """{"info":{"id":"i","cpu":{"id":"c","brand":"i5"},"os":{"id":"o","hostname":"Tower","uptime":"2026-12-01T10:00:00.000Z"},"versions":{"id":"v","core":{"unraid":"7.4.1","api":"4.37.16"}}},"metrics":{"id":"m","cpu":{"id":"c","percentTotal":12.5},"memory":{"id":"r","total":"68719476736","available":34359738368,"percentTotal":50}}}"""
@@ -66,7 +67,8 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
         "SetArrayState" -> """{"array":{"setState":{"id":"a","state":"$arrayState"}}}"""
         "ContainerRestart" -> """{"docker":{"restart":{"id":"c1"}}}"""
         "VmStop" -> """{"vm":{"stop":false}}"""
-        else -> error("no default for $name")
+        "NotificationSummary" -> """{"notifications":{"id":"n","overview":{"unread":{"__typename":"NotificationCounts","info":1,"warning":0,"alert":0,"total":1},"archive":{"__typename":"NotificationCounts","info":0,"warning":0,"alert":0,"total":0}}}}"""
+        else -> null
     }
 
     /** Spricht graphql-transport-ws und schickt einen Messwert. */
