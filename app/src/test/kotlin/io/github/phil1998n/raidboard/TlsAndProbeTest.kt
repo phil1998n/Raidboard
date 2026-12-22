@@ -2,12 +2,17 @@ package io.github.phil1998n.raidboard
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.net.ServerUrl
 import io.github.phil1998n.raidboard.data.net.sha256
+import io.github.phil1998n.raidboard.data.net.toFailure
 import io.github.phil1998n.raidboard.domain.*
+import java.io.IOException
+import java.net.InetAddress
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
+import okhttp3.Request
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.Assert.*
@@ -46,6 +51,18 @@ class TlsAndProbeTest {
     @Test fun warnsWhenTheCertificateChanges() = secured("localhost") { unraid, _ ->
         assertFails<ApiFailure.CertificateChanged> { api(ServerAddress(unraid.url, "00:11")).system() }
         assertTrue(unraid.keysSeen.isEmpty())
+    }
+
+    /** Ein Name mit zwei Adressen, von denen die erste nicht antwortet, wie bei IPv6 und IPv4. */
+    @Test fun asksForTheCertificateEvenIfAnotherRouteFails() = secured("localhost") { unraid, certificate ->
+        val http = ServerHttpClient(ServerAddress(unraid.url))
+        val twoRoutes = http.queries.newBuilder()
+            .dns { listOf(InetAddress.getByName("127.0.0.2"), InetAddress.getByName("127.0.0.1")) }.build()
+        val error = assertThrows(IOException::class.java) {
+            twoRoutes.newCall(Request.Builder().url(unraid.url).build()).execute()
+        }
+        val failure = http.toFailure(error, isAction = false)
+        assertEquals(certificate.certificate.sha256(), (failure as ApiFailure.CertificateUntrusted).certificate.sha256)
     }
 
     @Test fun probeWorksWithoutAKey() = FakeUnraid().use { unraid ->

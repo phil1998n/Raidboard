@@ -12,22 +12,29 @@ import javax.net.ssl.SSLPeerUnverifiedException
 private fun Throwable.causes(): Sequence<Throwable> = generateSequence(this) { it.cause }.take(10)
 
 /**
+ * Hat ein Name mehrere Adressen (oft IPv4 und IPv6), meldet OkHttp den ersten Fehler und hängt die übrigen an.
+ * Ein Zertifikatsfehler darf dabei nicht hinter "nicht erreichbar" verschwinden.
+ */
+private fun Throwable.allRoutes(): List<Throwable> = causes().flatMap { sequenceOf(it) + it.suppressed.asSequence().flatMap(Throwable::causes) }.toList()
+
+/**
  * Übersetzt Netzwerkfehler. [isAction] entscheidet, ob ein Abbruch mitten in der Übertragung
  * als "Ergebnis unbekannt" gilt.
  */
 internal fun ServerHttpClient.toFailure(error: IOException, isAction: Boolean): ApiFailure {
     val causes = error.causes().toList()
-    causes.filterIsInstance<UntrustedCertificateException>().firstOrNull()?.let {
+    val routes = error.allRoutes()
+    routes.filterIsInstance<UntrustedCertificateException>().firstOrNull()?.let {
         return if (it.replacesPinned) ApiFailure.CertificateChanged(address.url, it.certificate)
         else ApiFailure.CertificateUntrusted(address.url, it.certificate)
     }
-    if (causes.any { it is SSLPeerUnverifiedException }) {
+    if (routes.any { it is SSLPeerUnverifiedException }) {
         takeHostnameMismatch()?.let {
             return if (address.pinnedCertificate != null) ApiFailure.CertificateChanged(address.url, it)
             else ApiFailure.CertificateUntrusted(address.url, it)
         }
     }
-    if (causes.any { it is PublicAddressException }) return ApiFailure.UnencryptedPublicAddress()
+    if (routes.any { it is PublicAddressException }) return ApiFailure.UnencryptedPublicAddress()
     val neverSent = causes.any {
         it is ConnectException || it is UnknownHostException || it is NoRouteToHostException ||
             (it is SocketTimeoutException && it.message.orEmpty().contains("connect", ignoreCase = true))
