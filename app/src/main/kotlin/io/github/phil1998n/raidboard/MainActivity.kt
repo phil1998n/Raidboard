@@ -118,9 +118,10 @@ class MainActivity : FragmentActivity(), Platform {
 
     @Deprecated("Nur überschrieben, weil jeder Aufruf mit Ergebnis hier vorbeikommt.")
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
-        lock.awaitsResult = true
         @Suppress("DEPRECATION")
         super.startActivityForResult(intent, requestCode, options)
+        // Auch startActivity() kommt hier an, mit negativer Nummer. Für den Browser gilt die normale Frist.
+        if (requestCode >= 0) lock.awaitsResult = true
     }
 
     override val language: AppLanguage get() = languages.current

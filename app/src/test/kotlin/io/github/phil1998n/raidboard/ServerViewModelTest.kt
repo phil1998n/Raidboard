@@ -11,9 +11,11 @@ import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.ui.state.ServerViewModel
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -81,8 +83,10 @@ class ServerViewModelTest {
         assertEquals(1, confirmation.runningVms)
         assertEquals(true, confirmation.parityActive)
         assertEquals("ohne Bestätigung passiert nichts", "STARTED", first.arrayState)
+        // Erst zuhören, dann bestätigen: Ergebnisse werden nicht aufgehoben.
+        val result = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(15_000) { model.results.first() } }
         model.confirm()
-        assertNull(withTimeout(15_000) { model.results.first() }.failure)
+        assertNull(result.await().failure)
         assertEquals("STOPPED", first.arrayState)
         assertEquals("STARTED", second.arrayState)
         watching.cancel()
