@@ -3,6 +3,7 @@ package io.github.phil1998n.raidboard.data.net
 import android.annotation.SuppressLint
 import io.github.phil1998n.raidboard.domain.CertificateInfo
 import io.github.phil1998n.raidboard.domain.ServerAddress
+import java.net.Proxy
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.CertificateException
@@ -86,6 +87,19 @@ class ServerHttpClient(val address: ServerAddress) {
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
+            .apply {
+                if (!address.isEncrypted) {
+                    dns(PrivateOnlyDns())
+                    // Ein Proxy im WLAN bekäme den Schlüssel sonst im Klartext.
+                    proxy(Proxy.NO_PROXY)
+                    // OkHttp löst IP-Adressen ohne DNS auf, deshalb hier noch einmal die echte Verbindung prüfen.
+                    addNetworkInterceptor { chain ->
+                        val target = chain.connection()?.route()?.socketAddress?.address
+                        if (target?.isPrivate() != true) throw PublicAddressException(address.url)
+                        chain.proceed(chain.request())
+                    }
+                }
+            }
             .build()
     }
 

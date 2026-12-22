@@ -85,7 +85,7 @@ class GraphQlUnraidApiTest {
 
     @Test fun storageNeverUsesTheDisksQuery() {
         runBlocking { api.storage() }
-        assertEquals(listOf("Array", "TemperatureLimits"), unraid.operations)
+        assertEquals(listOf("Probe", "Array", "TemperatureLimits"), unraid.operations)
     }
 
     @Test fun skipsTemperaturesWhereTheyWouldWakeDisks() = runBlocking {

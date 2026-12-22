@@ -170,4 +170,8 @@
     <string name="license">Free software under the GNU GPL 3.0.</string>
     <string name="locked_title">Raidboard is locked</string>
     <string name="unlock">Unlock</string>
+    <string name="http_title">This connection is not encrypted</string>
+    <string name="http_text">Anyone on the same network can read the API key. If the address belongs to a different device on another network, that device could receive it. Turn on SSL/TLS in Unraid if you can.</string>
+    <string name="http_accept">Continue without encryption</string>
+    <string name="fail_public_http">This address is on the internet, but the connection is not encrypted. Use https or a VPN such as Tailscale.</string>
 </resources>

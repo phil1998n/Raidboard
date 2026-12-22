@@ -1,14 +1,15 @@
 package io.github.phil1998n.raidboard
 
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
@@ -37,10 +38,13 @@ class LockState : ViewModel() {
 
 class MainActivity : FragmentActivity(), Platform {
     private val lock by viewModels<LockState>()
+    private var screenProtected by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Andere Apps dürfen keine Fenster über Rückfragen wie den Array-Stopp legen.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
         val container = (application as RaidboardApplication).container
         setContent {
             RaidboardTheme {
@@ -49,9 +53,10 @@ class MainActivity : FragmentActivity(), Platform {
                 val data = container.store.data.collectAsStateWithLifecycle().value
                 Surface {
                     if (data == null) return@Surface
-                    LaunchedEffect(data.lockEnabled) {
-                        // Kein Vorschaubild in der App-Übersicht, solange die Sperre eingeschaltet ist.
-                        if (data.lockEnabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    // Kein Vorschaubild in der App-Übersicht, solange die Sperre an ist oder ein Schlüssel sichtbar sein kann.
+                    val secure = data.lockEnabled || screenProtected
+                    LaunchedEffect(secure) {
+                        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     }
                     // Ohne Displaysperre auf dem Gerät gäbe es keinen Weg zurück in die App.
@@ -78,7 +83,8 @@ class MainActivity : FragmentActivity(), Platform {
     }
 
     override val lockAvailable: Boolean
-        get() = BiometricManager.from(this).canAuthenticate(AUTHENTICATORS) == BiometricManager.BIOMETRIC_SUCCESS
+        // Nicht canAuthenticate(): Das kann vorübergehend fehlschlagen, und dann stünde die App offen.
+        get() = getSystemService(KeyguardManager::class.java).isDeviceSecure
 
     override fun confirmLockChange(onConfirmed: () -> Unit) {
         if (!lockAvailable) return onConfirmed()
@@ -88,8 +94,12 @@ class MainActivity : FragmentActivity(), Platform {
         }
     }
 
-    override fun openWebPage(url: String): Boolean = try {
-        CustomTabsIntent.Builder().build().launchUrl(this, url.toUri())
+    override fun protectScreen(protect: Boolean) {
+        screenProtected = protect
+    }
+
+    override fun openWebPage(url: String, private: Boolean): Boolean = try {
+        CustomTabsIntent.Builder().setEphemeralBrowsingEnabled(private).build().launchUrl(this, url.toUri())
         true
     } catch (_: ActivityNotFoundException) {
         false

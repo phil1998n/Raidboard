@@ -24,7 +24,8 @@ class AppFlowTest {
 
     private object NoPlatform : Platform {
         override val lockAvailable = true
-        override fun openWebPage(url: String) = true
+        override fun openWebPage(url: String, private: Boolean) = true
+        override fun protectScreen(protect: Boolean) = Unit
         override fun returnToApp() = Unit
         override fun confirmLockChange(onConfirmed: () -> Unit) = onConfirmed()
     }

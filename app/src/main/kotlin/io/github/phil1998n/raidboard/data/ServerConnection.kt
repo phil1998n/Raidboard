@@ -28,7 +28,8 @@ class ServerConnection(
     val server: Server,
     private val scope: CoroutineScope,
     private val isViewOnly: () -> Boolean = { false },
-    val api: UnraidApi = if (server.isDemo) DemoUnraidApi() else GraphQlUnraidApi(server),
+    networkGeneration: () -> Int = { 0 },
+    val api: UnraidApi = if (server.isDemo) DemoUnraidApi() else GraphQlUnraidApi(server, networkGeneration),
 ) {
     private val permissionState = MutableStateFlow<Permissions?>(null)
     private val runningTargets = MutableStateFlow<Set<String>>(emptySet())
@@ -62,10 +63,6 @@ class ServerConnection(
             }
             resultFlow.emit(ActionResult(action, failure))
         }
-    }
-
-    fun onNetworkChanged() {
-        (api as? GraphQlUnraidApi)?.forgetActiveAddress()
     }
 
     /** Wartet laufende Aktionen ab, damit ein Serverwechsel sie nicht abbricht. */

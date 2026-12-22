@@ -9,6 +9,7 @@ import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.store.KeystoreCipher
 import io.github.phil1998n.raidboard.data.store.SecretCipher
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,9 @@ class AppContainer(directory: File, cipher: SecretCipher) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val current = MutableStateFlow<ServerConnection?>(null)
 
+    private val networkCounter = AtomicInteger()
+    val networkGeneration: () -> Int = networkCounter::get
+
     val store = AppStore(File(directory, "servers.json"), cipher)
     val probe = ServerProbe()
     val connection: StateFlow<ServerConnection?> = current.asStateFlow()
@@ -34,7 +38,7 @@ class AppContainer(directory: File, cipher: SecretCipher) {
         scope.launch {
             store.data.filterNotNull().map { it.activeServer }.distinctUntilChanged().collect { server ->
                 val old = current.value
-                val next = server?.let { ServerConnection(it, scope, isViewOnly = { store.data.value?.viewOnly != false }) }
+                val next = server?.let { ServerConnection(it, scope, isViewOnly = { store.data.value?.viewOnly != false }, networkGeneration) }
                 current.value = next
                 if (old != null) launch { old.closeWhenIdle() }
             }
@@ -44,7 +48,7 @@ class AppContainer(directory: File, cipher: SecretCipher) {
     fun watchNetwork(connectivity: ConnectivityManager) {
         connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                current.value?.onNetworkChanged()
+                networkCounter.incrementAndGet()
             }
         })
     }

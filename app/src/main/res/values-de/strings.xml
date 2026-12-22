@@ -169,4 +169,8 @@
     <string name="license">Freie Software unter der GNU GPL 3.0.</string>
     <string name="locked_title">Raidboard ist gesperrt</string>
     <string name="unlock">Entsperren</string>
+    <string name="http_title">Diese Verbindung ist nicht verschlüsselt</string>
+    <string name="http_text">Wer im selben Netz ist, kann den API-Schlüssel mitlesen. Gehört die Adresse in einem anderen Netz zu einem fremden Gerät, könnte auch dieses ihn bekommen. Schalte in Unraid SSL/TLS ein, wenn möglich.</string>
+    <string name="http_accept">Ohne Verschlüsselung fortfahren</string>
+    <string name="fail_public_http">Diese Adresse liegt im Internet, die Verbindung ist aber nicht verschlüsselt. Nutze https oder ein VPN wie Tailscale.</string>
 </resources>

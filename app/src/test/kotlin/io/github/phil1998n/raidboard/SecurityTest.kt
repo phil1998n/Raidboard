@@ -4,10 +4,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.auth.AuthorizationFlow
+import io.github.phil1998n.raidboard.data.net.PrivateOnlyDns
+import io.github.phil1998n.raidboard.data.net.PublicAddressException
+import io.github.phil1998n.raidboard.data.net.isPrivate
 import io.github.phil1998n.raidboard.data.store.AppStore
+import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.ServerAddress
+import io.github.phil1998n.raidboard.ui.state.AddServerUiState
 import io.github.phil1998n.raidboard.ui.state.AddServerViewModel
 import io.github.phil1998n.raidboard.ui.state.ServerViewModel
 import java.net.InetAddress
@@ -110,5 +115,50 @@ class SecurityTest {
         val port = flow.authorizationUrl("https://tower", false).toHttpUrl().queryParameter("redirect_uri")!!.toHttpUrl().port
         val taken = runCatching { ServerSocket(port, 1, InetAddress.getByName("::1")).close() }.isFailure
         assertTrue("[::1]:$port ist frei, localhost kann dorthin zeigen", taken)
+    }
+
+    @Test fun afterConsentTheRemoteAddressIsChecked() = runBlocking {
+        val container = containerWith(server("1", home.url))
+        val model = AddServerViewModel(container, extendServerId = "1", browserDoneText = "")
+        model.setAddress(other.url)
+        model.checkAddress()
+        withTimeout(15_000) { model.uiState.first { it.step is AddServerUiState.Step.Unencrypted } }
+        model.acceptUnencrypted()
+        withTimeout(15_000) { model.uiState.first { it.finished } }
+        assertEquals(other.url, container.store.data.value!!.servers.single().remote?.url)
+        model.viewModelScope.coroutineContext.job.cancelAndJoin()
+    }
+
+    @Test fun aNetworkChangeForcesANewCheckBeforeTheKey() = runBlocking {
+        var generation = 0
+        val api = GraphQlUnraidApi(server("1", other.url)) { generation }
+        api.system()
+        val sent = other.keysSeen.count { it != null }
+        listOf("System", "Probe").forEach { name ->
+            other.answers[name] = { MockResponse.Builder().body("<html>Drucker</html>").build() }
+        }
+        generation++
+        assertTrue(runCatching { api.system() }.exceptionOrNull() is ApiFailure.NotUnraid)
+        assertEquals("nach dem Netzwechsel ging kein Schlüssel mehr raus", sent, other.keysSeen.count { it != null })
+        api.close()
+    }
+
+    @Test fun onlyPrivateAddressesMayUseHttp() {
+        fun private(text: String) = InetAddress.getByName(text).isPrivate()
+        listOf("127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.10", "169.254.1.1", "100.64.0.1", "100.127.255.1", "::1", "fd00::1", "fe80::1")
+            .forEach { assertTrue(it, private(it)) }
+        listOf("8.8.8.8", "172.32.0.1", "100.63.0.1", "100.128.0.1", "2001:db8::1").forEach { assertFalse(it, private(it)) }
+        val split = PrivateOnlyDns { listOf(InetAddress.getByName("8.8.8.8"), InetAddress.getByName("192.168.1.10")) }
+        assertEquals(listOf("192.168.1.10"), split.lookup("tower.example.org").map { it.hostAddress })
+        val public = PrivateOnlyDns { listOf(InetAddress.getByName("8.8.8.8")) }
+        assertTrue(runCatching { public.lookup("tower.example.org") }.exceptionOrNull() is PublicAddressException)
+    }
+
+    @Test fun aDamagedFileIsKeptAside() = runBlocking {
+        val file = folder.newFile().apply { writeText("kaputt") }
+        val store = AppStore(file, ReversingCipher).also { it.load() }
+        store.saveServer(server("1", "https://a"))
+        assertEquals("kaputt", java.io.File(file.path + ".damaged").readText())
+        assertEquals(1, AppStore(file, ReversingCipher).also { it.load() }.data.value!!.servers.size)
     }
 }

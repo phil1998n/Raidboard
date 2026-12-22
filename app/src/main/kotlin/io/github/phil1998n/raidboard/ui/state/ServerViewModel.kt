@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 class ServerViewModel(private val container: AppContainer) : ViewModel() {
     private val refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val pending = MutableStateFlow<Confirmation?>(null)
+    private var pendingConnection: ServerConnection? = null
 
     val app: StateFlow<AppData?> = container.store.data
     val confirmation: StateFlow<Confirmation?> = pending.asStateFlow()
@@ -78,6 +79,9 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
 
     init {
         viewModelScope.launch {
+            container.connection.collect { if (it !== pendingConnection) dismissConfirmation() }
+        }
+        viewModelScope.launch {
             results.collect {
                 refresh.tryEmit(Unit)
                 // Der Server meldet den neuen Zustand oft erst kurz nach der Aktion.
@@ -106,15 +110,17 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         if (!access.value.canControl(action.area)) return
         if (!action.needsConfirmation) return connection.run(action)
         val stopsArray = action == ServerAction.StopArray
-        pending.value = Confirmation(action, checking = stopsArray)
+        val question = Confirmation(action, connection.server.id, connection.server.name, checking = stopsArray)
+        pendingConnection = connection
+        pending.value = question
         if (stopsArray) viewModelScope.launch {
             val containers = attempt { connection.api.containers() }.getOrNull()
             val vms = attempt { connection.api.virtualMachines() }.getOrNull()
             val parity = attempt { connection.api.storage() }.getOrNull()?.parity
             pending.update { current ->
-                if (current?.action != action) current
-                else Confirmation(
-                    action = action,
+                if (current !== question) current
+                else question.copy(
+                    checking = false,
                     runningContainers = containers?.count { it.state != ContainerState.STOPPED },
                     runningVms = vms?.count { it.state == VmState.RUNNING || it.state == VmState.PAUSED },
                     parityActive = parity?.isActive,
@@ -124,12 +130,16 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun confirm() {
-        val action = pending.getAndUpdate { null }?.action ?: return
-        container.connection.value?.run(action)
+        val question = pending.value ?: return
+        val connection = pendingConnection
+        dismissConfirmation()
+        if (question.checking || connection == null || connection !== container.connection.value) return
+        connection.run(question.action)
     }
 
     fun dismissConfirmation() {
         pending.value = null
+        pendingConnection = null
     }
 
     fun activate(serverId: String?) = edit { container.store.activate(serverId) }
@@ -150,7 +160,7 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         val empty = ServerSummary(server.id, server.name, active)
         if (active) return combine(system, storage) { a, b -> empty.copy(system = a, storage = b) }
         return flow {
-            val api = GraphQlUnraidApi(server)
+            val api = GraphQlUnraidApi(server, container.networkGeneration)
             try {
                 emitAll(
                     combine(poll(30.seconds, refresh) { api.system() }, poll(30.seconds, refresh) { api.storage() }) { a, b ->
@@ -164,7 +174,8 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private fun edit(block: suspend () -> Unit) {
-        viewModelScope.launch { block() }
+        // Schlägt das Speichern fehl, zeigt die Oberfläche weiter den gespeicherten Stand.
+        viewModelScope.launch { attempt(block) }
     }
 
     private fun <T> Flow<T>.state(initial: T) =

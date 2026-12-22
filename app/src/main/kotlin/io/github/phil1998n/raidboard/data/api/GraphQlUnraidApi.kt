@@ -13,6 +13,7 @@ import com.apollographql.apollo.network.websocket.GraphQLWsProtocol
 import com.apollographql.apollo.network.websocket.WebSocketEngine
 import com.apollographql.apollo.network.websocket.WebSocketNetworkTransport
 import io.github.phil1998n.raidboard.data.net.ServerHttpClient
+import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.net.ServerUrl
 import io.github.phil1998n.raidboard.data.net.failureForGraphQlError
 import io.github.phil1998n.raidboard.data.net.failureForStatus
@@ -28,6 +29,8 @@ import io.github.phil1998n.raidboard.graphql.type.ArrayStateInputState
 import io.github.phil1998n.raidboard.graphql.type.NotificationType
 import java.io.IOException
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -36,8 +39,17 @@ import kotlinx.serialization.json.contentOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Spricht mit einem echten Unraid-Server und wählt selbst zwischen lokaler und entfernter Adresse. */
-class GraphQlUnraidApi(server: Server) : UnraidApi {
-    private class Endpoint(val http: ServerHttpClient, val queries: ApolloClient, val actions: ApolloClient)
+class GraphQlUnraidApi(
+    server: Server,
+    /** Zählt bei jedem Netzwechsel hoch. Danach kann unter derselben Adresse ein anderes Gerät stehen. */
+    private val networkGeneration: () -> Int = { 0 },
+) : UnraidApi {
+    private class Endpoint(val http: ServerHttpClient, val queries: ApolloClient, val actions: ApolloClient) {
+        val checking = Mutex()
+        @Volatile var checkedGeneration: Int? = null
+    }
+
+    private data class Active(val endpoint: Endpoint, val generation: Int)
 
     private val hasKey = server.apiKey != null
     private val endpoints = server.addresses.map { address ->
@@ -58,16 +70,15 @@ class GraphQlUnraidApi(server: Server) : UnraidApi {
         Endpoint(http, client(http.queries), client(http.actions))
     }
 
-    @Volatile private var active: Endpoint? = null
+    private val probe = ServerProbe()
+    @Volatile private var lastWorking: Active? = null
     @Volatile private var apiVersion: ApiVersion? = null
     @Volatile private var basicContainersOnly = false
     @Volatile private var limitsRead = false
     @Volatile private var limits: TemperatureLimitsQuery.Display? = null
 
-    /** Nach einem Netzwechsel wieder zuerst die lokale Adresse versuchen. */
-    fun forgetActiveAddress() {
-        active = null
-    }
+    /** Nach einem Netzwechsel wird wieder zuerst die lokale Adresse versucht. */
+    private val active: Endpoint? get() = lastWorking?.takeIf { it.generation == networkGeneration() }?.endpoint
 
     fun close() = endpoints.forEach {
         it.queries.close()
@@ -110,7 +121,7 @@ class GraphQlUnraidApi(server: Server) : UnraidApi {
     }
 
     override fun containerStats() = flow {
-        val endpoint = endpoint()
+        val endpoint = endpoint().also { it.checkBeforeSendingKey() }
         endpoint.queries.subscription(ContainerStatsSubscription()).toFlow().collect { response ->
             response.exception?.let { throw endpoint.http.translate(it, isAction = false) }
             response.errors?.firstOrNull()?.let {
@@ -174,31 +185,48 @@ class GraphQlUnraidApi(server: Server) : UnraidApi {
 
     private suspend fun <D : Query.Data> query(query: Query<D>): D {
         val first = active
+        val generation = networkGeneration()
         var failure: ApiFailure? = null
         for (endpoint in listOfNotNull(first) + endpoints.filter { it !== first }) {
             try {
-                return endpoint.execute(query).also { active = endpoint }
+                return endpoint.execute(query).also { lastWorking = Active(endpoint, generation) }
             } catch (e: ApiFailure) {
                 if (!e.concernsAddressOnly()) throw e
+                endpoint.checkedGeneration = null
                 // "Nicht erreichbar" ist die am wenigsten hilfreiche Meldung.
                 if (failure == null || failure is ApiFailure.Unreachable) failure = e
             }
         }
-        active = null
+        lastWorking = null
         throw failure ?: ApiFailure.Unreachable()
     }
 
     /** Unterwegs kann unter der lokalen Adresse ein fremdes Gerät antworten. Dann lohnt die nächste Adresse. */
     private fun ApiFailure.concernsAddressOnly() = when (this) {
         is ApiFailure.Unreachable, is ApiFailure.Timeout, is ApiFailure.TlsFailed, is ApiFailure.NotUnraid,
-        is ApiFailure.Redirected, is ApiFailure.CertificateUntrusted, is ApiFailure.CertificateChanged,
+        is ApiFailure.UnencryptedPublicAddress, is ApiFailure.Redirected, is ApiFailure.CertificateUntrusted, is ApiFailure.CertificateChanged,
         -> true
         else -> false
+    }
+
+    /**
+     * HTTP beweist nicht, wer antwortet. Bevor der Schlüssel offen übertragen wird, muss die Adresse in diesem
+     * Netz wie eine Unraid-API antworten. Gegen ein Gerät, das sich gezielt als Unraid ausgibt, hilft nur HTTPS.
+     */
+    private suspend fun Endpoint.checkBeforeSendingKey() {
+        if (http.address.isEncrypted || checkedGeneration == networkGeneration()) return
+        checking.withLock {
+            val generation = networkGeneration()
+            if (checkedGeneration == generation) return
+            probe.check(http.address)
+            checkedGeneration = generation
+        }
     }
 
     @OptIn(ApolloExperimental::class)
     private suspend fun <D : Operation.Data> Endpoint.execute(operation: Operation<D>): D {
         if (!hasKey) throw ApiFailure.KeyUnreadable()
+        checkBeforeSendingKey()
         val isAction = operation is Mutation<*>
         @Suppress("UNCHECKED_CAST")
         val response = when (operation) {

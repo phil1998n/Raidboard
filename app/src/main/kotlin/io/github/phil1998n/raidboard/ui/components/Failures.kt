@@ -15,6 +15,7 @@ fun ApiFailure.text(context: Context): String = when (this) {
     is ApiFailure.CertificateChanged -> context.getString(R.string.fail_cert_changed)
     is ApiFailure.TlsFailed -> context.getString(R.string.fail_tls)
     is ApiFailure.Redirected -> context.getString(R.string.fail_redirected, target)
+    is ApiFailure.UnencryptedPublicAddress -> context.getString(R.string.fail_public_http)
     is ApiFailure.NotUnraid -> context.getString(R.string.fail_not_unraid)
     is ApiFailure.Unsupported -> context.getString(R.string.fail_unsupported)
     is ApiFailure.RateLimited -> context.getString(R.string.fail_rate_limited)

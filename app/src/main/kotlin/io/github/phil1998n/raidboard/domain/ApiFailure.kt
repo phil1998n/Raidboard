@@ -19,6 +19,8 @@ sealed class ApiFailure(message: String? = null, cause: Throwable? = null) : Exc
     class CertificateChanged(val address: String, val certificate: CertificateInfo) : ApiFailure()
     class TlsFailed(cause: Throwable? = null) : ApiFailure(cause = cause)
     class Redirected(val target: String) : ApiFailure()
+    /** HTTP ist nur zu Adressen im eigenen Netz erlaubt, sonst reist der Schlüssel offen durchs Internet. */
+    class UnencryptedPublicAddress : ApiFailure()
     class NotUnraid : ApiFailure()
     class Unsupported(detail: String? = null) : ApiFailure(detail)
     class RateLimited : ApiFailure()

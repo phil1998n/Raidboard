@@ -66,14 +66,19 @@ class AppStore(file: File, private val cipher: SecretCipher) {
                 json.decodeFromString(String(file.readFully()))
             } catch (_: FileNotFoundException) {
                 StoredData()
+            } catch (_: Exception) {
+                // Beschädigt oder unlesbar: beiseitelegen, damit die App startet und nichts überschrieben wird.
+                file.baseFile.renameTo(File(file.baseFile.path + ".damaged"))
+                StoredData()
             }
             state.value = stored.toAppData()
         }
     }
 
     suspend fun saveServer(server: Server, activate: Boolean = false) = update { old ->
-        val key = server.apiKey?.let(cipher::encrypt)
-            ?: old.servers.firstOrNull { it.id == server.id }?.encryptedKey
+        val known = old.servers.firstOrNull { it.id == server.id }?.encryptedKey
+        val unchanged = known != null && state.value?.servers?.any { it.id == server.id && it.apiKey == server.apiKey } == true
+        val key = (if (unchanged) known else server.apiKey?.let(cipher::encrypt) ?: known)
             ?: error("server without key")
         val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key)
         val index = old.servers.indexOfFirst { it.id == server.id }

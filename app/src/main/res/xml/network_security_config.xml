@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- HTTP ist nötig, weil viele Server im Heimnetz ohne TLS laufen. Die App warnt beim Einrichten davor. -->
+<!-- HTTP ist nötig, weil viele Server im Heimnetz ohne TLS laufen. Die App fragt vorher nach und erlaubt es
+     nur zu privaten Adressen (PrivateNetwork.kt). Keine domain-config ergänzen: Damit verlangt Android eine
+     Prüfung nach Hostnamen, die der PinningTrustManager nicht anbietet. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
 </network-security-config>

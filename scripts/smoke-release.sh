@@ -3,7 +3,7 @@
 set -euo pipefail
 
 apk=${1:?Pfad zur APK fehlt}
-package=io.github.phil1998n.raidboard
+package=io.github.phil1998n.raidboard.preview
 dump=$(mktemp)
 
 wait_for() {
@@ -21,7 +21,7 @@ wait_for() {
 
 adb logcat -c
 adb install -r "$apk"
-adb shell am start -W -n "$package/.MainActivity"
+adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity"
 wait_for "Try the demo"
 bounds=$(grep -oE 'text="Try the demo"[^>]*bounds="[^"]*"' "$dump" | head -1 | grep -oE '[0-9]+' | tail -4 | xargs)
 read -r left top right bottom <<<"$bounds"
@@ -31,7 +31,7 @@ adb exec-out screencap -p >smoke-release.png
 
 # Die Auswahl muss einen Neustart überleben, das prüft auch die gespeicherte Datei.
 adb shell am force-stop "$package"
-adb shell am start -W -n "$package/.MainActivity"
+adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity"
 wait_for "Demo-Tower"
 
 if adb logcat -d -b crash | grep -q "$package"; then

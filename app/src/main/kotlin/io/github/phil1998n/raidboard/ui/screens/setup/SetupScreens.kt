@@ -35,6 +35,7 @@ class AddServerActions(
     val onCheckAddress: () -> Unit,
     val onTrustCertificate: () -> Unit,
     val onFollowRedirect: () -> Unit,
+    val onAcceptUnencrypted: () -> Unit,
     val onAllowControl: (Boolean) -> Unit,
     val onOpenBrowser: () -> Unit,
     val onCancelBrowser: () -> Unit,
@@ -57,6 +58,13 @@ fun AddServerScreen(state: AddServerUiState, actions: AddServerActions, modifier
             Text(stringResource(R.string.redirect_title), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.redirect_text, step.from, step.to))
             Button(actions.onFollowRedirect, enabled = !state.busy) { Text(stringResource(R.string.redirect_use)) }
+            TextButton(actions.onBack) { Text(stringResource(R.string.cancel)) }
+        }
+        is Step.Unencrypted -> {
+            Text(stringResource(R.string.http_title), style = MaterialTheme.typography.headlineSmall)
+            Text(step.address.url)
+            Text(stringResource(R.string.http_text))
+            Button(actions.onAcceptUnencrypted, enabled = !state.busy) { Text(stringResource(R.string.http_accept)) }
             TextButton(actions.onBack) { Text(stringResource(R.string.cancel)) }
         }
         is Step.Key -> KeyStep(state, step, actions)

@@ -75,7 +75,11 @@ private val tabs = listOf(
 /** Was nur die Activity kann. */
 interface Platform {
     val lockAvailable: Boolean
-    fun openWebPage(url: String): Boolean
+    /** [private]: ohne Verlauf, für die Freigabe mit Schlüssel in der Rücksprungadresse. */
+    fun openWebPage(url: String, private: Boolean = false): Boolean
+
+    /** Sperrt Bildschirmfotos, solange ein Schlüssel eingegeben werden kann. */
+    fun protectScreen(protect: Boolean)
     fun returnToApp()
 
     /** Ändert die App-Sperre erst nach erfolgreicher Bestätigung. */
@@ -287,6 +291,11 @@ private fun AddServer(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var browserMissing by remember { mutableIntStateOf(0) }
 
+    val showsKey = state.step is io.github.phil1998n.raidboard.ui.state.AddServerUiState.Step.Key
+    DisposableEffect(showsKey) {
+        platform.protectScreen(showsKey)
+        onDispose { platform.protectScreen(false) }
+    }
     LaunchedEffect(state.finished) { if (state.finished) nav.popBackStack() }
     LaunchedEffect(browserMissing) { if (browserMissing > 0) snackbar.showSnackbar(noBrowser) }
     androidx.activity.compose.BackHandler(state.step != io.github.phil1998n.raidboard.ui.state.AddServerUiState.Step.Address) {
@@ -299,10 +308,11 @@ private fun AddServer(
             onCheckAddress = viewModel::checkAddress,
             onTrustCertificate = viewModel::trustCertificate,
             onFollowRedirect = viewModel::followRedirect,
+            onAcceptUnencrypted = viewModel::acceptUnencrypted,
             onAllowControl = viewModel::setAllowControl,
             onOpenBrowser = {
                 val page = viewModel.startAuthorization(platform::returnToApp)
-                if (page != null && !platform.openWebPage(page)) {
+                if (page != null && !platform.openWebPage(page, private = true)) {
                     viewModel.cancelAuthorization()
                     browserMissing++
                 }

@@ -38,6 +38,8 @@ data class AddServerUiState(
         data object Address : Step
         data class Certificate(val url: String, val certificate: CertificateInfo) : Step
         data class Redirect(val from: String, val to: String) : Step
+        /** HTTP: Der Schlüssel wird erst nach ausdrücklichem Ja gesendet. */
+        data class Unencrypted(val address: ServerAddress) : Step
         data class Key(val address: ServerAddress) : Step
     }
 }
@@ -71,6 +73,12 @@ class AddServerViewModel(
     fun followRedirect() {
         val step = state.value.step as? AddServerUiState.Step.Redirect ?: return
         probe(listOf(ServerAddress(step.to)))
+    }
+
+    fun acceptUnencrypted() {
+        val step = state.value.step as? AddServerUiState.Step.Unencrypted ?: return
+        cancelWork()
+        job = viewModelScope.launch { useAddress(step.address) }
     }
 
     /** Zurück zum Adressfeld. `false`, wenn der Assistent schon dort ist. */
@@ -119,7 +127,8 @@ class AddServerViewModel(
             for (address in addresses) {
                 failure = attempt { container.probe.check(address) }.failureOrNull()
                 when (failure) {
-                    null -> return@launch addressWorks(address)
+                    null -> return@launch if (address.isEncrypted) useAddress(address)
+                    else show(AddServerUiState.Step.Unencrypted(address))
                     is ApiFailure.CertificateUntrusted -> return@launch show(
                         AddServerUiState.Step.Certificate(failure.address, failure.certificate),
                     )
@@ -138,10 +147,14 @@ class AddServerViewModel(
         }
     }
 
-    private suspend fun addressWorks(address: ServerAddress) {
+    private suspend fun useAddress(address: ServerAddress) {
         val existing = container.store.data.value?.servers?.firstOrNull { it.id == extendServerId }
         when {
-            existing == null -> show(AddServerUiState.Step.Key(address))
+            existing == null -> {
+                // Wer mitliest, soll möglichst wenig damit anfangen können.
+                if (!address.isEncrypted) setAllowControl(false)
+                show(AddServerUiState.Step.Key(address))
+            }
             existing.apiKey == null -> state.update { it.copy(busy = false, failure = ApiFailure.KeyUnreadable()) }
             else -> verify(address, existing.apiKey) {
                 container.store.saveServer(existing.copy(remote = address))

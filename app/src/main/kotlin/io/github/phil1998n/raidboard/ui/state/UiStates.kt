@@ -72,6 +72,9 @@ data class NotificationsUiState(
 /** Rückfrage vor einer Aktion. Beim Array-Stopp mit dem, was dadurch endet. `null` heißt unbekannt. */
 data class Confirmation(
     val action: ServerAction,
+    /** Der Server, für den die Rückfrage gilt. Bei Wechsel verfällt sie. */
+    val serverId: String,
+    val serverName: String,
     val runningContainers: Int? = null,
     val runningVms: Int? = null,
     val parityActive: Boolean? = null,

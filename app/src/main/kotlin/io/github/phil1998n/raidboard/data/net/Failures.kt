@@ -27,6 +27,7 @@ internal fun ServerHttpClient.toFailure(error: IOException, isAction: Boolean): 
             else ApiFailure.CertificateUntrusted(address.url, it)
         }
     }
+    if (causes.any { it is PublicAddressException }) return ApiFailure.UnencryptedPublicAddress()
     val neverSent = causes.any {
         it is ConnectException || it is UnknownHostException || it is NoRouteToHostException ||
             (it is SocketTimeoutException && it.message.orEmpty().contains("connect", ignoreCase = true))
