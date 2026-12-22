@@ -1,0 +1,50 @@
+# Raidboard
+
+Android app for Unraid® servers: storage, Docker containers, virtual machines and notifications.
+Free, open source, no account, no tracking. English and German.
+
+> Early development. Not yet tested against a real server. Raidboard is an independent project and is not
+> made or endorsed by Lime Technology, Inc. Unraid® is a registered trademark of Lime Technology, Inc.
+
+## Requirements
+
+- Android 8 or newer
+- Unraid 7.2 or newer (the official GraphQL API is built in from there)
+
+## How it connects
+
+Raidboard talks directly to the Unraid API on your server. When adding a server you either approve access in
+the WebGUI, which creates a separate API key for the app, or paste a key yourself.
+
+- API keys are encrypted with a key from the Android Keystore and excluded from backups.
+- Unknown certificates are never accepted silently. You confirm the fingerprint once, a change triggers a warning.
+- Redirects are never followed with the API key.
+- Plain HTTP works because many home servers use it, but anyone on the same network can then read the key.
+  With HTTP the key is also sent to whatever device answers at that address in a foreign network. Prefer HTTPS.
+- For access away from home use Tailscale or WireGuard. Do not expose your server to the internet.
+- Sleeping disks stay asleep: the app only uses queries that do not spin them up.
+
+## Building
+
+JDK 21 and the Android SDK are required.
+
+```
+./gradlew assembleDebug        # APK in app/build/outputs/apk/debug
+./gradlew testDebugUnitTest    # tests, including a simulated Unraid server
+```
+
+## Structure
+
+| Package | Content |
+| --- | --- |
+| `domain` | Models, actions, permissions, error types, `UnraidApi` |
+| `data` | API access, certificates, WebGUI approval, storage, polling, demo server |
+| `ui.state` | ViewModels and screen states |
+| `ui.screens` | Stateless screens |
+| `ui.components`, `ui.theme` | Shared building blocks and theme |
+
+`app/src/main/graphql/schema.graphqls` contains only the part of the Unraid API that the app uses.
+
+## License
+
+[GPL-3.0](LICENSE)
