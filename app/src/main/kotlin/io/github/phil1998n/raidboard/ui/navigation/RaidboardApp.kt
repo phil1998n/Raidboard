@@ -36,6 +36,7 @@ import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.ui.components.*
+import io.github.phil1998n.raidboard.ui.screens.admin.SignInSheet
 import io.github.phil1998n.raidboard.ui.screens.docker.ContainerActions
 import io.github.phil1998n.raidboard.ui.screens.docker.ContainerScreen
 import io.github.phil1998n.raidboard.ui.screens.docker.DockerScreen
@@ -115,6 +116,8 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
         }
     }
 
+    var settingUpAccess by remember { mutableStateOf(false) }
+
     val server = data.activeServer
     val showNavigation = server != null && tabs.any { destination?.hasRoute(it.route::class) == true }
     Box(Modifier.fillMaxSize().background(Raid.colors.background)) {
@@ -130,7 +133,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                     if (server == null) {
                         WelcomeScreen(onAdd = { nav.navigate(AddServerRoute()) }, onDemo = { viewModel.activate(Server.DEMO_ID) })
                     } else {
-                        Overview(viewModel, server, nav, { sheetOpen = true }, { certificateFailure = it })
+                        Overview(viewModel, server, nav, { sheetOpen = true }, { certificateFailure = it }, { settingUpAccess = true })
                     }
                 }
                 composable<StorageRoute> {
@@ -228,6 +231,11 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
             onDismiss = { sheetOpen = false },
         )
     }
+    if (settingUpAccess) {
+        val connection = container.connection.collectAsStateWithLifecycle().value
+        if (connection == null) settingUpAccess = false
+        else SignInSheet(connection.server.name, connection.web, platform::protectScreen, { settingUpAccess = false }, { settingUpAccess = false })
+    }
     viewModel.confirmation.collectAsStateWithLifecycle().value?.let {
         ActionConfirmation(it, it.serverName, viewModel::confirm, viewModel::dismissConfirmation)
     }
@@ -247,7 +255,7 @@ private fun NavController.openTab(route: Any) = navigate(route) {
 }
 
 @Composable
-private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavController, onSwitch: () -> Unit, onCheckCertificate: (ApiFailure) -> Unit) {
+private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavController, onSwitch: () -> Unit, onCheckCertificate: (ApiFailure) -> Unit, onSetUpAccess: () -> Unit) {
     val state by viewModel.overview.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val unread by viewModel.unreadCounts.collectAsStateWithLifecycle()
@@ -266,6 +274,7 @@ private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavControl
             onVms = { nav.openTab(VmsRoute) },
             onRetry = viewModel::refresh,
             onCheckCertificate = onCheckCertificate,
+            onSetUpAccess = onSetUpAccess,
             onAction = viewModel::request,
         ),
     )
