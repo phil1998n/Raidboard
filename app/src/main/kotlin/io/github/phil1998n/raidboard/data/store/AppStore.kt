@@ -5,6 +5,7 @@
 package io.github.phil1998n.raidboard.data.store
 
 import android.util.AtomicFile
+import io.github.phil1998n.raidboard.data.ssh.SshSettingsStore
 import io.github.phil1998n.raidboard.data.web.PasswordStore
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
@@ -131,9 +132,16 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         }
     }
 
-    suspend fun setSsh(serverId: String, settings: SshSettings) = update { old ->
-        val ssh = StoredSsh(settings.port, settings.hostKey, settings.keyInstalled)
-        old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(ssh = ssh) else it })
+    fun sshSettings(serverId: String) = object : SshSettingsStore {
+        override suspend fun read(): SshSettings {
+            load()
+            return state.value?.ssh?.get(serverId) ?: SshSettings()
+        }
+
+        override suspend fun write(settings: SshSettings) = update { old ->
+            val ssh = StoredSsh(settings.port, settings.hostKey, settings.keyInstalled)
+            old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(ssh = ssh) else it })
+        }
     }
 
     suspend fun activate(id: String?) = update { it.copy(active = id) }

@@ -4,6 +4,7 @@
 
 package io.github.phil1998n.raidboard.domain
 
+import java.io.OutputStream
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -23,6 +24,9 @@ interface WebAdmin {
      */
     suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: Boolean = false)
 
+    /** Wirft [ApiFailure.SignInRequired], wenn erst das Passwort eingegeben werden muss. */
+    suspend fun requireSignIn()
+
     /** Beendet die Sitzung und vergisst ein gemerktes Passwort. */
     suspend fun signOut()
 
@@ -41,6 +45,9 @@ interface WebAdmin {
 
     /** Angemeldete Sitzung für die eingebettete Weboberfläche. */
     suspend fun browserSession(): BrowserSession
+
+    /** Lädt eine Datei des Servers mit der angemeldeten Sitzung, etwa die Diagnose. */
+    suspend fun download(url: String, target: OutputStream)
 }
 
 class BrowserSession(val address: ServerAddress, val cookie: String) {

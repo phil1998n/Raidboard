@@ -1,0 +1,54 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
+package io.github.phil1998n.raidboard
+
+import java.io.File
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+import java.util.concurrent.CopyOnWriteArrayList
+import org.apache.sshd.common.config.keys.AuthorizedKeyEntry
+import org.apache.sshd.common.config.keys.KeyUtils
+import org.apache.sshd.common.keyprovider.KeyPairProvider
+import org.apache.sshd.server.SshServer
+import org.apache.sshd.server.shell.ProcessShellCommandFactory
+import org.apache.sshd.server.shell.ProcessShellFactory
+
+/** Echter SSH-Server im Testprozess. Er führt Befehle mit [home] als Heimatverzeichnis aus. */
+class FakeSsh(private val home: File) : AutoCloseable {
+    val password = "rootpass"
+    val passwordsSeen = CopyOnWriteArrayList<String>()
+    val authorizedKeys = File(home, ".ssh/authorized_keys")
+    private val shell = listOf("/bin/sh", "/system/bin/sh").first { File(it).exists() }
+    var hostKeys = ecKeys()
+        set(value) {
+            field = value
+            server.keyPairProvider = KeyPairProvider.wrap(value)
+        }
+
+    private val server: SshServer = SshServer.setUpDefaultServer().apply {
+        host = "127.0.0.1"
+        keyPairProvider = KeyPairProvider.wrap(hostKeys)
+        setPasswordAuthenticator { user, given, _ -> passwordsSeen += given; user == "root" && given == password }
+        setPublickeyAuthenticator { user, key, _ ->
+            user == "root" && authorizedKeys.exists() && AuthorizedKeyEntry.readAuthorizedKeys(authorizedKeys.toPath())
+                .any { KeyUtils.compareKeys(it.resolvePublicKey(null, null), key) }
+        }
+        setCommandFactory { channel, command ->
+            val script = File.createTempFile("command", ".sh", home).apply { writeText("export HOME=${home.path}\n$command") }
+            ProcessShellCommandFactory.INSTANCE.createCommand(channel, "$shell ${script.path}")
+        }
+        shellFactory = ProcessShellFactory("sh", shell, "-i")
+        start()
+    }
+
+    val port get() = server.port
+    val fingerprint: String get() = KeyUtils.getFingerPrint(hostKeys.public)
+    override fun close() = server.stop(true)
+
+    companion object {
+        fun ecKeys(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+    }
+}

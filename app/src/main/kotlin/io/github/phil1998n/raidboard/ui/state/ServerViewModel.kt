@@ -158,7 +158,7 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun activate(serverId: String?) = edit { container.store.activate(serverId) }
-    fun remove(serverId: String) = edit { container.store.removeServer(serverId) }
+    fun remove(serverId: String) = edit { container.removeServer(serverId) }
     fun setLockEnabled(enabled: Boolean) = edit { container.store.setLockEnabled(enabled) }
     fun setViewOnly(enabled: Boolean) = edit { container.store.setViewOnly(enabled) }
 

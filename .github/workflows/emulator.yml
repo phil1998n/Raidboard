@@ -61,6 +61,7 @@ jobs:
           name: emulator-${{ matrix.api-level }}
           path: |
             smoke-release.png
+            smoke-terminal.png
             smoke-server.png
             smoke-server.log
             app/build/reports/androidTests/

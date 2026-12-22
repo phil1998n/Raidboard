@@ -36,6 +36,7 @@ import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.ui.components.*
+import io.github.phil1998n.raidboard.ui.screens.admin.AdminPages
 import io.github.phil1998n.raidboard.ui.screens.admin.SignInSheet
 import io.github.phil1998n.raidboard.ui.screens.docker.ContainerActions
 import io.github.phil1998n.raidboard.ui.screens.docker.ContainerScreen
@@ -59,6 +60,7 @@ import io.github.phil1998n.raidboard.ui.state.AddServerUiState
 import io.github.phil1998n.raidboard.ui.state.AddServerViewModel
 import io.github.phil1998n.raidboard.ui.state.ServerViewModel
 import io.github.phil1998n.raidboard.ui.theme.Raid
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable data object OverviewRoute
@@ -79,6 +81,7 @@ private val tabs = listOf(
     Tab(StorageRoute, R.string.nav_storage, R.drawable.ic_hard_drives),
     Tab(DockerRoute, R.string.nav_docker, R.drawable.ic_cube),
     Tab(VmsRoute, R.string.nav_vms, R.drawable.ic_desktop),
+    Tab(AdminRoute, R.string.nav_admin, R.drawable.ic_sliders_horizontal),
 )
 
 /** Was nur die Activity kann. */
@@ -116,6 +119,8 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
         }
     }
 
+    val scope = rememberCoroutineScope()
+    val admin = AdminContext(container, platform, nav, viewModel, { message -> scope.launch { snackbar.showSnackbar(message) } }, { certificateFailure = it })
     var settingUpAccess by remember { mutableStateOf(false) }
 
     val server = data.activeServer
@@ -138,7 +143,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 composable<StorageRoute> {
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
-                    StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it })
+                    StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it }, { nav.navigate(ShareRoute(it.name)) })
                 }
                 composable<DiskRoute> { backStack ->
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
@@ -168,6 +173,8 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                                 onAction = viewModel::request,
                                 onOpenWebUi = { url -> platform.openWebPage(url) },
                                 onLog = { nav.navigate(LogRoute(route.id, route.name)) },
+                                onTerminal = { kind -> nav.navigate(TerminalRoute(kind, route.name)) },
+                                onEdit = { nav.navigate(WebUiRoute(AdminPages.containerPath(route.name), route.name)) },
                                 onBack = onBack,
                                 onRetry = viewModel::refresh,
                             ),
@@ -206,6 +213,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                         onBack = back(nav),
                     )
                 }
+                adminScreens(admin)
                 composable<LicensesRoute> { LicensesScreen(back(nav)) }
                 composable<AddServerRoute> { backStack ->
                     AddServer(container, platform, backStack.toRoute<AddServerRoute>().extendServerId, nav, snackbar)

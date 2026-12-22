@@ -21,6 +21,8 @@ class FakeWebGui {
     /** Alle Änderungen mit Pfad und Feldern, ohne die Anmeldungen. */
     val changes = CopyOnWriteArrayList<Pair<String, Map<String, String>>>()
     val signIns = CopyOnWriteArrayList<String>()
+    /** Seiten, die eine angemeldete Webansicht geladen hat. */
+    val pagesInWebView = CopyOnWriteArrayList<String>()
     val shares = ConcurrentHashMap<String, Map<String, String>>()
     val exports = ConcurrentHashMap<String, Map<String, String>>()
     @Volatile var failedSignIns = 0
@@ -46,6 +48,7 @@ class FakeWebGui {
         if (path == "/login" && request.method == "POST") return signIn(fields)
         if (session == null || request.headers["Cookie"]?.contains("unraid_test=$session") != true) return redirect("/login")
         if (request.method == "POST") return change(path, fields)
+        if ("Mozilla" in request.headers["User-Agent"].orEmpty()) pagesInWebView += path
         val name = request.url.queryParameter("name").orEmpty()
         return when (path) {
             "/logout" -> redirect("/login").also { session = null }

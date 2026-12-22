@@ -40,6 +40,11 @@ wait_for "Try the demo"
 tap "Try the demo"
 wait_for "Demo-Tower"
 adb exec-out screencap -p >smoke-release.png
+# Das Terminal lädt nativen Code, der Klassen der App beim Namen sucht.
+tap "Manage"
+tap "Terminal"
+wait_for "=\"Esc"
+adb exec-out screencap -p >smoke-terminal.png
 
 # Die Auswahl muss einen Neustart überleben, das prüft auch die gespeicherte Datei.
 adb shell am force-stop "$package"

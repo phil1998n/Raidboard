@@ -5,7 +5,8 @@
 Raidboard is a free, open source Android app for Unraid® servers, published by the GitHub user
 [phil1998n](https://github.com/phil1998n). This policy covers the app `io.github.phil1998n.raidboard`.
 
-**In short: the app only talks to the servers you add. The developer receives no data from it.**
+**In short: the app only connects to the servers you add. Pages of your server's own web interface can also load images
+from other servers. The developer receives no data.**
 
 ## What the app processes
 
@@ -13,6 +14,12 @@ Raidboard is a free, open source Android app for Unraid® servers, published by 
 | --- | --- | --- |
 | Server addresses, server names and confirmed certificate fingerprints | Connecting to your server | In the app's private storage on your phone |
 | API key of each server | Signing in to the Unraid API | On your phone, encrypted with a key from the Android Keystore |
+| Root password, only if you turn on "Remember password" (offered over HTTPS only) | Signing in to Unraid again for shares, settings and power actions | On your phone, encrypted with a key from the Android Keystore |
+| Root password you type for signing in or for SSH | Signing in once | In memory only, not saved |
+| Sign-in cookie of Unraid | Staying signed in while the app runs | In memory. While a page of the web interface is open, also in Android's web component, deleted on closing |
+| SSH port, public host key of the server and whether a key is set up | Terminal over SSH | In the app's private storage on your phone |
+| SSH key of this phone, only if you set it up | Signing in to the terminal without a password | Private part in the Android Keystore, which never releases it. Public part on your server |
+| Terminal input and output, files you upload or download in the web interface | Carrying out what you do there | Not saved by the app. A download goes where you choose |
 | Settings such as app lock and view-only mode | Running the app | In the app's private storage on your phone |
 | Status, disks, shares, containers, container logs, virtual machines and notifications of your server | Showing them to you | In memory only, not saved |
 
@@ -20,10 +27,14 @@ App lock uses the Android system dialog. The app never receives your fingerprint
 
 ## Who receives data
 
-- Your own server receives the requests of the app together with the API key. If you use an unencrypted `http`
+- Your own server receives the requests of the app together with the API key and, for managing it,
+  your sign-in or SSH key. If you use an unencrypted `http`
   address, others on the same network can read this traffic.
-- When you approve access or open a container's web interface, your browser opens the page. The browser's own
-  privacy policy applies there.
+- When you approve access, open a container's web interface or follow a link to another website, your browser opens the
+  page. The browser's own privacy policy applies there.
+- Under "Manage", the app shows pages of your Unraid server's web interface. Some of them, especially the app store and
+  plugins, load images or other content from other servers such as GitHub, just as in a browser. Those servers see your
+  IP address, but neither your password nor your sign-in. If you do not want this, do not open these pages.
 - Nobody else. The app contains no ads, analytics, crash reporting or tracking, and the developer runs no server for it.
 
 If you install the app from an app store, that store processes data under its own policy, for example Google Play.
@@ -40,7 +51,9 @@ Data stays on your phone until you remove the server in the settings, clear the 
 It is excluded from cloud backups and device transfers.
 If the settings file is damaged, the app keeps a copy of it (keys still encrypted) until you remove a server,
 clear the app's data or uninstall the app. Removing a server in the app does not revoke its API key: delete the key on your
-server under *Settings → Management Access → API Keys*.
+server under *Settings → Management Access → API Keys*. If you set up an SSH key, first choose *Manage → Remove this
+phone's SSH key*. Otherwise its public part stays on the server, in the line ending in "raidboard" in
+`/root/.ssh/authorized_keys`. It is useless without the deleted private key. "Sign out" deletes a remembered password.
 
 ## Contact
 
@@ -56,7 +69,8 @@ Stand: 22. Dezember 2026
 Raidboard ist eine kostenlose, quelloffene Android-App für Unraid®-Server, veröffentlicht vom GitHub-Nutzer
 [phil1998n](https://github.com/phil1998n). Diese Erklärung gilt für die App `io.github.phil1998n.raidboard`.
 
-**Kurz gesagt: Die App spricht nur mit den Servern, die du einträgst. Der Entwickler bekommt daraus keine Daten.**
+**Kurz gesagt: Die App verbindet sich nur mit den Servern, die du einträgst. Seiten der Weboberfläche deines Servers
+können zusätzlich Bilder von anderen Servern laden. Der Entwickler bekommt keine Daten.**
 
 ## Was die App verarbeitet
 
@@ -64,6 +78,12 @@ Raidboard ist eine kostenlose, quelloffene Android-App für Unraid®-Server, ver
 | --- | --- | --- |
 | Adressen und Namen der Server, Fingerabdrücke bestätigter Zertifikate | Verbindung zu deinem Server | Im geschützten Speicher der App auf deinem Handy |
 | API-Schlüssel je Server | Anmeldung an der Unraid-API | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
+| Root-Passwort, nur wenn du „Passwort merken“ einschaltest (nur über HTTPS möglich) | Erneute Anmeldung an Unraid für Freigaben, Einstellungen, Neustart und Herunterfahren | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
+| Root-Passwort, das du zum Anmelden oder für SSH eintippst | Einmalige Anmeldung | Nur im Arbeitsspeicher, wird nicht gespeichert |
+| Anmelde-Cookie von Unraid | Angemeldet bleiben, solange die App läuft | Im Arbeitsspeicher. Solange eine Seite der Weboberfläche offen ist, auch in der Webansicht von Android, beim Schließen gelöscht |
+| SSH-Port, öffentlicher Schlüssel des Servers und ob ein Schlüssel eingerichtet ist | Terminal über SSH | Im geschützten Speicher der App auf deinem Handy |
+| SSH-Schlüssel dieses Handys, nur wenn du ihn einrichtest | Anmeldung am Terminal ohne Passwort | Privater Teil im Android Keystore, der ihn nie herausgibt. Öffentlicher Teil auf deinem Server |
+| Ein- und Ausgaben im Terminal, Dateien, die du in der Weboberfläche hoch- oder herunterlädst | Ausführen, was du dort tust | Die App speichert sie nicht. Ein Download landet dort, wo du es auswählst |
 | Einstellungen wie App-Sperre und „Nur ansehen“ | Betrieb der App | Im geschützten Speicher der App auf deinem Handy |
 | Zustand, Platten, Freigaben, Container, Container-Protokolle, virtuelle Maschinen und Meldungen deines Servers | Anzeige für dich | Nur im Arbeitsspeicher, wird nicht gespeichert |
 
@@ -71,10 +91,14 @@ Die App-Sperre nutzt den Systemdialog von Android. Fingerabdruck, Gesichtsdaten 
 
 ## Wer Daten erhält
 
-- Dein eigener Server erhält die Anfragen der App zusammen mit dem API-Schlüssel. Nutzt du eine unverschlüsselte
+- Dein eigener Server erhält die Anfragen der App zusammen mit dem API-Schlüssel und, zum Verwalten,
+  mit deiner Anmeldung oder dem SSH-Schlüssel. Nutzt du eine unverschlüsselte
   `http`-Adresse, können andere im selben Netz diese Daten mitlesen.
-- Wenn du den Zugriff freigibst oder die Weboberfläche eines Containers öffnest, zeigt dein Browser die Seite an.
-  Dort gilt die Datenschutzerklärung des Browsers.
+- Wenn du den Zugriff freigibst, die Weboberfläche eines Containers öffnest oder einem Link zu einer anderen Website
+  folgst, zeigt dein Browser die Seite an. Dort gilt die Datenschutzerklärung des Browsers.
+- Unter „Verwaltung“ zeigt die App Seiten der Weboberfläche deines Unraid-Servers. Manche davon, vor allem App Store und
+  Plugins, laden wie im Browser Bilder oder andere Inhalte von fremden Servern wie GitHub. Diese Server sehen deine
+  IP-Adresse, aber weder dein Passwort noch deine Anmeldung. Wenn du das nicht möchtest, öffne diese Seiten nicht.
 - Sonst niemand. Die App enthält keine Werbung, keine Analyse, keine Absturzberichte und kein Tracking, und der
   Entwickler betreibt keinen Server dafür.
 
@@ -92,7 +116,10 @@ Die Daten bleiben auf deinem Handy, bis du den Server in den Einstellungen entfe
 App deinstallierst. Von Cloud-Sicherungen und der Übertragung auf ein neues Gerät sind sie
 ausgenommen. Ist die Einstellungsdatei beschädigt, behält die App eine Kopie davon (Schlüssel weiter verschlüsselt),
 bis du einen Server entfernst, die App-Daten löschst oder die App deinstallierst. Das Entfernen eines Servers in der App widerruft den
-API-Schlüssel nicht: Lösche ihn auf deinem Server unter *Settings → Management Access → API Keys*.
+API-Schlüssel nicht: Lösche ihn auf deinem Server unter *Settings → Management Access → API Keys*. Hast du einen
+SSH-Schlüssel eingerichtet, wähle vorher *Verwaltung → SSH-Schlüssel dieses Handys entfernen*. Sonst bleibt sein öffentlicher Teil auf dem Server, in
+der Zeile mit der Endung „raidboard“ in `/root/.ssh/authorized_keys`. Ohne den gelöschten privaten Schlüssel ist er
+nutzlos. „Abmelden“ löscht ein gemerktes Passwort.
 
 ## Kontakt
 
@@ -109,7 +136,8 @@ bitte veröffentliche dort keine API-Schlüssel, Adressen oder Protokolle. Siche
 Raidboard es una app de Android gratuita y de código abierto para servidores Unraid®, publicada por el usuario de GitHub
 [phil1998n](https://github.com/phil1998n). Esta política se aplica a la app `io.github.phil1998n.raidboard`.
 
-**En resumen: la app solo se comunica con los servidores que tú añades. El desarrollador no recibe ningún dato de ella.**
+**En resumen: la app solo se conecta a los servidores que tú añades. Las páginas de la interfaz web de tu servidor pueden
+cargar además imágenes de otros servidores. El desarrollador no recibe ningún dato.**
 
 ## Qué procesa la app
 
@@ -117,6 +145,12 @@ Raidboard es una app de Android gratuita y de código abierto para servidores Un
 | --- | --- | --- |
 | Direcciones y nombres de los servidores, huellas de los certificados confirmados | Conectar con tu servidor | En el almacenamiento privado de la app en tu teléfono |
 | Clave de API de cada servidor | Iniciar sesión en la API de Unraid | En tu teléfono, cifrada con una clave de Android Keystore |
+| Contraseña de root, solo si activas «Recordar contraseña» (solo posible con HTTPS) | Volver a iniciar sesión en Unraid para recursos compartidos, ajustes, reinicio y apagado | En tu teléfono, cifrada con una clave de Android Keystore |
+| Contraseña de root que escribes para iniciar sesión o para SSH | Iniciar sesión una vez | Solo en la memoria, no se guarda |
+| Cookie de sesión de Unraid | Mantener la sesión mientras la app está en marcha | En la memoria. Mientras hay una página de la interfaz web abierta, también en el componente web de Android, y se borra al cerrarla |
+| Puerto SSH, clave pública del servidor y si hay una clave configurada | Terminal por SSH | En el almacenamiento privado de la app en tu teléfono |
+| Clave SSH de este teléfono, solo si la configuras | Entrar en el terminal sin contraseña | La parte privada en Android Keystore, que nunca la entrega. La parte pública en tu servidor |
+| Entrada y salida del terminal, archivos que subes o descargas en la interfaz web | Ejecutar lo que haces allí | La app no los guarda. Una descarga se guarda donde tú elijas |
 | Ajustes como el bloqueo de la app y «Solo ver» | Funcionamiento de la app | En el almacenamiento privado de la app en tu teléfono |
 | Estado, discos, recursos compartidos, contenedores, registros de contenedores, máquinas virtuales y avisos de tu servidor | Mostrártelos | Solo en la memoria, no se guardan |
 
@@ -124,10 +158,15 @@ El bloqueo de la app usa el diálogo del sistema Android. La app nunca recibe tu
 
 ## Quién recibe datos
 
-- Tu propio servidor recibe las solicitudes de la app junto con la clave de API. Si usas una dirección `http` sin cifrar,
+- Tu propio servidor recibe las solicitudes de la app junto con la clave de API y, para administrarlo, tu
+  sesión o la clave SSH. Si usas una dirección `http` sin cifrar,
   otras personas en la misma red pueden leer estos datos.
-- Cuando autorizas el acceso o abres la interfaz web de un contenedor, la página se abre en tu navegador. Allí se aplica
-  la política de privacidad del navegador.
+- Cuando autorizas el acceso, abres la interfaz web de un contenedor o sigues un enlace a otro sitio web, la página se
+  abre en tu navegador. Allí se aplica la política de privacidad del navegador.
+- En «Gestión», la app muestra páginas de la interfaz web de tu servidor Unraid. Algunas, sobre todo la tienda de
+  aplicaciones y los plugins, cargan imágenes u otros contenidos de otros servidores como GitHub, igual que en un
+  navegador. Esos servidores ven tu dirección IP, pero no tu contraseña ni tu sesión. Si no lo quieres, no abras esas
+  páginas.
 - Nadie más. La app no contiene publicidad, análisis, informes de fallos ni rastreo, y el desarrollador no gestiona
   ningún servidor para ella.
 
@@ -146,7 +185,9 @@ Los datos permanecen en tu teléfono hasta que elimines el servidor en los ajust
 desinstales. No se incluyen en las copias de seguridad en la nube ni en la transferencia a otro dispositivo. Si el
 archivo de ajustes está dañado, la app conserva una copia (con las claves cifradas) hasta que elimines un servidor,
 borres los datos de la app o la desinstales. Eliminar un servidor en la app no revoca su clave de API: elimínala en tu
-servidor, en *Settings → Management Access → API Keys*.
+servidor, en *Settings → Management Access → API Keys*. Si configuraste una clave SSH, elige antes
+*Gestión → Eliminar la clave SSH de este teléfono*. Si no, su parte pública permanece en el servidor, en la línea que termina en «raidboard» de
+`/root/.ssh/authorized_keys`. Sin la clave privada eliminada no sirve para nada. «Cerrar sesión» borra una contraseña recordada.
 
 ## Contacto
 

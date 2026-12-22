@@ -67,7 +67,7 @@ fun SignInSheet(serverName: String, web: WebAdmin, protectScreen: (Boolean) -> U
                 }
             }
         }
-        InputField(password, { password = it }, stringResource(R.string.root_password), KeyboardType.Password, submit, secret = true)
+        InputField(password, { password = it }, stringResource(R.string.root_password), KeyboardType.Password, submit, secret = true, container = Raid.colors.soft)
         if (target?.isEncrypted == true) {
             SwitchRow(stringResource(R.string.remember_password), stringResource(R.string.remember_password_text), remember, !busy, { remember = it })
         }

@@ -179,13 +179,14 @@ private fun AddressStep(state: AddServerUiState, actions: AddServerActions) {
     PillButton(stringResource(if (state.busy) R.string.add_checking else R.string.add_check), actions.onCheckAddress, busy = state.busy)
 }
 
+/** In einer Karte braucht das Feld mit [container] eine andere Farbe als die Karte. */
 @Composable
 internal fun InputField(
     value: String, onValue: (String) -> Unit, label: String, keyboard: KeyboardType, onGo: () -> Unit,
-    error: String? = null, secret: Boolean = false,
+    error: String? = null, secret: Boolean = false, container: Color = Raid.colors.card,
 ) {
     val colors = TextFieldDefaults.colors(
-        focusedContainerColor = Raid.colors.card, unfocusedContainerColor = Raid.colors.card, errorContainerColor = Raid.colors.card,
+        focusedContainerColor = container, unfocusedContainerColor = container, errorContainerColor = container,
         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, errorIndicatorColor = Color.Transparent,
         focusedLabelColor = Raid.colors.muted, unfocusedLabelColor = Raid.colors.muted, cursorColor = Orange,
     )

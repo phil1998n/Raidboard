@@ -11,6 +11,7 @@ import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ShareExport
 import io.github.phil1998n.raidboard.domain.ShareSettings
 import io.github.phil1998n.raidboard.domain.WebAdmin
+import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -34,6 +35,7 @@ class DemoWebAdmin(private val isViewOnly: () -> Boolean = { false }) : WebAdmin
     override val signedIn = MutableStateFlow(true)
     override suspend fun address() = Server.demo().local
     override suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: Boolean) = Unit
+    override suspend fun requireSignIn() = control()
     override suspend fun signOut() = Unit
     override suspend fun reboot() = control()
     override suspend fun shutDown() = control()
@@ -54,6 +56,7 @@ class DemoWebAdmin(private val isViewOnly: () -> Boolean = { false }) : WebAdmin
 
     /** Hinter der Demo steht keine Weboberfläche. */
     override suspend fun browserSession(): BrowserSession = throw ApiFailure.Unsupported("demo")
+    override suspend fun download(url: String, target: OutputStream) = throw ApiFailure.Unsupported("demo")
 
     private fun control() {
         if (isViewOnly()) throw ApiFailure.MissingPermission()

@@ -217,6 +217,8 @@ class ContainerActions(
     val onAction: (ServerAction) -> Unit,
     val onOpenWebUi: (String) -> Unit,
     val onLog: () -> Unit,
+    val onTerminal: (TerminalTarget.Kind) -> Unit,
+    val onEdit: () -> Unit,
     val onBack: () -> Unit,
     val onRetry: () -> Unit,
 )
@@ -275,6 +277,15 @@ private fun ContainerDetails(container: Container, state: ContainerUiState, acti
     if (container.state == ContainerState.RUNNING) UsageCard(container, state.stats)
     if (container.webUiUrl != null && container.state == ContainerState.RUNNING) {
         PillButton(stringResource(R.string.open_webui), { actions.onOpenWebUi(container.webUiUrl) }, icon = R.drawable.ic_globe)
+    }
+    if (!state.access.viewOnly && TerminalTarget.CONTAINER_NAME.matches(container.name)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (container.state == ContainerState.RUNNING) {
+                SoftButton(stringResource(R.string.container_shell), { actions.onTerminal(TerminalTarget.Kind.CONTAINER_SHELL) }, icon = R.drawable.ic_terminal_window)
+            }
+            SoftButton(stringResource(R.string.container_live_log), { actions.onTerminal(TerminalTarget.Kind.CONTAINER_LOG) }, icon = R.drawable.ic_archive)
+            SoftButton(stringResource(R.string.container_edit), actions.onEdit, icon = R.drawable.ic_pencil_simple)
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionTitle(stringResource(R.string.details))

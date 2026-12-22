@@ -54,6 +54,8 @@ class MainActivity : FragmentActivity(), Platform {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Andere Apps dürfen beim Start keinen Bildschirm vorgeben. Navigation würde ihn sonst aus den Extras lesen.
+        intent = Intent(intent).setData(null).replaceExtras(null as Bundle?)
         enableEdgeToEdge()
         // Andere Apps dürfen keine Fenster über Rückfragen wie den Array-Stopp legen.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
 package io.github.phil1998n.raidboard.data.ssh
 
 import com.jcraft.jsch.Channel
@@ -12,6 +16,7 @@ import com.jcraft.jsch.JSchHostKeyException
 import com.jcraft.jsch.Session
 import com.jcraft.jsch.UserInfo
 import io.github.phil1998n.raidboard.domain.SshFailure
+import io.github.phil1998n.raidboard.domain.TerminalSession
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -165,8 +170,8 @@ private class PasswordAnswers(private val password: String) : UserInfo, com.jcra
 }
 
 class SshConnection internal constructor(private val session: Session) {
-    /** Öffnet eine Shell. [command] läuft darin statt der normalen Anmeldung. */
-    suspend fun openTerminal(command: String?, columns: Int, rows: Int): SshTerminal = runInterruptible(Dispatchers.IO) {
+    /** Öffnet eine Shell. Mit ihr endet auch die Verbindung. [command] läuft darin statt der normalen Anmeldung. */
+    suspend fun openTerminal(command: String?, columns: Int, rows: Int): TerminalSession = runInterruptible(Dispatchers.IO) {
         val channel: Channel = if (command == null) {
             (session.openChannel("shell") as ChannelShell).apply { setPtyType("xterm-256color", columns, rows, 0, 0) }
         } else {
@@ -179,7 +184,7 @@ class SshConnection internal constructor(private val session: Session) {
         val input = channel.inputStream
         val output = channel.outputStream
         channel.connect(10_000)
-        SshTerminal(input, output) { newColumns, newRows ->
+        SshTerminal(input, output, ::close) { newColumns, newRows ->
             when (channel) {
                 is ChannelShell -> channel.setPtySize(newColumns, newRows, 0, 0)
                 is ChannelExec -> channel.setPtySize(newColumns, newRows, 0, 0)
@@ -224,13 +229,13 @@ class SshConnection internal constructor(private val session: Session) {
     }
 }
 
-class SshTerminal internal constructor(
+private class SshTerminal(
     private val input: InputStream,
     private val output: OutputStream,
+    private val end: suspend () -> Unit,
     private val setSize: (columns: Int, rows: Int) -> Unit,
-) {
-    /** Liest bis zum Ende der Sitzung. */
-    suspend fun read(onData: (ByteArray, Int) -> Unit) = runInterruptible(Dispatchers.IO) {
+) : TerminalSession {
+    override suspend fun read(onData: (ByteArray, Int) -> Unit) = runInterruptible(Dispatchers.IO) {
         val buffer = ByteArray(16 * 1024)
         while (true) {
             val count = input.read(buffer)
@@ -239,10 +244,11 @@ class SshTerminal internal constructor(
         }
     }
 
-    suspend fun write(bytes: ByteArray) = runInterruptible(Dispatchers.IO) {
+    override suspend fun write(bytes: ByteArray) = runInterruptible(Dispatchers.IO) {
         output.write(bytes)
         output.flush()
     }
 
-    suspend fun resize(columns: Int, rows: Int) = runInterruptible(Dispatchers.IO) { setSize(columns, rows) }
+    override suspend fun resize(columns: Int, rows: Int) = runInterruptible(Dispatchers.IO) { setSize(columns, rows) }
+    override suspend fun close() = end()
 }
