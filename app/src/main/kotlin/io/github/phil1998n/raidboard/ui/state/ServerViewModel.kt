@@ -58,7 +58,9 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         ::Access,
     ).state(Access())
 
-    val overview = combine(system, temperatures, storage, containers, vms, ::OverviewUiState).state(OverviewUiState())
+    val overview = combine(system, temperatures, storage, containers, vms) { system, temperatures, storage, containers, vms ->
+        OverviewUiState(system, temperatures, storage, containers, vms)
+    }.combine(access) { state, access -> state.copy(access = access, powerSupported = app.value?.activeServer?.isDemo == true) }.state(OverviewUiState())
     val storageScreen = combine(storage, shares, access, ::StorageUiState).state(StorageUiState())
     val docker = combine(containers, containerStats, access, ::DockerUiState).state(DockerUiState())
     val vmScreen = combine(vms, access, ::VmsUiState).state(VmsUiState())
@@ -109,7 +111,8 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         val connection = container.connection.value ?: return
         if (!access.value.canControl(action.area)) return
         if (!action.needsConfirmation) return connection.run(action)
-        val stopsArray = action == ServerAction.StopArray
+        // Neustart und Herunterfahren beenden dasselbe wie der Array-Stopp.
+        val stopsArray = action == ServerAction.StopArray || action is ServerAction.PowerAction
         val question = Confirmation(action, connection.server.id, connection.server.name, checking = stopsArray)
         pendingConnection = connection
         pending.value = question

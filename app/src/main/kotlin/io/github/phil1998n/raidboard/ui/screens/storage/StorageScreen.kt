@@ -36,7 +36,7 @@ import io.github.phil1998n.raidboard.ui.theme.Orange
 import io.github.phil1998n.raidboard.ui.theme.Raid
 
 @Composable
-private fun arrayStateText(storage: StorageStatus): String = when (storage.state) {
+fun arrayStateText(storage: StorageStatus): String = when (storage.state) {
     ArrayState.STARTED -> stringResource(R.string.array_running)
     ArrayState.STOPPED -> stringResource(R.string.array_is_stopped)
     ArrayState.PROBLEM -> stringResource(R.string.array_problem, storage.rawState)

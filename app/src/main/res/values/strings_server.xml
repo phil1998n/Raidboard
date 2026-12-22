@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_server">Control %1$s</string>
+    <string name="action_running">Action in progress</string>
+    <string name="power_unsupported">Unraid does not let apps restart or shut down the server with an API key.</string>
+    <string name="power_set_up">Set up admin access</string>
+    <string name="array_problem_hint">The array reports a problem. Please check it in Unraid.</string>
+    <string name="confirm_server_restart">Restart the server?</string>
+    <string name="server_restart_text">%1$s will be unreachable until it has started again.</string>
+    <string name="slide_to_restart">Slide to restart</string>
+    <string name="confirm_server_shut_down">Shut down the server?</string>
+    <string name="server_shut_down_text">%1$s stays off. This app cannot turn it back on.</string>
+    <string name="slide_to_shut_down">Slide to shut down</string>
+    <string name="temperature_gpu">Graphics</string>
+    <string name="temperature_board">Mainboard</string>
+</resources>

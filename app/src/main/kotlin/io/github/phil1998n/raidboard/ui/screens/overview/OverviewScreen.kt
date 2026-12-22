@@ -53,6 +53,8 @@ class OverviewActions(
     val onVms: () -> Unit,
     val onRetry: () -> Unit,
     val onCheckCertificate: (ApiFailure) -> Unit,
+    val onAction: (ServerAction) -> Unit,
+    val onSetUpAccess: (() -> Unit)? = null,
 )
 
 @Composable
@@ -85,7 +87,7 @@ fun OverviewScreen(
             SectionContent(state.system, actions.onRetry, actions.onCheckCertificate) {}
         }
         item("servers") {
-            ServerPager(servers.ifEmpty { listOf(ServerSummary(server.id, server.name, true, state.system, state.storage)) }, actions)
+            ServerPager(servers.ifEmpty { listOf(ServerSummary(server.id, server.name, true, state.system, state.storage)) }, state, actions)
         }
         state.storage.data?.takeUnless { state.storage.isStale }?.let { storage ->
             block("status") { StatusRows(storage, actions) }
@@ -114,7 +116,7 @@ fun OverviewScreen(
                 )
             }
         }
-        state.temperatures.data?.takeIf { it.isNotEmpty() && !state.temperatures.isStale }?.let { readings ->
+        state.temperatures.data?.takeUnless { state.temperatures.isStale }?.let(::summarize)?.takeIf { it.isNotEmpty() }?.let { readings ->
             block("temperatures") { TemperatureCard(readings) }
         }
     }
@@ -131,7 +133,7 @@ private fun systemLine(section: Section<SystemStatus>): String {
 }
 
 @Composable
-private fun ServerPager(servers: List<ServerSummary>, actions: OverviewActions) {
+private fun ServerPager(servers: List<ServerSummary>, state: OverviewUiState, actions: OverviewActions) {
     val activeIndex = servers.indexOfFirst { it.active }.coerceAtLeast(0)
     val pager = rememberPagerState(activeIndex) { servers.size }
     val current by rememberUpdatedState(servers)
@@ -153,13 +155,13 @@ private fun ServerPager(servers: List<ServerSummary>, actions: OverviewActions) 
         ) { page ->
             val server = servers[page]
             val height by animateDpAsState(if (page == pager.currentPage) 382.dp else 346.dp, label = "height")
-            ServerCard(server, page, height, actions)
+            ServerCard(server, page, height, state, actions)
         }
     }
 }
 
 @Composable
-private fun ServerCard(server: ServerSummary, index: Int, height: Dp, actions: OverviewActions) {
+private fun ServerCard(server: ServerSummary, index: Int, height: Dp, state: OverviewUiState, actions: OverviewActions) {
     val storage = server.storage
     val stopped = storage.data?.state == ArrayState.STOPPED
     val label: String
@@ -196,6 +198,10 @@ private fun ServerCard(server: ServerSummary, index: Int, height: Dp, actions: O
             Modifier.fillMaxWidth().height(250.dp).background(
                 Brush.verticalGradient(0f to Color(0x00140905), .62f to Color(0xE6140905), 1f to Color(0xE6140905)),
             ),
+        )
+        if (server.active && storage.data != null && !storage.isStale) ServerMenu(
+            server.name, storage.data, state.access, state.powerSupported, actions.onAction, actions.onSetUpAccess,
+            Modifier.align(Alignment.TopEnd).padding(16.dp),
         )
         Column(Modifier.fillMaxWidth().padding(18.dp), Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(horizontal = 6.dp)) {
@@ -286,7 +292,7 @@ private fun CpuCard(serverId: String, state: OverviewUiState, modifier: Modifier
         }
     }
     val temperature = state.temperatures.data.orEmpty().takeUnless { state.temperatures.isStale }
-        ?.firstOrNull { it.name.contains("cpu", ignoreCase = true) || it.name.contains("package", ignoreCase = true) }
+        ?.filter { it.kind == TemperatureReading.Kind.CPU }?.maxByOrNull { it.celsius }
     ValueCard(stringResource(R.string.cpu), temperature?.let { String.format(currentLocale(), "%.0f °C", it.celsius) }, percentText(percent), modifier) {
         val description = stringResource(R.string.cpu_history)
         Row(
@@ -357,18 +363,40 @@ private fun <T> CountCard(icon: Int, label: String, section: Section<List<T>>, i
         }
     }
 
+/** Je Art nur der auffälligste Wert. Laufwerke stehen unter Speicher. */
+internal fun summarize(readings: List<TemperatureReading>): List<TemperatureReading> {
+    val order = compareBy<TemperatureReading>({ it.level.severity }, { it.celsius })
+    val main = listOf(TemperatureReading.Kind.CPU, TemperatureReading.Kind.GPU, TemperatureReading.Kind.BOARD)
+        .mapNotNull { kind -> readings.filter { it.kind == kind }.maxWithOrNull(order) }
+    // Unbekannte Sensoren nur, wenn der Server sie als auffällig meldet oder es sonst nichts gibt.
+    val other = readings.filter { it.kind == TemperatureReading.Kind.OTHER }.maxWithOrNull(order)
+    return if (other != null && (other.level.severity > 0 || main.isEmpty())) main + other else main
+}
+
+private val TemperatureReading.Level.severity: Int
+    get() = when (this) {
+        TemperatureReading.Level.CRITICAL -> 2
+        TemperatureReading.Level.WARNING -> 1
+        else -> 0
+    }
+
 @Composable
 private fun TemperatureCard(readings: List<TemperatureReading>) = RaidCard {
     SectionTitle(stringResource(R.string.temperatures))
-    readings.forEach { reading ->
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Text(reading.name, Modifier.weight(1f), color = Raid.colors.muted, style = MaterialTheme.typography.bodyLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        readings.forEach { reading ->
             val color = when (reading.level) {
                 TemperatureReading.Level.WARNING -> Raid.colors.warning
                 TemperatureReading.Level.CRITICAL -> Raid.colors.bad
                 else -> Raid.colors.text
             }
-            Text(String.format(currentLocale(), "%.0f °C", reading.celsius), color = color, style = MaterialTheme.typography.titleMedium)
+            val name = when (reading.kind) {
+                TemperatureReading.Kind.CPU -> stringResource(R.string.cpu)
+                TemperatureReading.Kind.GPU -> stringResource(R.string.temperature_gpu)
+                TemperatureReading.Kind.BOARD -> stringResource(R.string.temperature_board)
+                else -> reading.name
+            }
+            Fact(name, String.format(currentLocale(), "%.0f °C", reading.celsius), Modifier.weight(1f), color)
         }
     }
 }

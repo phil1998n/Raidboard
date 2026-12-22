@@ -29,6 +29,9 @@ data class OverviewUiState(
     val storage: Section<StorageStatus> = Section(),
     val containers: Section<List<Container>> = Section(),
     val vms: Section<List<VirtualMachine>> = Section(),
+    val access: Access = Access(),
+    /** Unraids API kann den Server nicht neu starten. Das geht nur mit eingerichtetem Verwaltungszugang. */
+    val powerSupported: Boolean = false,
 )
 
 /** Kurzfassung eines Servers, damit man auf der Übersicht zwischen allen blättern kann. */
@@ -69,7 +72,7 @@ data class NotificationsUiState(
     val access: Access = Access(),
 )
 
-/** Rückfrage vor einer Aktion. Beim Array-Stopp mit dem, was dadurch endet. `null` heißt unbekannt. */
+/** Rückfrage vor einer Aktion. Beim Array-Stopp, Neustart und Herunterfahren mit dem, was dadurch endet. `null` heißt unbekannt. */
 data class Confirmation(
     val action: ServerAction,
     /** Der Server, für den die Rückfrage gilt. Bei Wechsel verfällt sie. */
