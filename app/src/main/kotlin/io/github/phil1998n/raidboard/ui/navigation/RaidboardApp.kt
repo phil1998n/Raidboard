@@ -98,6 +98,10 @@ interface Platform {
 
     /** Ändert die App-Sperre erst nach erfolgreicher Bestätigung. */
     fun confirmLockChange(onConfirmed: () -> Unit)
+
+    /** Ob sich die Person seit dem Öffnen der App schon ausgewiesen hat oder das Handy keine Displaysperre hat. */
+    val ownerConfirmed: Boolean
+    fun confirmOwner(onConfirmed: () -> Unit)
 }
 
 @Composable

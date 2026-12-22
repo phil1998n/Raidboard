@@ -33,18 +33,20 @@ import kotlinx.coroutines.launch
 fun SignInSheet(serverName: String, web: WebAdmin, protectScreen: (Boolean) -> Unit, onSignedIn: () -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     // Bewusst nur im Speicher: Das Passwort gehört nicht in den gespeicherten Bildschirmzustand.
-    var password by remember { mutableStateOf("") }
-    var remember by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var address by remember { mutableStateOf<ServerAddress?>(null) }
-    var failure by remember { mutableStateOf<ApiFailure?>(null) }
+    // Wechselt unter dem Blatt der Server, beginnt es von vorn und nimmt das getippte Passwort nicht mit.
+    var password by remember(web) { mutableStateOf("") }
+    var remember by remember(web) { mutableStateOf(false) }
+    var busy by remember(web) { mutableStateOf(false) }
+    var address by remember(web) { mutableStateOf<ServerAddress?>(null) }
+    var failure by remember(web) { mutableStateOf<ApiFailure?>(null) }
 
     DisposableEffect(Unit) {
         protectScreen(true)
         onDispose { protectScreen(false) }
     }
-    LaunchedEffect(web) {
-        attempt { web.address() }.onSuccess { address = it }.failureOrNull()?.let { failure = it }
+    // Nach einem Fehler neu gelesen: Die Verbindung kann inzwischen über eine andere Adresse laufen.
+    LaunchedEffect(web, failure) {
+        attempt { web.address() }.onSuccess { address = it }.failureOrNull()?.let { if (failure == null) failure = it }
     }
     FloatingSheet(onDismiss) { close ->
         SheetTitle(stringResource(R.string.sign_in_title), stringResource(R.string.sign_in_text))
@@ -60,7 +62,7 @@ fun SignInSheet(serverName: String, web: WebAdmin, protectScreen: (Boolean) -> U
                 busy = true
                 failure = null
                 scope.launch {
-                    val result = attempt { web.signIn(password, remember, allowUnencrypted = unencrypted) }
+                    val result = attempt { web.signIn(password, remember, allowUnencrypted = target.takeIf { unencrypted }) }
                     busy = false
                     failure = result.failureOrNull()
                     if (result.isSuccess) close(onSignedIn) else password = ""

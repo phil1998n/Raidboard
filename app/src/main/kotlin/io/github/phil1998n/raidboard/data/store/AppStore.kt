@@ -98,7 +98,10 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         val unchanged = known != null && state.value?.servers?.any { it.id == server.id && it.apiKey == server.apiKey } == true
         val key = (if (unchanged) known else server.apiKey?.let(cipher::encrypt) ?: known)
             ?: error("server without key")
-        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, previous?.encryptedPassword, previous?.ssh)
+        // An ein neues Ziel ginge das gemerkte Passwort sonst ohne Rückfrage.
+        val trusted = listOfNotNull(previous?.local, previous?.remote)
+        val password = previous?.encryptedPassword?.takeIf { listOfNotNull(server.local, server.remote).all { it.store() in trusted } }
+        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, password, previous?.ssh)
         val index = old.servers.indexOfFirst { it.id == server.id }
         old.copy(
             servers = if (index < 0) old.servers + entry else old.servers.toMutableList().also { it[index] = entry },

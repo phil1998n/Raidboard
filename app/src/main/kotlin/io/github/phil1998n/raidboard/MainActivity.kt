@@ -15,6 +15,7 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.annotation.StringRes
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
@@ -114,6 +115,16 @@ class MainActivity : FragmentActivity(), Platform {
         }
     }
 
+    override val ownerConfirmed: Boolean get() = lock.unlocked || !lockAvailable
+
+    override fun confirmOwner(onConfirmed: () -> Unit) {
+        if (ownerConfirmed) return onConfirmed()
+        authenticate(R.string.owner_confirm_text) {
+            lock.unlocked = true
+            onConfirmed()
+        }
+    }
+
     override fun protectScreen(protect: Boolean) {
         screenProtected = protect
     }
@@ -132,7 +143,7 @@ class MainActivity : FragmentActivity(), Platform {
         )
     }
 
-    private fun authenticate(onSuccess: () -> Unit) {
+    private fun authenticate(@StringRes reason: Int = R.string.setting_lock_text, onSuccess: () -> Unit) {
         val prompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),
@@ -143,7 +154,7 @@ class MainActivity : FragmentActivity(), Platform {
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
                 .setTitle(getString(R.string.app_name))
-                .setSubtitle(getString(R.string.setting_lock_text))
+                .setSubtitle(getString(reason))
                 .setAllowedAuthenticators(AUTHENTICATORS)
                 .build(),
         )

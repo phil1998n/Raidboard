@@ -135,7 +135,7 @@ class SecurityTest {
 
     @Test fun aNetworkChangeForcesANewCheckBeforeTheKey() = runBlocking {
         var generation = 0
-        val api = GraphQlUnraidApi(server("1", other.url)) { generation }
+        val api = GraphQlUnraidApi(server("1", other.url), { generation })
         api.system()
         val sent = other.keysSeen.count { it != null }
         listOf("System", "Probe").forEach { name ->

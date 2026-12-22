@@ -47,6 +47,8 @@ class AdminFlowTest {
         override fun protectScreen(protect: Boolean) = Unit
         override fun returnToApp() = Unit
         override fun confirmLockChange(onConfirmed: () -> Unit) = onConfirmed()
+        override val ownerConfirmed = true
+        override fun confirmOwner(onConfirmed: () -> Unit) = onConfirmed()
     }
 
     private object NoKeys : SshKeys {

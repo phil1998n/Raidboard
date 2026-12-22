@@ -64,11 +64,13 @@ fun NavGraphBuilder.adminScreens(context: AdminContext) {
     }
     composable<TerminalRoute> { backStack ->
         val route = backStack.toRoute<TerminalRoute>()
-        ForConnection(context) { connection -> TerminalPage(context, connection, TerminalTarget(route.kind, route.container)) }
+        ForConnection(context) { connection ->
+            OwnerOnly(context, connection) { TerminalPage(context, connection, TerminalTarget(route.kind, route.container)) }
+        }
     }
     composable<WebUiRoute> { backStack ->
         val route = backStack.toRoute<WebUiRoute>()
-        ForConnection(context) { connection -> WebUi(context, connection, route) }
+        ForConnection(context) { connection -> OwnerOnly(context, connection) { WebUi(context, connection, route) } }
     }
 }
 
@@ -89,6 +91,25 @@ private fun ForConnection(context: AdminContext, content: @Composable (ServerCon
     if (opened == null) opened = current
     val connection = opened ?: return
     if (current !== connection) LaunchedEffect(Unit) { context.nav.popBackStack() } else content(connection)
+}
+
+/** Mit Schlüssel oder gemerktem Passwort öffnet ein Tipp eine root-Shell. Davor steht einmal die Displaysperre des Handys. */
+@Composable
+private fun OwnerOnly(context: AdminContext, connection: ServerConnection, content: @Composable () -> Unit) {
+    val platform = context.platform
+    // Bewusst nicht gespeichert, sonst wäre die Bestätigung nach einem Neustart der App schon da.
+    var confirmed by remember { mutableStateOf(connection.server.isDemo || platform.ownerConfirmed) }
+    if (confirmed) return content()
+    val confirm = { platform.confirmOwner { confirmed = true } }
+    LaunchedEffect(Unit) { confirm() }
+    ScreenList {
+        block("header") { SubpageHeader(connection.server.name, leave(context.nav)) }
+        block("confirm") {
+            MessageCard(R.drawable.ic_lock, null, stringResource(R.string.owner_confirm_text)) {
+                PillButton(stringResource(R.string.unlock), confirm, icon = R.drawable.ic_fingerprint)
+            }
+        }
+    }
 }
 
 @Composable
@@ -165,9 +186,10 @@ private fun TerminalPage(context: AdminContext, connection: ServerConnection, ta
     val viewModel = viewModel(key = "terminal") { TerminalViewModel(connection, target, context.container.scope) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val title = stringResource(AdminPages.managementAccess.title)
-    val entersPassword = state is TerminalState.Login
-    DisposableEffect(entersPassword) {
-        context.platform.protectScreen(entersPassword)
+    // Im Verlauf stehen oft Schlüssel und Passwörter. Die Demo zeigt nur Beispiele.
+    val protect = !connection.server.isDemo
+    DisposableEffect(protect) {
+        context.platform.protectScreen(protect)
         onDispose { context.platform.protectScreen(false) }
     }
     TerminalScreen(

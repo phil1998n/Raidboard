@@ -43,6 +43,9 @@ jobs:
       - name: Build
         run: |
           ./gradlew assembleDebug assembleDebugAndroidTest assemblePreview compileDebugUnitTestKotlin --console=plain
+      # Der Rauchtest erwartet, dass auf Port 22 nichts antwortet.
+      - name: Free the SSH port
+        run: sudo systemctl stop ssh.socket ssh.service || true
       - name: Test on Android ${{ matrix.api-level }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:

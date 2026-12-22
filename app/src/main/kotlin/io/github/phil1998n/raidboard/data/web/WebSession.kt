@@ -65,9 +65,9 @@ class WebSession(
 
     override suspend fun address(): ServerAddress = connect().address
 
-    override suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: Boolean) = signingIn.withLock {
+    override suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: ServerAddress?) = signingIn.withLock {
         val http = connect()
-        if (!http.address.isEncrypted && !allowUnencrypted) throw ApiFailure.PasswordUnencrypted()
+        if (!http.address.isEncrypted && http.address != allowUnencrypted) throw ApiFailure.PasswordUnencrypted()
         http.signIn(password)
         passwords.write(password.takeIf { remember && http.address.isEncrypted })
     }

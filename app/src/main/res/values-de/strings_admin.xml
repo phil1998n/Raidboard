@@ -165,4 +165,6 @@
     <string name="container_shell">Shell</string>
     <string name="container_edit">Bearbeiten</string>
     <string name="container_live_log">Ganzes Log</string>
+    <string name="owner_confirm_text">Bestätige kurz, dass du es bist, bevor du den Server als root verwaltest.</string>
+    <string name="remove_server_ssh">Auch der Eintrag des SSH-Schlüssels bleibt auf dem Server. Soll er mit weg, wähle vorher unter „Verwaltung“ den Punkt „SSH-Schlüssel dieses Handys entfernen“.</string>
 </resources>

@@ -20,9 +20,10 @@ interface WebAdmin {
 
     /**
      * Meldet als root an. Nach drei falschen Passwörtern sperrt Unraid die Anmeldung für 15 Minuten.
-     * [allowUnencrypted] ist das ausdrückliche Ja zu einer HTTP-Adresse. Gemerkt wird das Passwort nur bei HTTPS.
+     * [allowUnencrypted] ist die HTTP-Adresse, für die es ein ausdrückliches Ja gibt. Für eine andere gilt es nicht.
+     * Gemerkt wird das Passwort nur bei HTTPS.
      */
-    suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: Boolean = false)
+    suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: ServerAddress? = null)
 
     /** Wirft [ApiFailure.SignInRequired], wenn erst das Passwort eingegeben werden muss. */
     suspend fun requireSignIn()
