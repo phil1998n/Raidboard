@@ -58,6 +58,9 @@ Los textos de las licencias están en `licenses/` y en la app, en Ajustes, Licen
 
 Idea y desarrollo: **Philipp Niebler** ([phil1998n](https://github.com/phil1998n))
 
+Si te gusta Raidboard, puedes apoyar su desarrollo en [Ko-fi](https://ko-fi.com/phil1998n). Es voluntario y no
+desbloquea nada: todas las funciones son gratuitas.
+
 ## Licencia
 
 Copyright (C) 2026 Philipp Niebler. Raidboard se distribuye bajo la [GNU GPL 3.0](LICENSE) con
