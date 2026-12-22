@@ -226,8 +226,16 @@
     <string name="slide_to_stop">Desliza para detener</string>
     <string name="stop_array_shares">Todos los recursos compartidos de %1$s dejarán de estar disponibles hasta que vuelvas a iniciarlo.</string>
     <string name="stop_nothing">No hay nada en marcha que se vaya a interrumpir.</string>
-    <string name="stop_containers_text">se detendrá(n)</string>
-    <string name="stop_vms_text">se apagará(n)</string>
+    <plurals name="stop_containers_text">
+        <item quantity="one">se detendrá</item>
+        <item quantity="many">se detendrán</item>
+        <item quantity="other">se detendrán</item>
+    </plurals>
+    <plurals name="stop_vms_text">
+        <item quantity="one">se apagará</item>
+        <item quantity="many">se apagarán</item>
+        <item quantity="other">se apagarán</item>
+    </plurals>
     <string name="stop_parity_text">se cancelará</string>
     <string name="stop_unknown">No se ha podido leer si hay algo en marcha</string>
     <string name="confirm_vm_stop">¿Apagar %1$s?</string>
