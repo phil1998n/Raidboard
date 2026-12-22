@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language">Sprache</string>
+    <string name="language_system">Wie im System</string>
+    <string name="language_text">Raidboard gibt es auf Deutsch, Englisch und Spanisch.</string>
+    <string name="credits">Credits</string>
+    <string name="credits_text">Wer hinter Raidboard steckt</string>
+    <string name="credits_role">Idee und Entwicklung</string>
+    <string name="credits_project">Raidboard auf GitHub</string>
+    <string name="credits_project_text">Quellcode, Fehler melden und Ideen</string>
+    <string name="credits_license">Raidboard ist freie Software unter der GNU GPL 3.0 mit Zusatzregeln. Du darfst sie nutzen, ändern und weitergeben. Diese Credits müssen erhalten bleiben, und veränderte Fassungen brauchen einen eigenen Namen und ein eigenes Symbol.</string>
+    <string name="credits_warranty">Es gibt keine Gewährleistung, soweit das Gesetz es zulässt.</string>
+    <string name="credits_thanks">Möglich gemacht durch</string>
+    <string name="credits_thanks_text">Instrument Sans, Phosphor Icons, Simple Icons, Apollo Kotlin, OkHttp, Kotlin und Jetpack Compose. Danke an alle, die daran arbeiten.</string>
+</resources>
