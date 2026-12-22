@@ -45,6 +45,15 @@ JDK 21 and the Android SDK are required.
 
 `app/src/main/graphql/schema.graphqls` contains only the part of the Unraid API that the app uses.
 
+## Third-party assets
+
+- Font: [Instrument Sans](https://github.com/Instrument/instrument-sans), OFL 1.1
+- Icons: [Phosphor](https://phosphoricons.com), MIT
+- Program logos: [Simple Icons](https://simpleicons.org), CC0. The logos are trademarks of their owners.
+- 3D images: rendered for this project
+
+License texts are in `licenses/` and in the app under Settings, Licenses.
+
 ## License
 
 [GPL-3.0](LICENSE)

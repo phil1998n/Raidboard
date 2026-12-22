@@ -39,42 +39,81 @@ class AppFlowTest {
 
     private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), 10_000)
 
+    /** Die Navigation zeigt nur den Namen des aktiven Bereichs, die anderen sind Symbole mit Beschreibung. */
+    private fun openTab(name: String) {
+        compose.waitUntilAtLeastOneExists(hasContentDescription(name), 10_000)
+        compose.onNode(hasContentDescription(name) and hasClickAction()).performClick()
+    }
+
     @Test fun startsWithWelcomeAndOpensTheDemo() {
         open(demo = false)
-        waitFor("Demo ansehen")
-        compose.onNodeWithText("Demo ansehen").performClick()
+        waitFor("Erst die Demo ansehen")
+        compose.onNodeWithText("Erst die Demo ansehen").performClick()
         waitFor("Demo-Tower")
         waitFor("7 von 8 laufen")
     }
 
     @Test fun stoppingTheArrayNamesWhatEndsAndThenStops() {
+        openStopSheet()
+        compose.onNodeWithText("7 Container").assertExists()
+        compose.onNodeWithText("1 VM").assertExists()
+        compose.onNodeWithText("Paritätsprüfung", substring = true).assertExists()
+        compose.onNodeWithContentDescription(SLIDER).performTouchInput { swipeRight(startX = 40f, endX = right) }
+        waitFor("Array ist gestoppt")
+        waitFor("Array starten")
+    }
+
+    @Test fun touchingTheSliderWithoutSlidingDoesNotStopTheArray() {
+        openStopSheet()
+        compose.onNodeWithContentDescription(SLIDER).performTouchInput { click() }
+        compose.onNodeWithContentDescription(SLIDER).performTouchInput { swipeRight(startX = 40f, endX = centerX) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Abbrechen").performClick()
+        compose.waitUntilDoesNotExist(hasContentDescription(SLIDER), 10_000)
+        waitFor("Array läuft")
+        compose.onNodeWithText("Array starten").assertDoesNotExist()
+    }
+
+    private fun openStopSheet() {
         open()
-        waitFor("Speicher")
-        compose.onNodeWithText("Speicher").performClick()
+        openTab("Speicher")
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Array verwalten"), 10_000)
+        compose.onNodeWithContentDescription("Array verwalten").performClick()
         waitFor("Array stoppen")
         compose.onNodeWithText("Array stoppen").performClick()
-        waitFor("Laufende Container: 7")
-        compose.onNodeWithText("Laufende VMs: 1").assertExists()
-        compose.onNode(hasText("Array stoppen") and hasAnyAncestor(isDialog())).performClick()
-        waitFor("Array starten")
+        waitFor("Array stoppen?")
+        waitFor("werden beendet")
     }
 
     @Test fun viewOnlyHidesEveryAction() {
         open()
         runBlocking { container.store.setViewOnly(true) }
-        waitFor("Speicher")
-        compose.onNodeWithText("Speicher").performClick()
+        openTab("Speicher")
         waitFor("Nur ansehen")
-        compose.onNodeWithText("Array stoppen").assertDoesNotExist()
-        compose.onNodeWithText("VMs").performClick()
+        compose.onNodeWithContentDescription("Array verwalten").assertDoesNotExist()
+        openTab("VMs")
         waitFor("Home Assistant")
-        compose.onNodeWithText("Stoppen").assertDoesNotExist()
+        waitFor("Nur ansehen")
+        compose.onNodeWithContentDescription("herunterfahren", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("starten", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Weitere Aktionen", substring = true).assertDoesNotExist()
+        openTab("Container")
+        waitFor("Updates bereit")
+        compose.onNodeWithText("Alle aktualisieren").assertDoesNotExist()
+    }
+
+    @Test fun aDiskOpensWithItsTemperatureLimits() {
+        open()
+        waitFor("Disk 3 hat Lesefehler")
+        compose.onNodeWithText("Disk 3 hat Lesefehler").performClick()
+        waitFor("Ab 45 °C warnt Unraid")
+        compose.onNodeWithText("Lesefehler").assertExists()
     }
 
     @Test fun rejectsAnInvalidAddress() {
         open(demo = false)
-        waitFor("Server hinzufügen")
-        compose.onNodeWithText("Server hinzufügen").performClick()
+        waitFor("Server verbinden")
+        compose.onNodeWithText("Server verbinden").performClick()
         waitFor("Adresse des Servers")
         compose.onNode(hasSetTextAction()).performTextInput("kein server")
         compose.onNodeWithText("Weiter").performClick()
@@ -83,11 +122,15 @@ class AppFlowTest {
 
     @Test fun opensContainerDetailsWithLogs() {
         open()
-        waitFor("Docker")
-        compose.onAllNodesWithText("Docker").onLast().performClick()
+        openTab("Container")
         waitFor("jellyfin")
         compose.onNodeWithText("jellyfin").performClick()
         waitFor("jellyfin/jellyfin:latest")
+        compose.onNodeWithText("Log").performClick()
         waitFor("demo: request")
+    }
+
+    private companion object {
+        const val SLIDER = "Zum Stoppen schieben"
     }
 }

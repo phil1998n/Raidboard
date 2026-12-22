@@ -1,83 +1,374 @@
 package io.github.phil1998n.raidboard.ui.screens.overview
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.phil1998n.raidboard.R
-import io.github.phil1998n.raidboard.domain.ApiFailure
-import io.github.phil1998n.raidboard.domain.ContainerState
-import io.github.phil1998n.raidboard.domain.VmState
+import io.github.phil1998n.raidboard.data.Section
+import io.github.phil1998n.raidboard.domain.*
 import io.github.phil1998n.raidboard.ui.components.*
-import io.github.phil1998n.raidboard.ui.screens.storage.arrayStateText
-import io.github.phil1998n.raidboard.ui.screens.storage.diskLine
-import io.github.phil1998n.raidboard.ui.screens.storage.parityText
+import io.github.phil1998n.raidboard.ui.screens.storage.ParityCard
 import io.github.phil1998n.raidboard.ui.state.OverviewUiState
+import io.github.phil1998n.raidboard.ui.state.ServerSummary
+import io.github.phil1998n.raidboard.ui.theme.Danger
+import io.github.phil1998n.raidboard.ui.theme.Ink
+import io.github.phil1998n.raidboard.ui.theme.Orange
+import io.github.phil1998n.raidboard.ui.theme.Raid
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.flow.drop
+
+class OverviewActions(
+    val onSwitchServer: () -> Unit,
+    val onSelectServer: (String) -> Unit,
+    val onNotifications: () -> Unit,
+    val onSettings: () -> Unit,
+    val onStorage: () -> Unit,
+    val onDisk: (Disk) -> Unit,
+    val onContainers: () -> Unit,
+    val onVms: () -> Unit,
+    val onRetry: () -> Unit,
+    val onCheckCertificate: (ApiFailure) -> Unit,
+)
 
 @Composable
 fun OverviewScreen(
+    server: Server,
+    servers: List<ServerSummary>,
     state: OverviewUiState,
-    onRetry: () -> Unit,
-    onCheckCertificate: (ApiFailure) -> Unit,
+    unreadCount: Int,
+    actions: OverviewActions,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            InfoCard(stringResource(R.string.system)) {
-                SectionContent(state.system, onRetry, onCheckCertificate) { system ->
-                    system.cpuModel?.let { Text(it) }
-                    Text(
-                        stringResource(
-                            R.string.version_uptime,
-                            system.unraidVersion ?: stringResource(R.string.unknown),
-                            dateTimeText(system.bootedAt),
-                        ),
-                    )
-                    LabeledValue(stringResource(R.string.cpu), percentText(system.cpuPercent))
-                    system.cpuPercent?.let { Meter(it / 100) }
-                    LabeledValue(stringResource(R.string.memory), percentText(system.memoryPercent))
-                    system.memoryPercent?.let { Meter(it / 100) }
-                }
-                state.temperatures.data?.takeIf { !state.temperatures.isStale }?.forEach {
-                    LabeledValue(it.name, String.format(currentLocale(), "%.0f °C", it.celsius))
-                }
+    val system = state.system.data
+    ScreenList(modifier) {
+        block("header") {
+            ScreenHeader(
+                server.name, systemLine(state.system), onTitle = actions.onSwitchServer,
+                onTitleLabel = stringResource(R.string.switch_server),
+            ) {
+                RoundButton(
+                    R.drawable.ic_bell,
+                    if (unreadCount > 0) pluralStringResource(R.plurals.unread_messages, unreadCount, unreadCount)
+                    else stringResource(R.string.notifications),
+                    actions.onNotifications, dot = unreadCount > 0,
+                )
+                RoundButton(R.drawable.ic_gear_six, stringResource(R.string.settings), actions.onSettings)
             }
         }
-        item {
-            InfoCard(stringResource(R.string.array)) {
-                SectionContent(state.storage, onRetry) { storage ->
-                    Text(arrayStateText(storage))
-                    Text(stringResource(R.string.used_of, bytesText(storage.usedBytes), bytesText(storage.totalBytes)))
-                    val used = storage.usedBytes
-                    val total = storage.totalBytes
-                    if (used != null && total != null && total > 0) Meter(used.toDouble() / total)
-                    Text(parityText(storage.parity))
-                    storage.allDisks.forEach { LabeledValue(it.name, diskLine(it)) }
-                }
+        // Einmal für den ganzen Server: Fällt alles aus, genügt eine Meldung.
+        if (state.system.failure != null) block("failure") {
+            SectionContent(state.system, actions.onRetry, actions.onCheckCertificate) {}
+        }
+        item("servers") {
+            ServerPager(servers.ifEmpty { listOf(ServerSummary(server.id, server.name, true, state.system, state.storage)) }, actions)
+        }
+        state.storage.data?.takeUnless { state.storage.isStale }?.let { storage ->
+            block("status") { StatusRows(storage, actions) }
+        }
+        if (state.storage.failure != null && state.system.failure == null) block("storageFailure") {
+            SectionContent(state.storage, actions.onRetry) {}
+        }
+        if (system != null) block("usage") {
+            Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+                CpuCard(server.id, state, Modifier.weight(1f).fillMaxHeight())
+                MemoryCard(system, Modifier.weight(1f).fillMaxHeight())
             }
         }
-        item {
-            InfoCard(stringResource(R.string.nav_docker)) {
-                SectionContent(state.containers, onRetry) { all ->
-                    Text(stringResource(R.string.containers_running, all.count { it.state == ContainerState.RUNNING }, all.size))
-                }
+        state.storage.data?.parity?.takeIf { it.isActive }?.let { parity ->
+            block("parity") { ParityCard(parity, onClick = actions.onStorage) }
+        }
+        if (state.system.data != null || state.system.failure == null) block("counts") {
+            Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+                CountCard(
+                    R.drawable.ic_cube, stringResource(R.string.nav_docker), state.containers, { it.state == ContainerState.RUNNING },
+                    actions.onContainers, Modifier.weight(1f).fillMaxHeight(),
+                )
+                CountCard(
+                    R.drawable.ic_desktop, stringResource(R.string.nav_vms), state.vms, { it.state == VmState.RUNNING },
+                    actions.onVms, Modifier.weight(1f).fillMaxHeight(),
+                )
             }
         }
-        item {
-            InfoCard(stringResource(R.string.nav_vms)) {
-                SectionContent(state.vms, onRetry) { all ->
-                    Text(stringResource(R.string.containers_running, all.count { it.state == VmState.RUNNING }, all.size))
-                }
+        state.temperatures.data?.takeIf { it.isNotEmpty() && !state.temperatures.isStale }?.let { readings ->
+            block("temperatures") { TemperatureCard(readings) }
+        }
+    }
+}
+
+@Composable
+private fun systemLine(section: Section<SystemStatus>): String {
+    val system = section.data
+    if (system == null) return stringResource(if (section.failure != null) R.string.no_connection else R.string.connecting)
+    val version = system.unraidVersion ?: stringResource(R.string.unknown)
+    val booted = system.bootedAt ?: return stringResource(R.string.version_only, version)
+    val until = section.updatedAt ?: Instant.now()
+    return stringResource(R.string.version_uptime, version, durationText(Duration.between(booted, until)))
+}
+
+@Composable
+private fun ServerPager(servers: List<ServerSummary>, actions: OverviewActions) {
+    val activeIndex = servers.indexOfFirst { it.active }.coerceAtLeast(0)
+    val pager = rememberPagerState(activeIndex) { servers.size }
+    val current by rememberUpdatedState(servers)
+    val select by rememberUpdatedState(actions.onSelectServer)
+    LaunchedEffect(activeIndex) { if (pager.settledPage != activeIndex) pager.animateScrollToPage(activeIndex) }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+            current.getOrNull(page)?.takeUnless { it.active }?.let { select(it.serverId) }
+        }
+    }
+    val gutter = LocalGutter.current
+    BoxWithConstraints {
+        val content = maxWidth - gutter * 2
+        HorizontalPager(
+            pager,
+            pageSize = PageSize.Fixed(if (servers.size > 1) content - 24.dp else content),
+            contentPadding = PaddingValues(horizontal = gutter), pageSpacing = 12.dp,
+            verticalAlignment = Alignment.CenterVertically,
+        ) { page ->
+            val server = servers[page]
+            val height by animateDpAsState(if (page == pager.currentPage) 382.dp else 346.dp, label = "height")
+            ServerCard(server, page, height, actions)
+        }
+    }
+}
+
+@Composable
+private fun ServerCard(server: ServerSummary, index: Int, height: Dp, actions: OverviewActions) {
+    val storage = server.storage
+    val stopped = storage.data?.state == ArrayState.STOPPED
+    val label: String
+    val value: String
+    when {
+        storage.data == null && storage.failure == null -> {
+            label = server.name
+            value = stringResource(R.string.connecting)
+        }
+        storage.data == null -> {
+            label = stringResource(R.string.no_connection)
+            value = server.name
+        }
+        stopped -> {
+            label = stringResource(R.string.array)
+            value = stringResource(R.string.array_stopped)
+        }
+        else -> {
+            label = if (storage.isStale) stringResource(R.string.last_seen, timeText(storage.updatedAt)) else stringResource(R.string.hero_free)
+            value = bytesText(storage.data.freeBytes)
+        }
+    }
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = height).height(IntrinsicSize.Max)
+            .softShadow(MaterialTheme.shapes.extraLarge, if (Raid.colors.shadow.alpha > 0f) Color(0x33782A0A) else Color.Transparent)
+            .clip(MaterialTheme.shapes.extraLarge),
+        Alignment.BottomCenter,
+    ) {
+        Image(
+            painterResource(if (index % 2 == 0) R.drawable.hero_server else R.drawable.hero_server_alt), null,
+            Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
+        )
+        Box(
+            Modifier.fillMaxWidth().height(250.dp).background(
+                Brush.verticalGradient(0f to Color(0x00140905), .62f to Color(0xE6140905), 1f to Color(0xE6140905)),
+            ),
+        )
+        Column(Modifier.fillMaxWidth().padding(18.dp), Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.padding(horizontal = 6.dp)) {
+                Text(label, color = Color(0xFFFFE3CF), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    value, color = Color.White, maxLines = 2,
+                    style = if (storage.data?.freeBytes != null && !stopped) MaterialTheme.typography.displayLarge else MaterialTheme.typography.displaySmall,
+                )
+            }
+            if (server.active) {
+                if (storage.data != null) PillButton(stringResource(R.string.hero_open), actions.onStorage, colors = Pills.glass)
+            } else PillButton(stringResource(R.string.hero_switch, server.name), { actions.onSelectServer(server.serverId) }, colors = Pills.glass)
+        }
+    }
+}
+
+private class Problem(val title: String, val text: String, val icon: Int, val severe: Boolean, val onClick: () -> Unit)
+
+/** Das Wichtigste zuerst: höchstens drei Probleme, sonst eine klare Entwarnung. */
+@Composable
+private fun StatusRows(storage: StorageStatus, actions: OverviewActions) {
+    val details = stringResource(R.string.see_details)
+    val problems = buildList {
+        if (storage.state == ArrayState.PROBLEM) {
+            add(Problem(stringResource(R.string.array_problem, storage.rawState), details, R.drawable.ic_warning, true, actions.onStorage))
+        }
+        storage.allDisks.forEach { disk ->
+            val name = diskLabel(disk.name)
+            val errors = disk.errors ?: 0
+            val temperature = disk.temperatureCelsius?.let { "$it °C" }
+            val count = errors.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            val errorText = pluralStringResource(R.plurals.read_error_count, count, count)
+            val problem: Triple<String, String, Boolean>? = when {
+                disk.health == DiskHealth.ERROR -> Triple(stringResource(R.string.disk_reports_error, name), details, true)
+                disk.heat == Heat.HOT -> Triple(stringResource(R.string.disk_hot, name), temperature ?: details, true)
+                errors > 0 -> Triple(
+                    stringResource(R.string.disk_has_errors, name),
+                    if (disk.heat == Heat.WARM) "$errorText, $temperature" else errorText, true,
+                )
+                disk.heat == Heat.WARM -> Triple(stringResource(R.string.disk_warm, name), temperature ?: details, false)
+                disk.health == DiskHealth.WARNING -> Triple(stringResource(R.string.disk_reports_warning, name), details, false)
+                else -> null
+            }
+            problem?.let { (title, text, severe) ->
+                val icon = if (disk.heat == Heat.HOT || disk.heat == Heat.WARM && errors == 0L) R.drawable.ic_thermometer else R.drawable.ic_warning
+                add(Problem(title, text, icon, severe) { actions.onDisk(disk) })
+            }
+        }
+    }.sortedByDescending { it.severe }.take(3)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        problems.forEach { problem ->
+            StatusRow(
+                problem.title, problem.text, problem.icon, if (problem.severe) Danger else Orange,
+                if (problem.severe) Color.White else Ink, problem.onClick,
+            )
+        }
+        if (problems.isEmpty()) {
+            if (storage.state == ArrayState.STOPPED) StatusRow(
+                stringResource(R.string.array_is_stopped), stringResource(R.string.array_stopped_text), R.drawable.ic_pause, Orange, Ink, actions.onStorage,
+            ) else StatusRow(
+                stringResource(R.string.all_good), stringResource(R.string.all_good_text), R.drawable.ic_check, Raid.colors.soft, Raid.colors.good, null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusRow(title: String, text: String, icon: Int, disc: Color, onDisc: Color, onClick: (() -> Unit)?) =
+    RaidCard(padding = 12.dp, shape = RoundedCornerShape(36.dp), onClick = onClick) {
+        IconRow(title, text, leading = { IconDisc(icon, container = disc, content = onDisc) }) {
+            if (onClick != null) RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp)
+        }
+    }
+
+private const val HISTORY = 12
+
+@Composable
+private fun CpuCard(serverId: String, state: OverviewUiState, modifier: Modifier) {
+    val percent = state.system.data?.cpuPercent
+    // Verlauf nur aus dem, was die App selbst gesehen hat.
+    var history by rememberSaveable(serverId) { mutableStateOf(FloatArray(0)) }
+    var seen by rememberSaveable(serverId) { mutableStateOf<Long?>(null) }
+    val updated = state.system.updatedAt?.toEpochMilli()
+    LaunchedEffect(updated) {
+        if (percent != null && updated != null && updated != seen) {
+            history = (history + percent.toFloat()).takeLast(HISTORY).toFloatArray()
+            seen = updated
+        }
+    }
+    val temperature = state.temperatures.data.orEmpty().takeUnless { state.temperatures.isStale }
+        ?.firstOrNull { it.name.contains("cpu", ignoreCase = true) || it.name.contains("package", ignoreCase = true) }
+    ValueCard(stringResource(R.string.cpu), temperature?.let { String.format(currentLocale(), "%.0f °C", it.celsius) }, percentText(percent), modifier) {
+        val description = stringResource(R.string.cpu_history)
+        Row(
+            Modifier.fillMaxWidth().height(36.dp).semantics { contentDescription = description },
+            Arrangement.spacedBy(4.dp), Alignment.Bottom,
+        ) {
+            repeat(HISTORY) { index ->
+                val value = history.getOrNull(index - (HISTORY - history.size))
+                Box(
+                    Modifier.weight(1f).height(if (value == null) 4.dp else (6f + 30f * (value / 100f).coerceIn(0f, 1f)).dp)
+                        .background(if (index == HISTORY - 1 && value != null) Orange else Raid.colors.track, RoundedCornerShape(4.dp)),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun Meter(fraction: Double) {
-    LinearProgressIndicator({ fraction.toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+private fun MemoryCard(system: SystemStatus, modifier: Modifier) {
+    val total = system.memoryTotalBytes
+    val used = if (total != null && system.memoryAvailableBytes != null) total - system.memoryAvailableBytes else null
+    val fraction = system.memoryPercent?.div(100) ?: if (used != null && total != null && total > 0) used.toDouble() / total else null
+    ValueCard(
+        stringResource(R.string.ram), total?.let { stringResource(R.string.of_total, bytesText(it)) },
+        if (used != null) bytesText(used) else percentText(system.memoryPercent), modifier,
+    ) {
+        val filled = fraction?.let { Math.round(it * 10).toInt().coerceIn(0, 10) } ?: 0
+        Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(3.dp)) {
+            repeat(10) { index ->
+                Box(Modifier.weight(1f).height(36.dp).background(if (index < filled) Raid.colors.text else Raid.colors.track, RoundedCornerShape(6.dp)))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ValueCard(label: String, extra: String?, value: String, modifier: Modifier, graphic: @Composable () -> Unit) =
+    RaidCard(modifier, padding = 18.dp, gap = 6.dp) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Text(label, color = Raid.colors.muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            if (extra != null) Text(
+                extra, Modifier.weight(1f), color = Raid.colors.muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End,
+            )
+        }
+        Text(value, style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.weight(1f))
+        graphic()
+    }
+
+@Composable
+private fun <T> CountCard(icon: Int, label: String, section: Section<List<T>>, isRunning: (T) -> Boolean, onClick: () -> Unit, modifier: Modifier) =
+    RaidCard(modifier, padding = 18.dp, gap = 12.dp, onClick = onClick) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            IconDisc(icon, size = 44.dp)
+            RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp)
+        }
+        Column {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            val all = section.data
+            Muted(
+                when {
+                    all != null && section.isStale -> stringResource(R.string.last_seen, timeText(section.updatedAt))
+                    all != null -> stringResource(R.string.containers_running, all.count(isRunning), all.size)
+                    section.failure != null -> stringResource(R.string.unknown)
+                    else -> stringResource(R.string.loading)
+                },
+            )
+        }
+    }
+
+@Composable
+private fun TemperatureCard(readings: List<TemperatureReading>) = RaidCard {
+    SectionTitle(stringResource(R.string.temperatures))
+    readings.forEach { reading ->
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Text(reading.name, Modifier.weight(1f), color = Raid.colors.muted, style = MaterialTheme.typography.bodyLarge)
+            val color = when (reading.level) {
+                TemperatureReading.Level.WARNING -> Raid.colors.warning
+                TemperatureReading.Level.CRITICAL -> Raid.colors.bad
+                else -> Raid.colors.text
+            }
+            Text(String.format(currentLocale(), "%.0f °C", reading.celsius), color = color, style = MaterialTheme.typography.titleMedium)
+        }
+    }
 }

@@ -111,7 +111,8 @@ class LocalPartsTest {
     }
 
     @Test fun formatsLikeTheWebGui() {
-        assertEquals("12,0 TB", formatBytes(12_000_000_000_000, Locale.GERMANY))
+        assertEquals("12 TB", formatBytes(12_000_000_000_000, Locale.GERMANY))
+        assertEquals("23,8 TB", formatBytes(23_800_000_000_000, Locale.GERMANY))
         assertEquals("640 GB", formatBytes(640_000_000_000, Locale.US))
         assertEquals("0 B", formatBytes(0, Locale.US))
     }

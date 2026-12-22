@@ -23,7 +23,7 @@ adb logcat -c
 adb install -r "$apk"
 adb shell am start -W -n "$package/.MainActivity"
 wait_for "Try the demo"
-bounds=$(grep -oE 'text="Try the demo"[^>]*bounds="[^"]*"' "$dump" | head -1 | grep -oE '[0-9]+' | tail -4 | xargs)
+bounds=$(grep -oE 'text="Try the demo[^"]*"[^>]*bounds="[^"]*"' "$dump" | head -1 | grep -oE '[0-9]+' | tail -4 | xargs)
 read -r left top right bottom <<<"$bounds"
 adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
 wait_for "Demo-Tower"

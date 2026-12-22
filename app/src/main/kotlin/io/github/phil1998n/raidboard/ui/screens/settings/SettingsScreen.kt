@@ -2,113 +2,152 @@ package io.github.phil1998n.raidboard.ui.screens.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.store.AppData
 import io.github.phil1998n.raidboard.domain.Server
-import io.github.phil1998n.raidboard.ui.components.ConfirmDialog
-import io.github.phil1998n.raidboard.ui.components.InfoCard
+import io.github.phil1998n.raidboard.domain.ServerAddress
+import io.github.phil1998n.raidboard.ui.components.*
+import io.github.phil1998n.raidboard.ui.theme.Ink
+import io.github.phil1998n.raidboard.ui.theme.Orange
+import io.github.phil1998n.raidboard.ui.theme.Raid
 
 class SettingsActions(
     val onLock: (Boolean) -> Unit,
     val onViewOnly: (Boolean) -> Unit,
+    val onAdd: () -> Unit,
     val onAddRemote: (Server) -> Unit,
     val onRemoveRemote: (Server) -> Unit,
     val onRemove: (Server) -> Unit,
+    val onPrivacy: () -> Unit,
+    val onLicenses: () -> Unit,
+    val onBack: () -> Unit,
 )
 
 @Composable
-fun SettingsScreen(
-    data: AppData,
-    lockAvailable: Boolean,
-    version: String,
-    actions: SettingsActions,
-    modifier: Modifier = Modifier,
-) {
+fun SettingsScreen(data: AppData, lockAvailable: Boolean, version: String, actions: SettingsActions, modifier: Modifier = Modifier) {
     var removing by remember { mutableStateOf<Server?>(null) }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            SwitchRow(
-                R.string.setting_lock,
-                if (lockAvailable) R.string.setting_lock_text else R.string.setting_lock_unavailable,
-                data.lockEnabled, lockAvailable || data.lockEnabled, actions.onLock,
-            )
+    ScreenList(modifier) {
+        block("header") { SubpageHeader(stringResource(R.string.settings), actions.onBack) }
+        block("serversTitle") { SectionTitle(stringResource(R.string.servers), Modifier.padding(top = 8.dp)) }
+        data.servers.forEach { server -> block(server.id) { ServerCard(server, actions) { removing = server } } }
+        block("add") {
+            if (data.servers.isEmpty()) Muted(stringResource(R.string.no_servers), Modifier.padding(bottom = 12.dp))
+            PillButton(stringResource(R.string.welcome_add), actions.onAdd, icon = R.drawable.ic_plus)
         }
-        item {
-            SwitchRow(R.string.setting_view_only, R.string.setting_view_only_text, data.viewOnly, true, actions.onViewOnly)
-        }
-        items(data.servers, key = { it.id }) { server ->
-            InfoCard(server.name) {
-                server.addresses.forEach { Text(it.url) }
-                if (server.remote == null) {
-                    TextButton({ actions.onAddRemote(server) }) { Text(stringResource(R.string.add_remote)) }
-                } else {
-                    TextButton({ actions.onRemoveRemote(server) }) { Text(stringResource(R.string.remove_remote)) }
-                }
-                TextButton({ removing = server }) { Text(stringResource(R.string.remove_server)) }
+        block("security") {
+            SectionTitle(stringResource(R.string.security), Modifier.padding(top = 8.dp, bottom = 14.dp))
+            RaidCard(gap = 20.dp) {
+                SwitchRow(
+                    stringResource(R.string.setting_lock),
+                    stringResource(if (lockAvailable) R.string.setting_lock_text else R.string.setting_lock_unavailable),
+                    data.lockEnabled, lockAvailable || data.lockEnabled, actions.onLock,
+                )
+                SwitchRow(stringResource(R.string.setting_view_only), stringResource(R.string.setting_view_only_text), data.viewOnly, true, actions.onViewOnly)
             }
         }
-        item {
-            InfoCard(stringResource(R.string.about)) {
-                Text(stringResource(R.string.version, version))
-                Text(stringResource(R.string.license))
-                Text(stringResource(R.string.disclaimer), style = MaterialTheme.typography.bodySmall)
+        block("about") {
+            SectionTitle(stringResource(R.string.about), Modifier.padding(top = 8.dp, bottom = 14.dp))
+            RaidCard {
+                Column {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
+                    Muted(stringResource(R.string.version, version))
+                }
+                Muted(stringResource(R.string.license))
+                Muted(stringResource(R.string.disclaimer))
+                IconRow(
+                    stringResource(R.string.privacy), stringResource(R.string.privacy_text),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onPrivacy),
+                    leading = { IconDisc(R.drawable.ic_shield_check) },
+                    trailing = { RaidIcon(R.drawable.ic_arrow_square_out, tint = Raid.colors.muted, size = 20.dp) },
+                )
+                IconRow(
+                    stringResource(R.string.licenses), stringResource(R.string.licenses_text),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onLicenses),
+                    leading = { IconDisc(R.drawable.ic_info) },
+                    trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
             }
         }
     }
     removing?.let { server ->
-        ConfirmDialog(
-            stringResource(R.string.remove_server_title, server.name),
-            stringResource(R.string.remove_server_text),
-            onConfirm = { removing = null; actions.onRemove(server) },
-            onDismiss = { removing = null },
+        ConfirmSheet(
+            stringResource(R.string.remove_server_title, server.name), stringResource(R.string.remove_server_text),
+            stringResource(R.string.remove_server),
+            onConfirm = { removing = null; actions.onRemove(server) }, onDismiss = { removing = null },
+            icon = R.drawable.ic_trash, danger = true,
         )
     }
 }
 
 @Composable
-private fun SwitchRow(title: Int, text: Int, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(text), style = MaterialTheme.typography.bodySmall)
+private fun ServerCard(server: Server, actions: SettingsActions, onRemove: () -> Unit) = RaidCard(Modifier.fillMaxWidth()) {
+    Text(server.name, style = MaterialTheme.typography.titleLarge)
+    AddressRow(R.drawable.ic_house, R.string.address_home, server.local)
+    server.remote?.let { AddressRow(R.drawable.ic_globe, R.string.address_away, it) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (server.remote == null) {
+            SoftButton(stringResource(R.string.add_remote), { actions.onAddRemote(server) }, Modifier.fillMaxWidth(), R.drawable.ic_plus)
+        } else {
+            SoftButton(stringResource(R.string.remove_remote), { actions.onRemoveRemote(server) }, Modifier.fillMaxWidth(), R.drawable.ic_x)
         }
-        Switch(checked, onChange, enabled = enabled)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ServerSheet(
-    data: AppData,
-    onSelect: (String) -> Unit,
-    onAdd: () -> Unit,
-    onSettings: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(onDismiss) {
-        val activeId = data.activeServer?.id
-        data.servers.forEach { ServerRow(it.name, it.local.url, it.id == activeId) { onSelect(it.id) } }
-        ServerRow(stringResource(R.string.demo_server), null, activeId == Server.DEMO_ID) { onSelect(Server.DEMO_ID) }
-        TextButton(onAdd) { Text(stringResource(R.string.welcome_add)) }
-        TextButton(onSettings) { Text(stringResource(R.string.settings)) }
-        Spacer(Modifier.height(24.dp))
+        SoftButton(stringResource(R.string.remove_server), onRemove, Modifier.fillMaxWidth(), R.drawable.ic_trash, content = Raid.colors.bad)
     }
 }
 
 @Composable
-private fun ServerRow(name: String, address: String?, selected: Boolean, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(name) },
-        supportingContent = address?.let { { Text(it) } },
-        leadingContent = { RadioButton(selected, onClick = null) },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
+private fun AddressRow(icon: Int, label: Int, address: ServerAddress) = IconRow(
+    stringResource(label), if (address.isEncrypted) address.url else address.url + "\n" + stringResource(R.string.unencrypted),
+    leading = { IconDisc(icon) },
+)
+
+@Composable
+fun ServerSheet(data: AppData, onSelect: (String) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit) = FloatingSheet(onDismiss) { close ->
+    val activeId = data.activeServer?.id
+    SheetTitle(stringResource(R.string.servers))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        data.servers.forEach { server ->
+            ServerRow(server.name, server.local.url.substringAfter("://"), server.id == activeId, R.drawable.ic_hard_drives) { close { onSelect(server.id) } }
+        }
+        ServerRow(stringResource(R.string.demo_server), stringResource(R.string.demo_text), activeId == Server.DEMO_ID, R.drawable.ic_flask) {
+            close { onSelect(Server.DEMO_ID) }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        PillButton(stringResource(R.string.welcome_add), { close(onAdd) }, icon = R.drawable.ic_plus)
+        QuietButton(stringResource(R.string.settings), { close(onSettings) })
+    }
+}
+
+@Composable
+private fun ServerRow(name: String, text: String, selected: Boolean, icon: Int, onClick: () -> Unit) = IconRow(
+    name, text, Modifier.clip(RoundedCornerShape(28.dp)).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(vertical = 6.dp),
+    leading = { if (selected) IconDisc(icon, container = Orange, content = Ink) else IconDisc(icon) },
+    trailing = { if (selected) RaidIcon(R.drawable.ic_check, modifier = Modifier.padding(end = 6.dp)) },
+)
+
+@Composable
+fun LicensesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val resources = LocalResources.current
+    val sections = remember(resources) {
+        resources.openRawResource(R.raw.licenses).bufferedReader().use { it.readText() }.split("\n\n")
+    }
+    ScreenList(modifier, gap = 12.dp) {
+        block("header") { SubpageHeader(stringResource(R.string.licenses), onBack) }
+        sections.forEachIndexed { index, text ->
+            block(index) {
+                if (text.startsWith("# ")) SectionTitle(text.removePrefix("# "), Modifier.padding(top = 12.dp)) else Muted(text)
+            }
+        }
+    }
 }
