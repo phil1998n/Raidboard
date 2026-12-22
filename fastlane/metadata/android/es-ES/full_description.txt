@@ -1,7 +1,7 @@
 Raidboard te muestra en el móvil cómo está tu servidor Unraid y te deja actuar cuando hace falta.
 
 ALMACENAMIENTO
-• Espacio libre en el array, los pools y los recursos compartidos
+• Espacio libre en el array, los pools y los compartidos
 • Uso, temperatura y errores de lectura de cada disco
 • Iniciar y detener el array, comprobar la paridad
 • Los discos en reposo siguen en reposo
@@ -11,12 +11,12 @@ CONTENEDORES Y VM
 • Actualizar los contenedores uno a uno o todos a la vez
 • Leer los registros y abrir la interfaz web de un contenedor
 
-NOTIFICACIONES
+AVISOS
 • Leer y archivar los avisos de Unraid
 
 SEGURIDAD
 • Las acciones delicadas piden confirmación; para detener el array hay que deslizar
-• El modo de solo lectura oculta todo lo que modifica el servidor
+• «Solo ver» oculta todo lo que modifica el servidor
 • Bloqueo de la app con huella, cara o bloqueo de pantalla
 • Las credenciales se guardan cifradas en tu móvil
 

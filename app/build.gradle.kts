@@ -59,9 +59,6 @@ android {
         }
     }
 
-    // Play würde sonst nur die Systemsprache ausliefern, die Sprachauswahl in der App fände dann keine Texte.
-    bundle.language.enableSplit = false
-
     sourceSets {
         // Der nachgestellte Server dient den lokalen Tests und denen auf dem Gerät.
         listOf("test", "androidTest").forEach { getByName(it).kotlin.directories.add("src/sharedTest/kotlin") }
