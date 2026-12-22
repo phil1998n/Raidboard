@@ -49,7 +49,15 @@ fun ActionConfirmation(confirmation: Confirmation, serverName: String, onConfirm
         ConfirmSheet(title, text?.let { stringResource(it) }, stringResource(button), onConfirm, onDismiss, icon, danger, serverName)
 
     when (val action = confirmation.action) {
-        ServerAction.StopArray -> StopArraySheet(confirmation, serverName, onConfirm, onDismiss)
+        ServerAction.StopArray -> SlideSheet(
+            R.string.confirm_stop_array, R.string.stop_array_shares, R.string.slide_to_stop, confirmation, serverName, onConfirm, onDismiss,
+        )
+        ServerAction.RestartServer -> SlideSheet(
+            R.string.confirm_server_restart, R.string.server_restart_text, R.string.slide_to_restart, confirmation, serverName, onConfirm, onDismiss,
+        )
+        ServerAction.ShutDownServer -> SlideSheet(
+            R.string.confirm_server_shut_down, R.string.server_shut_down_text, R.string.slide_to_shut_down, confirmation, serverName, onConfirm, onDismiss,
+        )
         ServerAction.StartArray -> ask(stringResource(R.string.confirm_start_array), null, R.string.array_start, R.drawable.ic_play)
         is ServerAction.StartParityCheck -> ask(
             stringResource(R.string.confirm_parity_start),
@@ -86,22 +94,25 @@ fun ActionConfirmation(confirmation: Confirmation, serverName: String, onConfirm
     }
 }
 
+/** Für alles, was sämtliche Dienste beendet. Ausgelöst wird nur durch Schieben. */
 @Composable
-private fun StopArraySheet(confirmation: Confirmation, serverName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) =
+private fun SlideSheet(
+    title: Int, text: Int, slide: Int, confirmation: Confirmation, serverName: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
+) =
     FloatingSheet(onDismiss) { close ->
-        SheetTitle(stringResource(R.string.confirm_stop_array), stringResource(R.string.stop_array_shares, serverName))
+        SheetTitle(stringResource(title), stringResource(text, serverName))
         if (confirmation.checking) {
             Text(stringResource(R.string.confirm_checking), style = MaterialTheme.typography.bodyLarge)
         } else {
             Ending(confirmation)
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SlideToConfirm(stringResource(R.string.slide_to_stop), enabled = !confirmation.checking, onConfirm = { close(onConfirm) })
+            SlideToConfirm(stringResource(slide), enabled = !confirmation.checking, onConfirm = { close(onConfirm) })
             QuietButton(stringResource(R.string.cancel), { close(onDismiss) })
         }
     }
 
-/** Was der Stopp beendet. Unbekanntes wird genannt, statt wie „nichts“ auszusehen. */
+/** Was dadurch endet. Unbekanntes wird genannt, statt wie „nichts“ auszusehen. */
 @Composable
 private fun Ending(confirmation: Confirmation) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     val containers = confirmation.runningContainers

@@ -78,6 +78,35 @@ class AppFlowTest {
         compose.onNodeWithText("Array starten").assertDoesNotExist()
     }
 
+    @Test fun theServerMenuStopsTheArrayAfterSliding() {
+        open()
+        openServerMenu()
+        compose.onNodeWithText("Array stoppen").performClick()
+        waitFor("werden beendet")
+        compose.onNodeWithContentDescription(SLIDER).performTouchInput { swipeRight(startX = 40f, endX = right) }
+        waitFor("Gestoppt")
+        openServerMenu()
+        compose.onNodeWithText("Array starten").assertExists()
+    }
+
+    @Test fun shuttingDownNamesTheServerAndNeedsSliding() {
+        open()
+        openServerMenu()
+        compose.onNodeWithText("Herunterfahren").performClick()
+        waitFor("Demo-Tower bleibt aus")
+        waitFor("werden beendet")
+        compose.onNodeWithContentDescription("Zum Ausschalten schieben").performTouchInput { click() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Server herunterfahren?").assertExists()
+    }
+
+    private fun openServerMenu() {
+        val button = hasContentDescription("Demo-Tower steuern")
+        compose.waitUntilAtLeastOneExists(button, 10_000)
+        compose.onNode(button).performClick()
+        waitFor("Neu starten")
+    }
+
     private fun openStopSheet() {
         open()
         openTab("Speicher")
@@ -92,6 +121,12 @@ class AppFlowTest {
     @Test fun viewOnlyHidesEveryAction() {
         open()
         runBlocking { container.store.setViewOnly(true) }
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Demo-Tower steuern"), 10_000)
+        compose.onNodeWithContentDescription("Demo-Tower steuern").performClick()
+        waitFor("Nur ansehen")
+        compose.onNodeWithText("Array stoppen").assertDoesNotExist()
+        compose.onNodeWithText("Herunterfahren").assertDoesNotExist()
+        compose.onNode(isPopup()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
         openTab("Speicher")
         waitFor("Nur ansehen")
         compose.onNodeWithContentDescription("Array verwalten").assertDoesNotExist()

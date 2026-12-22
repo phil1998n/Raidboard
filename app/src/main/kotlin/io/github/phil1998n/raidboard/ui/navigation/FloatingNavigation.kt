@@ -36,7 +36,7 @@ fun FloatingNavigation(tabs: List<Tab>, isSelected: (Tab) -> Boolean, onSelect: 
         modifier.fillMaxWidth()
             .background(Brush.verticalGradient(0f to background.copy(alpha = 0f), .55f to background.copy(alpha = .94f), 1f to background.copy(alpha = .94f)))
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(start = 24.dp, top = 44.dp, end = 24.dp, bottom = 16.dp),
+            .padding(start = 16.dp, top = 44.dp, end = 16.dp, bottom = 16.dp),
         Alignment.Center,
     ) {
         Row(
@@ -51,7 +51,7 @@ fun FloatingNavigation(tabs: List<Tab>, isSelected: (Tab) -> Boolean, onSelect: 
                         .heightIn(min = 54.dp).clip(RoundedCornerShape(27.dp))
                         .background(if (selected) Orange else Color.Transparent)
                         .selectable(selected, role = Role.Tab) { onSelect(tab) }
-                        .then(if (selected) Modifier.padding(start = 16.dp, end = 20.dp) else Modifier.semantics { contentDescription = label }),
+                        .then(if (selected) Modifier.padding(start = 14.dp, end = 16.dp) else Modifier.semantics { contentDescription = label }),
                     Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
                 ) {
                     RaidIcon(tab.icon, tint = if (selected) Ink else Color.White)

@@ -248,6 +248,7 @@ private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavControl
             onVms = { nav.openTab(VmsRoute) },
             onRetry = viewModel::refresh,
             onCheckCertificate = onCheckCertificate,
+            onAction = viewModel::request,
         ),
     )
 }
