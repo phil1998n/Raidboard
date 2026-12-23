@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_card">#FFFFFF</color>
+    <color name="widget_soft">#EFEDEB</color>
+    <color name="widget_text">#1C1B1B</color>
+    <color name="widget_muted">#6A6461</color>
+    <color name="widget_orange">#FF8C2F</color>
+    <color name="widget_danger">#D61F1F</color>
+    <color name="widget_ink">#1C1B1B</color>
+    <color name="widget_white">#FFFFFF</color>
+    <color name="widget_night">#120A07</color>
+    <color name="widget_peach">#FFE3CF</color>
+    <dimen name="widget_radius">26dp</dimen>
+    <dimen name="widget_inner_radius">18dp</dimen>
+    <drawable name="widget_hero">@drawable/widget_plain</drawable>
+</resources>

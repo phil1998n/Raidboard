@@ -109,6 +109,10 @@ interface Platform {
      * Nach längerer Pause wieder `false`. Compose beobachtet den Wert. */
     val ownerConfirmed: Boolean
     fun confirmOwner(onConfirmed: () -> Unit)
+
+    /** Manche Startbildschirme nehmen Widgets nur aus ihrer eigenen Auswahl an. */
+    val canAddWidget: Boolean get() = false
+    fun addWidget() = Unit
 }
 
 @Composable
@@ -223,6 +227,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                             onRemoveRemote = viewModel::removeRemoteAddress,
                             onRemove = { viewModel.remove(it.id) },
                             onLanguage = platform::setLanguage,
+                            onAddWidget = if (platform.canAddWidget) platform::addWidget else null,
                             onCredits = { nav.navigate(CreditsRoute) },
                             onPrivacy = { platform.openWebPage(resources.getString(R.string.privacy_url)) },
                             onLicenses = { nav.navigate(LicensesRoute) },

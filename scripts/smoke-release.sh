@@ -34,6 +34,28 @@ tap() {
   adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
 }
 
+# Fürs Protokoll, die Bilder liegen nur in den Artefakten.
+show_texts() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml >"$dump" 2>/dev/null || true
+  echo "$1:"
+  grep -oE '(text|content-desc)="[^"]+"' "$dump" | sort -u || true
+}
+
+# Startbildschirme legen neue Widgets oft auf eine eigene Seite rechts daneben.
+find_on_home() {
+  for _ in 1 2 3; do
+    for _ in $(seq 1 6); do
+      adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+      adb shell cat /sdcard/ui.xml >"$dump" 2>/dev/null || true
+      grep -q "$1" "$dump" && return 0
+      sleep 1
+    done
+    adb shell input swipe 950 1200 100 1200 200
+  done
+  wait_for "$1"
+}
+
 # Tippt in das Eingabefeld und schickt ab. Vorher muss alles angekommen sein, die App darf keine Zeichen verlieren.
 enter() {
   adb shell input text "$1"
@@ -52,6 +74,28 @@ wait_for "Try the demo"
 tap "Try the demo"
 wait_for "Demo-Tower"
 adb exec-out screencap -p >smoke-release.png
+# Das Widget läuft im Startbildschirm, also in einer fremden App. Nur dort zeigt sich, ob Layouts und Schriften ankommen.
+tap "Settings"
+wait_for "=\"App lock"
+adb shell input swipe 540 1800 540 500 300
+tap "Home screen widget"
+# "Add automatically" oder "Add to home screen", aber nicht "Add address for away" aus der App.
+tap "[Aa][Dd][Dd] [AaTt][UuOo]"
+sleep 2
+show_texts "Nach dem Hinzufügen"
+# Darf der Startbildschirm Widgets nicht selbst einbinden, fragt Android noch einmal nach.
+if grep -qi 'text="create"' "$dump"; then tap "[Cc][Rr][Ee][Aa][Tt][Ee]\""; sleep 2; fi
+adb shell input keyevent KEYCODE_HOME
+# Schmale Größen schreiben 46° statt 46 °C. Die Temperatur kommt erst mit dem ersten Abruf im Hintergrund.
+find_on_home "46 \?°"
+show_texts "Widget"
+sleep 2
+adb exec-out screencap -p >smoke-widget.png
+tap "Demo-Tower"
+# Die App öffnet sich dort, wo sie verlassen wurde.
+wait_for "=\"App lock"
+adb shell input keyevent KEYCODE_BACK
+wait_for "Free in the array"
 # Das Terminal lädt nativen Code, der Klassen der App beim Namen sucht.
 tap "Manage"
 tap "Terminal"

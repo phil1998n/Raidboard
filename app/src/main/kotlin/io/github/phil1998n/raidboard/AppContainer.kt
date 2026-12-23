@@ -5,8 +5,12 @@
 package io.github.phil1998n.raidboard
 
 import android.app.Application
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.ssh.DemoTerminalAccess
@@ -17,6 +21,8 @@ import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.store.KeystoreCipher
 import io.github.phil1998n.raidboard.data.store.SecretCipher
 import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.widget.WidgetStore
+import io.github.phil1998n.raidboard.widget.Widgets
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -91,11 +97,28 @@ internal fun deleteWebViewData(data: File, cache: File) =
 class RaidboardApplication : Application() {
     lateinit var container: AppContainer
         private set
+    lateinit var widgets: Widgets
+        private set
 
     override fun onCreate() {
         super.onCreate()
         deleteWebViewData(dataDir, cacheDir)
         container = AppContainer(noBackupFilesDir, KeystoreCipher())
         container.watchNetwork(getSystemService(ConnectivityManager::class.java))
+        widgets = Widgets(this, container, WidgetStore(File(noBackupFilesDir, "widgets.json")))
+        widgets.watch()
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) = widgets.onAppLeft()
+        })
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        redrawWidgets()
+    }
+
+    /** Für Texte in einer anderen Sprache. */
+    fun redrawWidgets() {
+        widgets.launch { draw() }
     }
 }

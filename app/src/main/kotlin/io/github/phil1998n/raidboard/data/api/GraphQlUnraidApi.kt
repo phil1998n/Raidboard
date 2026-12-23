@@ -26,6 +26,7 @@ import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Permissions
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
+import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.ServerIdentity
 import io.github.phil1998n.raidboard.domain.UnraidApi
 import io.github.phil1998n.raidboard.graphql.*
@@ -96,6 +97,9 @@ class GraphQlUnraidApi(
 
     /** Nach einem Netzwechsel wird wieder zuerst die lokale Adresse versucht. */
     private val active: Endpoint? get() = lastWorking?.takeIf { it.generation == networkGeneration() }?.endpoint
+
+    /** Die Adresse, die zuletzt geantwortet hat. `null`, wenn die letzte Abfrage an allen Adressen scheiterte. */
+    val answeredBy: ServerAddress? get() = lastWorking?.endpoint?.http?.address
 
     /**
      * Darf von jedem Thread kommen, auch aus einer abgebrochenen Coroutine. Das Schließen von TLS-Verbindungen

@@ -4,8 +4,10 @@
 
 package io.github.phil1998n.raidboard.ui.components
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.phil1998n.raidboard.R
@@ -111,12 +113,14 @@ private val numberedDisk = Regex("(disk|parity)(\\d*)", RegexOption.IGNORE_CASE)
 
 /** „disk3“ wird zu „Disk 3“. Selbst vergebene Pool-Namen bleiben, wie sie sind. */
 @Composable
-fun diskLabel(name: String): String {
+fun diskLabel(name: String): String = diskLabel(name, LocalResources.current)
+
+fun diskLabel(name: String, resources: Resources): String {
     val (kind, number) = numberedDisk.matchEntire(name)?.destructured ?: return name.replaceFirstChar(Char::titlecase)
     return when {
-        kind.equals("disk", ignoreCase = true) -> if (number.isEmpty()) name else stringResource(R.string.disk_name, number)
-        number.isEmpty() -> stringResource(R.string.parity_disk)
-        else -> stringResource(R.string.parity_disk_n, number)
+        kind.equals("disk", ignoreCase = true) -> if (number.isEmpty()) name else resources.getString(R.string.disk_name, number)
+        number.isEmpty() -> resources.getString(R.string.parity_disk)
+        else -> resources.getString(R.string.parity_disk_n, number)
     }
 }
 

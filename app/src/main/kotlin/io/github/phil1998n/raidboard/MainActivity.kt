@@ -5,7 +5,9 @@
 package io.github.phil1998n.raidboard
 
 import android.app.KeyguardManager
+import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -15,10 +17,6 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.annotation.StringRes
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
-import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-import androidx.biometric.BiometricPrompt
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
@@ -27,7 +25,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
@@ -36,6 +33,7 @@ import io.github.phil1998n.raidboard.ui.navigation.Platform
 import io.github.phil1998n.raidboard.ui.navigation.RaidboardApp
 import io.github.phil1998n.raidboard.ui.screens.lock.LockScreen
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
+import io.github.phil1998n.raidboard.widget.ServerWidget
 
 /** Beim Drehen bleibt die App entsperrt, nach einem Neustart des Prozesses nicht. */
 class LockState : ViewModel() {
@@ -128,6 +126,14 @@ class MainActivity : FragmentActivity(), Platform {
 
     override fun setLanguage(language: AppLanguage) {
         if (languages.set(language)) recreate()
+        (application as RaidboardApplication).redrawWidgets()
+    }
+
+    override val canAddWidget: Boolean
+        get() = AppWidgetManager.getInstance(this)?.isRequestPinAppWidgetSupported == true
+
+    override fun addWidget() {
+        AppWidgetManager.getInstance(this)?.requestPinAppWidget(ComponentName(this, ServerWidget::class.java), null, null)
     }
 
     override val lockAvailable: Boolean
@@ -168,25 +174,7 @@ class MainActivity : FragmentActivity(), Platform {
         )
     }
 
-    private fun authenticate(@StringRes reason: Int = R.string.setting_lock_text, onSuccess: () -> Unit) {
-        val prompt = BiometricPrompt(
-            this,
-            ContextCompat.getMainExecutor(this),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
-            },
-        )
-        prompt.authenticate(
-            BiometricPrompt.PromptInfo.Builder()
-                .setTitle(getString(R.string.app_name))
-                .setSubtitle(getString(reason))
-                .setAllowedAuthenticators(AUTHENTICATORS)
-                .build(),
-        )
-    }
-
     private companion object {
-        const val AUTHENTICATORS = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
         const val LOCK_AFTER_MILLIS = 30_000L
         const val LOCK_AFTER_RESULT_MILLIS = 5 * 60_000L
     }

@@ -88,6 +88,7 @@ JDK 21 and the Android SDK are required.
 | `ui.state` | ViewModels and screen states |
 | `ui.screens` | Stateless screens |
 | `ui.components`, `ui.theme` | Shared building blocks and theme |
+| `widget` | Home screen widget: values, background refresh, setup |
 
 `app/src/main/graphql/schema.graphqls` contains only the part of the Unraid API that the app uses.
 
