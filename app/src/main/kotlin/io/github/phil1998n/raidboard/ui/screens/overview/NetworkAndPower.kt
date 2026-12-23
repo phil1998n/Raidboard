@@ -98,7 +98,7 @@ internal fun UpsCard(ups: UpsStatus) = RaidCard {
         UpsStatus.State.LOW_BATTERY -> Danger to Color.White
         else -> Orange to Ink
     }
-    IconRow(stringResource(R.string.ups), "$state, ${ups.name}", leading = { IconDisc(R.drawable.ic_lightning, container = disc, content = onDisc) })
+    IconRow(stringResource(R.string.ups), listOf(state, ups.name).filter(String::isNotBlank).joinToString(", "), leading = { IconDisc(R.drawable.ic_lightning, container = disc, content = onDisc) })
     if (ups.chargePercent != null || ups.runtimeSeconds != null) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         ups.chargePercent?.let { Fact(stringResource(R.string.ups_charge), percentText(it.toDouble()), Modifier.weight(1f)) }
         ups.runtimeSeconds?.let { Fact(stringResource(R.string.ups_runtime), durationText(Duration.ofSeconds(it.toLong())), Modifier.weight(1f)) }
@@ -107,4 +107,11 @@ internal fun UpsCard(ups: UpsStatus) = RaidCard {
         val load = percentText(it.toDouble())
         Muted(if (ups.watts != null) stringResource(R.string.ups_load_watts, load, ups.watts) else stringResource(R.string.ups_load, load))
     }
+}
+
+/** Die Werte des NUT-Plugins gibt es nur mit der Anmeldung als root. */
+@Composable
+internal fun UpsAccessCard(onSetUp: () -> Unit) = RaidCard {
+    IconRow(stringResource(R.string.ups), stringResource(R.string.ups_nut_access), leading = { IconDisc(R.drawable.ic_lightning) })
+    SoftButton(stringResource(R.string.power_set_up), onSetUp, Modifier.fillMaxWidth(), R.drawable.ic_key)
 }

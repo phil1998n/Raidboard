@@ -88,6 +88,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
             {"date":null,"duration":0,"speed":"0","status":"COMPLETED","errors":0}]}"""
         "Network" -> """{"info":{"id":"i","networkInterfaces":[{"id":"e","name":"eth0","speed":2500,"ipAddress":""},{"id":"b","name":"br0","speed":-1,"ipAddress":"192.168.1.10"}]},
             "metrics":{"id":"m","network":[${traffic("eth0")},${traffic("br0")},${traffic("vethab12")},${traffic("docker0")}]}}"""
+        "Plugins" -> """{"installedUnraidPlugins":["dynamix.unraid.net.plg"${if (web.nut == null) "" else ",\"nut-dw.plg\""}]}"""
         "Ups" -> """{"upsDevices":[]}"""
         "Alerts" -> """{"notifications":{"id":"n","alerts":[],"warnings":[${alerts.joinToString()}]}}"""
         "ContainerStart" -> """{"docker":{"start":{"id":"c2"}}}"""

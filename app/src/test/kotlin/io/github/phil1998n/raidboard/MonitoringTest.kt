@@ -10,6 +10,7 @@ import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.api.parseParitySpeed
 import io.github.phil1998n.raidboard.data.api.withRates
+import io.github.phil1998n.raidboard.data.web.parseNut
 import io.github.phil1998n.raidboard.domain.*
 import io.github.phil1998n.raidboard.domain.ServerAction.ContainerAction.Kind
 import java.time.Instant
@@ -88,6 +89,49 @@ class MonitoringTest {
         val lost = api.ups()!!
         assertEquals(UpsStatus.State.DISCONNECTED, lost.state)
         assertEquals("erfundene Werte bleiben weg", listOf(null, null, null, null), listOf(lost.chargePercent, lost.runtimeSeconds, lost.loadPercent, lost.watts))
+    }
+
+    private val nut = """
+        battery.charge: 97
+        battery.runtime: 1830
+        device.mfr: EATON
+        device.model: Ellipse PRO 850
+        ups.load: 20
+        ups.realpower.nominal: 510
+        ups.status: OL CHRG
+    """.trimIndent()
+
+    private fun connection(viewOnly: Boolean = false) =
+        ServerConnection(server, kotlinx.coroutines.CoroutineScope(Dispatchers.Default), { viewOnly }, api = api)
+
+    @Test fun aUpsAtTheNutPluginComesFromTheWebInterface() = runBlocking {
+        unraid.answers["Ups"] = { FakeUnraid.error("Failed to get UPS data", "INTERNAL_SERVER_ERROR") }
+        unraid.web.nut = nut
+        val connection = connection()
+        assertTrue("sagt, was fehlt", runCatching { connection.ups() }.exceptionOrNull() is ApiFailure.SignInRequired)
+        connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = server.local)
+        assertEquals(UpsStatus("EATON Ellipse PRO 850", UpsStatus.State.ONLINE, "OL CHRG", 97, 1830, 20, 102), connection.ups())
+        unraid.web.nut = ""
+        assertEquals("NUT läuft, die USV antwortet nicht", UpsStatus.State.DISCONNECTED, connection.ups()!!.state)
+        unraid.web.nut = """{"success":{"response":"<tr><td>-</td></tr>"}}"""
+        assertNull("NUT läuft nicht", connection.ups())
+        assertEquals(emptyList<Any>(), unraid.web.changes.toList())
+    }
+
+    @Test fun withoutTheNutPluginNobodyIsAskedToSignIn() = runBlocking {
+        assertNull(connection().ups())
+        unraid.web.nut = nut
+        assertNull("nur ansehen", connection(viewOnly = true).ups())
+        assertEquals(emptyList<String>(), unraid.web.signIns.toList())
+    }
+
+    @Test fun nutFlagsBecomeStates() {
+        mapOf(
+            "OL" to UpsStatus.State.ONLINE, "OB DISCHRG" to UpsStatus.State.ON_BATTERY, "OB LB" to UpsStatus.State.LOW_BATTERY,
+            "FSD OL" to UpsStatus.State.LOW_BATTERY, "OL RB" to UpsStatus.State.REPLACE_BATTERY, "OFF" to UpsStatus.State.UNKNOWN,
+        ).forEach { (flags, state) -> assertEquals(flags, state, parseNut("ups.status: $flags")!!.state) }
+        val bare = parseNut("ups.status: OL")!!
+        assertEquals("nichts erfunden", listOf(null, null, null, null), listOf(bare.chargePercent, bare.runtimeSeconds, bare.loadPercent, bare.watts))
     }
 
     @Test fun parityHistoryReadsBothSpeedFormats() = runBlocking {

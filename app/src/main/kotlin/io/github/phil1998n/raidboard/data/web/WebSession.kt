@@ -15,6 +15,7 @@ import io.github.phil1998n.raidboard.domain.ContainerStats
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.ShareExport
 import io.github.phil1998n.raidboard.domain.ShareSettings
+import io.github.phil1998n.raidboard.domain.UpsStatus
 import io.github.phil1998n.raidboard.domain.WebAdmin
 import java.io.IOException
 import java.io.OutputStream
@@ -179,6 +180,13 @@ class WebSession(
     override suspend fun shutDown() = power("shutdown")
 
     override suspend fun checkForUpdates() = post("/plugins/dynamix.docker.manager/include/DockerUpdate.php", emptyMap())
+
+    override suspend fun nutUps(): UpsStatus? {
+        requireControl()
+        val http = signedInHttp()
+        // Die Datei, die das Plugin sonst zum Herunterladen anbietet: alle Werte als Text, ohne Seriennummer.
+        return parseNut(get(http, "${http.address.url}/plugins/nut-dw/include/nut_status.php?diagsave=true".toHttpUrl()))
+    }
 
     private suspend fun power(command: String) {
         post("/webGui/include/Boot.php", mapOf("cmd" to command))

@@ -47,4 +47,5 @@
     <string name="ups_runtime">Remaining runtime</string>
     <string name="ups_load">Load %1$s</string>
     <string name="ups_load_watts">Load %1$s, %2$d W</string>
+    <string name="ups_nut_access">It is connected through the NUT plugin. To show its values, Raidboard needs management access.</string>
 </resources>

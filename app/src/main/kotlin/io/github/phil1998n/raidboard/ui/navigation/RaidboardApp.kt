@@ -333,7 +333,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
     if (settingUpAccess) {
         val connection = container.connection.collectAsStateWithLifecycle().value
         if (connection == null) settingUpAccess = false
-        else SignInSheet(connection.server.name, connection.web, platform::protectScreen, { settingUpAccess = false }, { settingUpAccess = false })
+        else SignInSheet(connection.server.name, connection.web, platform::protectScreen, { settingUpAccess = false; viewModel.refresh() }, { settingUpAccess = false })
     }
     viewModel.confirmation.collectAsStateWithLifecycle().value?.let {
         ActionConfirmation(it, it.serverName, viewModel::confirm, viewModel::dismissConfirmation, platform::protectScreen)

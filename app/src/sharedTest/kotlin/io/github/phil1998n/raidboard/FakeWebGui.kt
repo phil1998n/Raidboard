@@ -35,6 +35,9 @@ class FakeWebGui {
     /** Ersetzt die Antwort auf eine Änderung, etwa durch einen Verbindungsabbruch. */
     @Volatile var changeAnswer: (() -> MockResponse)? = null
 
+    /** Antwort des NUT-Plugins, `null` ohne Plugin. */
+    @Volatile var nut: String? = null
+
     init {
         shares["media"] = mapOf(
             "name" to "media", "nameOrig" to "media", "comment" to "Filme", "allocator" to "highwater", "splitLevel" to "2",
@@ -56,6 +59,8 @@ class FakeWebGui {
         val name = request.url.queryParameter("name").orEmpty()
         return when (path) {
             "/Docker" -> html("").also { measuring = true }
+            "/plugins/nut-dw/include/nut_status.php" ->
+                MockResponse.Builder().code(if (nut == null) 404 else 200).addHeader("Content-Type", "text/plain").body(nut.orEmpty()).build()
             "/logout" -> redirect("/login").also { session = null }
             "/webGui/include/ShareData.php" -> FakeUnraid.json(json(shares[name]))
             "/webGui/include/ProtocolData.php" -> FakeUnraid.json(json(exports[name]))

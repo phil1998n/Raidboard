@@ -47,4 +47,5 @@
     <string name="ups_runtime">Autonomía restante</string>
     <string name="ups_load">Carga %1$s</string>
     <string name="ups_load_watts">Carga %1$s, %2$d W</string>
+    <string name="ups_nut_access">Está conectado mediante el plugin NUT. Para mostrar sus valores, Raidboard necesita el acceso de gestión.</string>
 </resources>

@@ -43,6 +43,7 @@ class DemoWebAdmin(private val isViewOnly: () -> Boolean = { false }) : WebAdmin
     override suspend fun reboot() = control()
     override suspend fun shutDown() = control()
     override suspend fun checkForUpdates() = control()
+    override suspend fun nutUps() = null
     override suspend fun share(name: String) = shares[name] ?: throw ApiFailure.NotApplied()
 
     override suspend fun saveShare(original: ShareSettings?, changed: ShareSettings) {

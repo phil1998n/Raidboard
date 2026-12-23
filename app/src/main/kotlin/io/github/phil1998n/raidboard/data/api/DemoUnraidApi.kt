@@ -106,6 +106,7 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
 
     override suspend fun ups() = UpsStatus("Back-UPS ES 700G", UpsStatus.State.ONLINE, "ONLINE", 100, 41 * 60, 18, 73)
 
+    override suspend fun plugins() = emptyList<String>()
     override suspend fun alerts() = notifications(archived = false).filter { it.importance != Importance.INFO }
 
     override suspend fun shares() = listOf(

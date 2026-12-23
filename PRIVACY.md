@@ -14,7 +14,7 @@ from other servers. The developer receives no data.**
 | --- | --- | --- |
 | Server addresses, server names and confirmed certificate fingerprints | Connecting to your server | In the app's private storage on your phone |
 | API key of each server | Signing in to the Unraid API | On your phone, encrypted with a key from the Android Keystore |
-| Root password, only if you turn on "Remember password" (offered over HTTPS only) | Signing in to Unraid again for shares, settings, power actions and, if the API cannot do it, container usage and the search for container updates | On your phone, encrypted with a key from the Android Keystore |
+| Root password, only if you turn on "Remember password" (offered over HTTPS only) | Signing in to Unraid again for shares, settings, power actions and, if the API cannot do it, container usage and the search for container updates, and the values of a UPS connected through the NUT plugin | On your phone, encrypted with a key from the Android Keystore |
 | Root password you type for signing in or for SSH | Signing in once | In memory only, not saved |
 | Sign-in cookie of Unraid | Staying signed in while the app runs | In memory. While a page of the web interface is open, also in Android's web component. Deleted on closing, or at the next start if Android ended the app in between |
 | SSH port, public host key of the server and whether a key is set up | Terminal over SSH | In the app's private storage on your phone |
@@ -97,7 +97,7 @@ können zusätzlich Bilder von anderen Servern laden. Der Entwickler bekommt kei
 | --- | --- | --- |
 | Adressen und Namen der Server, Fingerabdrücke bestätigter Zertifikate | Verbindung zu deinem Server | Im geschützten Speicher der App auf deinem Handy |
 | API-Schlüssel je Server | Anmeldung an der Unraid-API | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
-| Root-Passwort, nur wenn du „Passwort merken“ einschaltest (nur über HTTPS möglich) | Erneute Anmeldung an Unraid für Freigaben, Einstellungen, Neustart, Herunterfahren und, falls die API es nicht kann, die Auslastung der Container und die Suche nach Container-Updates | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
+| Root-Passwort, nur wenn du „Passwort merken“ einschaltest (nur über HTTPS möglich) | Erneute Anmeldung an Unraid für Freigaben, Einstellungen, Neustart, Herunterfahren und, falls die API es nicht kann, die Auslastung der Container und die Suche nach Container-Updates, dazu die Werte einer USV am NUT-Plugin | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
 | Root-Passwort, das du zum Anmelden oder für SSH eintippst | Einmalige Anmeldung | Nur im Arbeitsspeicher, wird nicht gespeichert |
 | Anmelde-Cookie von Unraid | Angemeldet bleiben, solange die App läuft | Im Arbeitsspeicher. Solange eine Seite der Weboberfläche offen ist, auch in der Webansicht von Android. Gelöscht beim Schließen, oder beim nächsten Start, falls Android die App vorher beendet hat |
 | SSH-Port, öffentlicher Schlüssel des Servers und ob ein Schlüssel eingerichtet ist | Terminal über SSH | Im geschützten Speicher der App auf deinem Handy |
@@ -184,7 +184,7 @@ cargar además imágenes de otros servidores. El desarrollador no recibe ningún
 | --- | --- | --- |
 | Direcciones y nombres de los servidores, huellas de los certificados confirmados | Conectar con tu servidor | En el almacenamiento privado de la app en tu teléfono |
 | Clave de API de cada servidor | Iniciar sesión en la API de Unraid | En tu teléfono, cifrada con una clave de Android Keystore |
-| Contraseña de root, solo si activas «Recordar contraseña» (solo posible con HTTPS) | Volver a iniciar sesión en Unraid para recursos compartidos, ajustes, reinicio, apagado y, si la API no puede hacerlo, el uso de los contenedores y la búsqueda de sus actualizaciones | En tu teléfono, cifrada con una clave de Android Keystore |
+| Contraseña de root, solo si activas «Recordar contraseña» (solo posible con HTTPS) | Volver a iniciar sesión en Unraid para recursos compartidos, ajustes, reinicio, apagado y, si la API no puede hacerlo, el uso de los contenedores y la búsqueda de sus actualizaciones, además de los valores de un SAI conectado mediante el plugin NUT | En tu teléfono, cifrada con una clave de Android Keystore |
 | Contraseña de root que escribes para iniciar sesión o para SSH | Iniciar sesión una vez | Solo en la memoria, no se guarda |
 | Cookie de sesión de Unraid | Mantener la sesión mientras la app está en marcha | En la memoria. Mientras hay una página de la interfaz web abierta, también en el componente web de Android. Se borra al cerrarla, o en el siguiente inicio si Android cerró antes la app |
 | Puerto SSH, clave pública del servidor y si hay una clave configurada | Terminal por SSH | En el almacenamiento privado de la app en tu teléfono |

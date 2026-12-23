@@ -18,6 +18,7 @@ import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.TerminalAccess
 import io.github.phil1998n.raidboard.domain.UnraidApi
+import io.github.phil1998n.raidboard.domain.UpsStatus
 import io.github.phil1998n.raidboard.domain.WebAdmin
 import java.time.Instant
 import kotlin.time.Duration
@@ -86,6 +87,27 @@ class ServerConnection(
             if (failure !is ApiFailure) throw failure
             statsFromWeb = failure is ApiFailure.NoStats
             emitAll(webStats(failure))
+        }
+    }
+
+    /** Plugins ändern sich selten, einmal je Verbindung genügt. */
+    @Volatile private var hasNut: Boolean? = null
+
+    /**
+     * Die API kennt nur den eingebauten Dienst apcupsd. Hängt die USV am NUT-Plugin, kommen die Werte aus der
+     * Weboberfläche. Nur dann, denn dafür meldet sich die App als root an.
+     */
+    suspend fun ups(): UpsStatus? {
+        api.ups()?.let { return it }
+        if (server.isDemo) return null
+        val nut = hasNut ?: (NUT_PLUGIN in api.plugins()).also { hasNut = it }
+        if (!nut) return null
+        return try {
+            web.nutUps()
+        } catch (_: ApiFailure.MissingPermission) {
+            null // „Nur ansehen“ schließt die Anmeldung als root aus.
+        } catch (_: ApiFailure.NotUnraid) {
+            null // Eine Fassung des Plugins ohne diese Seite.
         }
     }
 
@@ -210,5 +232,6 @@ class ServerConnection(
 
     private companion object {
         const val ARRAY_CHECKS = 5
+        const val NUT_PLUGIN = "nut-dw.plg"
     }
 }

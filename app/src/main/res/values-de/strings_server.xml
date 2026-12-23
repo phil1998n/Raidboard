@@ -47,4 +47,5 @@
     <string name="ups_runtime">Restlaufzeit</string>
     <string name="ups_load">Auslastung %1$s</string>
     <string name="ups_load_watts">Auslastung %1$s, %2$d W</string>
+    <string name="ups_nut_access">Sie hängt am NUT-Plugin. Um ihre Werte zu zeigen, braucht Raidboard den Verwaltungszugang.</string>
 </resources>

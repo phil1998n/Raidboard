@@ -57,6 +57,9 @@ interface WebAdmin {
      */
     fun containerStats(): Flow<Pair<String, ContainerStats>>
 
+    /** Die USV am NUT-Plugin, das die API nicht kennt. `null`, wenn NUT nicht läuft. */
+    suspend fun nutUps(): UpsStatus?
+
     /** Lädt eine Datei des Servers mit der angemeldeten Sitzung, etwa die Diagnose. */
     suspend fun download(url: String, target: OutputStream)
 }

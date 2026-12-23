@@ -14,6 +14,8 @@ scalar BigInt
 scalar JSON
 
 type Query {
+  """Dateinamen wie `nut-dw.plg`"""
+  installedUnraidPlugins: [String!]!
   online: Boolean!
   me: UserAccount!
   info: Info!

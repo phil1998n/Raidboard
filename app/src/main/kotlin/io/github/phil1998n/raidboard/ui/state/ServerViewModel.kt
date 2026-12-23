@@ -58,7 +58,7 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     val network = section(10.seconds) { connection ->
         connection.api.network().withRates(lastTraffic?.takeIf { it.first === connection }?.second).also { lastTraffic = connection to it }
     }
-    private val ups = section(30.seconds) { it.api.ups() }
+    private val ups = section(30.seconds) { it.ups() }
     private val vms = section(10.seconds) { it.api.virtualMachines() }
     private val unreadList = section(30.seconds) { it.api.notifications(archived = false) }
     private val archiveList = section(60.seconds) { it.api.notifications(archived = true) }

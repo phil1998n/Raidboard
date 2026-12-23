@@ -135,6 +135,8 @@ fun OverviewScreen(
             block("network") { NetworkCard(main, actions.onNetwork) }
         }
         if (ups != null && !upsFirst) block("ups") { UpsCard(ups) }
+        val upsNeedsSignIn = state.ups.failure.let { it is ApiFailure.SignInRequired || it is ApiFailure.PasswordRejected }
+        if (upsNeedsSignIn && actions.onSetUpAccess != null) block("upsAccess") { UpsAccessCard(actions.onSetUpAccess) }
         state.temperatures.data?.takeUnless { state.temperatures.isStale }?.let(::summarize)?.takeIf { it.isNotEmpty() }?.let { readings ->
             block("temperatures") { TemperatureCard(readings) }
         }
