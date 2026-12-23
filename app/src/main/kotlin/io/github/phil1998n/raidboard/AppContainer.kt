@@ -119,6 +119,6 @@ class RaidboardApplication : Application() {
 
     /** Für Texte in einer anderen Sprache. */
     fun redrawWidgets() {
-        container.scope.launch { widgets.draw() }
+        widgets.launch { draw() }
     }
 }

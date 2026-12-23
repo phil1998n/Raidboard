@@ -42,7 +42,8 @@ App lock uses the Android system dialog. The app never receives your fingerprint
   can read them, just like anyone looking at your unlocked phone. With app lock on, the widget stays empty unless you
   allow its values. It is never offered for the lock screen on Android 16 or later.
 - The widget asks your server for new values about every 30 minutes. Over unencrypted `http` it does this only if you
-  allow it for that widget, and only in the network where it last reached the server when you asked it to.
+  allow it for that widget, and only in the network where it last reached the server when you
+  asked it to or left the app.
 - Nobody else. The app contains no ads, analytics, crash reporting or tracking, and the developer runs no server for it.
 
 If you install the app from an app store, that store processes data under its own policy, for example Google Play.
@@ -115,7 +116,8 @@ Die App-Sperre nutzt den Systemdialog von Android. Fingerabdruck, Gesichtsdaten 
   angezeigten Werte. Sie können sie lesen, so wie jeder, der auf dein entsperrtes Handy schaut. Bei aktiver App-Sperre
   bleibt das Widget leer, außer du gibst seine Werte frei. Für den Sperrbildschirm ab Android 16 wird es nie angeboten.
 - Das Widget fragt deinen Server etwa alle 30 Minuten nach neuen Werten. Über unverschlüsseltes `http` nur, wenn du es
-  für dieses Widget erlaubst, und nur in dem Netz, in dem es den Server zuletzt auf deinen Wunsch erreicht hat.
+  für dieses Widget erlaubst, und nur in dem Netz, in dem es den Server zuletzt auf deinen Wunsch oder
+  beim Verlassen der App erreicht hat.
 - Sonst niemand. Die App enthält keine Werbung, keine Analyse, keine Absturzberichte und kein Tracking, und der
   Entwickler betreibt keinen Server dafür.
 
@@ -192,7 +194,8 @@ El bloqueo de la app usa el diálogo del sistema Android. La app nunca recibe tu
   muestra. Pueden leerlos, igual que cualquiera que mire tu teléfono desbloqueado. Con el bloqueo de la app activo, el
   widget queda vacío salvo que permitas sus valores. Nunca se ofrece para la pantalla de bloqueo desde Android 16.
 - El widget pide valores nuevos a tu servidor cada 30 minutos aproximadamente. Con `http` sin cifrar, solo si lo permites
-  para ese widget y solo en la red en la que alcanzó el servidor por última vez a petición tuya.
+  para ese widget y solo en la red en la que alcanzó el servidor por última vez a petición tuya o al
+  salir de la app.
 - Nadie más. La app no contiene publicidad, análisis, informes de fallos ni rastreo, y el desarrollador no gestiona
   ningún servidor para ella.
 

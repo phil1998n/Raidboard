@@ -158,6 +158,19 @@ class WidgetTest {
         assertNull(widgets.serverOf(id))
     }
 
+    @Test fun aFullStorageNeitherCrashesNorKeepsValuesVisible() = runBlocking {
+        val id = addWidget()
+        httpServer()
+        // Unter einer Datei lässt sich nichts anlegen, jedes Speichern scheitert.
+        val broken = Widgets(context, container, WidgetStore(File(folder.newFile(), "widgets.json")))
+        broken.draw()
+        fun name() = shadowOf(manager).getViewFor(id).findViewById<TextView>(R.id.widget_name).text.toString()
+        assertEquals("Tower", name())
+        container.store.setLockEnabled(true)
+        broken.launch { synchronize() }.join()
+        assertEquals("Raidboard", name())
+    }
+
     @Test fun theLockAppliesBeforeTheWidgetsNoticeIt() = runBlocking {
         val id = addWidget()
         httpServer()

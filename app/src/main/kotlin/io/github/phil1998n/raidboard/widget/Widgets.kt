@@ -12,6 +12,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.PersistableBundle
+import android.os.SystemClock
 import io.github.phil1998n.raidboard.AppContainer
 import io.github.phil1998n.raidboard.data.api.DemoUnraidApi
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
@@ -62,11 +63,14 @@ class Widgets(
     /** Geräte ohne Startbildschirm-Widgets haben keinen Manager. */
     val ids: List<Int> get() = manager?.getAppWidgetIds(component)?.toList().orEmpty()
 
+    /** Ein Fehler hier, etwa bei vollem Speicher, darf nie die App beenden. Das Widget behält dann seinen Stand. */
+    fun launch(work: suspend Widgets.() -> Unit) = container.scope.launch { attempt { work() } }
+
     /** Folgt Änderungen an Servern und App-Sperre. Eine neue Sperre leert die Widgets damit sofort. */
-    fun watch() = container.scope.launch {
+    fun watch() = launch {
         container.store.data.filterNotNull()
             .distinctUntilChangedBy { data -> Triple(data.servers.map { it.id to it.name }, data.lockEnabled, data.activeServer?.id) }
-            .collect { synchronize() }
+            .collect { attempt { synchronize() } }
     }
 
     private suspend fun app(): AppData {
@@ -77,8 +81,12 @@ class Widgets(
     /** Räumt auf, was zu keinem Widget oder Server mehr gehört, und zeichnet neu. */
     suspend fun synchronize() {
         val app = app()
-        store.update { it.cleaned(app, ids.toSet()) }
-        draw()
+        try {
+            store.update { it.cleaned(app, ids.toSet()) }
+        } finally {
+            // Auch wenn das Speichern scheitert, muss eine neue Sperre die Widgets leeren.
+            draw()
+        }
     }
 
     private fun WidgetData.cleaned(app: AppData, present: Set<Int>): WidgetData {
@@ -127,14 +135,17 @@ class Widgets(
     suspend fun serverOf(id: Int): Server? = store.read().visibleServer(id, app())
 
     suspend fun draw() = drawing.withLock {
-        ids.forEach { id -> manager?.updateAppWidget(id, widgetViews(context, id, content(id), manager.getAppWidgetOptions(id))) }
+        // Scheitert eines, kommen die übrigen trotzdem dran.
+        ids.map { id -> attempt { manager?.updateAppWidget(id, widgetViews(context, id, content(id), manager.getAppWidgetOptions(id))) } }
+            .forEach { it.getOrThrow() }
     }
 
     /**
      * Fragt jeden sichtbaren Server höchstens einmal ab. Für [asked] hat das jemand ausdrücklich verlangt, durch einen
-     * Tipp auf das Widget oder durch die Arbeit in der App. Alles andere gilt als Hintergrund.
+     * Tipp auf das Widget oder durch die Arbeit in der App. Alles andere gilt als Hintergrund, auch wenn der Wunsch
+     * laut [stillAsked] nicht mehr gilt.
      */
-    suspend fun refresh(asked: String? = null) = loading.withLock {
+    suspend fun refresh(asked: String? = null, stillAsked: () -> Boolean = { true }) = loading.withLock {
         val app = app()
         val data = store.update { it.cleaned(app, ids.toSet()) }
         val shown = ids.mapNotNull { id -> data.visibleServer(id, app)?.let { it to data.settings(id).httpInBackground } }
@@ -144,7 +155,7 @@ class Widgets(
             draw()
             val fresh = coroutineScope {
                 shown.groupBy({ it.first }, { it.second }).map { (server, http) ->
-                    async { server.id to load(server, server.id == asked, http.any { it }, data) }
+                    async { server.id to load(server, server.id == asked && stillAsked(), http.any { it }, data) }
                 }.awaitAll()
             }.toMap()
             store.update { old ->
@@ -173,7 +184,9 @@ class Widgets(
         } finally {
             (api as? GraphQlUnraidApi)?.close()
         }
-        val home = fingerprint?.takeIf { asked && it == network.fingerprint(data.salt) }
+        // Nur eine Antwort über http zeigt, dass der Server in diesem Netz unter seiner http-Adresse steht.
+        val overHttp = (api as? GraphQlUnraidApi)?.answeredBy?.isEncrypted == false
+        val home = fingerprint?.takeIf { asked && overHttp && it == network.fingerprint(data.salt) }
         return result.fold(
             { snapshot -> { old -> WidgetServer(snapshot, null, home ?: old.network) } },
             { failure -> { old -> old.copy(problem = problemOf(failure)) } },
@@ -195,11 +208,26 @@ class Widgets(
         jobs.schedule(job(PERIODIC_JOB).setPeriodic(PERIOD.inWholeMilliseconds).setRequiresBatteryNotLow(true).build())
     }
 
-    /** Einmal gleich, für den Server, um den sich gerade jemand kümmert. */
+    /**
+     * Einmal gleich, für den Server, um den sich gerade jemand kümmert. Android darf den Auftrag verschieben, deshalb
+     * gilt der Wunsch nur kurz und nur in der Verbindung, in der er entstand.
+     */
     fun requestRefresh(asked: String) {
-        val job = job(REFRESH_JOB).setExtras(PersistableBundle().apply { putString(ASKED, asked) })
+        val extras = PersistableBundle()
+        network.connection?.let {
+            extras.putString(ASKED, asked)
+            extras.putLong(CONNECTION, it)
+            extras.putLong(SINCE, SystemClock.elapsedRealtime())
+        }
+        val job = job(REFRESH_JOB).setExtras(extras)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) job.setExpedited(true) else job.setOverrideDeadline(0)
         context.getSystemService(JobScheduler::class.java).schedule(job.build())
+    }
+
+    /** Führt einen Auftrag von [schedule] oder [requestRefresh] aus. */
+    suspend fun run(extras: PersistableBundle) = refresh(extras.getString(ASKED)) {
+        extras.getLong(CONNECTION) == network.connection &&
+            SystemClock.elapsedRealtime() - extras.getLong(SINCE) in 0..ASKED_FOR.inWholeMilliseconds
     }
 
     private fun job(id: Int) = JobInfo.Builder(id, ComponentName(context, WidgetJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
@@ -207,19 +235,22 @@ class Widgets(
     /** Tipp auf „Aktualisieren“. */
     suspend fun refreshFromTap(id: Int) {
         val server = serverOf(id) ?: return draw()
-        if (network.isConnected || server.isDemo) return requestRefresh(server.id)
+        if (network.connection != null || server.isDemo) return requestRefresh(server.id)
         store.update { it.copy(servers = it.servers + (server.id to (it.servers[server.id] ?: WidgetServer()).copy(problem = WidgetProblem.OFFLINE))) }
         draw()
     }
 
     /** Beim Verlassen der App, damit der Startbildschirm zeigt, was dort gerade geändert wurde. */
     fun onAppLeft() {
-        if (ids.isEmpty()) return
+        if (ids.isEmpty() || network.connection == null) return
         container.store.data.value?.activeServer?.let { requestRefresh(it.id) }
     }
 
     companion object {
-        const val ASKED = "asked"
+        private const val ASKED = "asked"
+        private const val CONNECTION = "connection"
+        private const val SINCE = "since"
+        private val ASKED_FOR = 2.minutes
         internal const val PERIODIC_JOB = 1
         internal const val REFRESH_JOB = 2
         private val PERIOD = 30.minutes

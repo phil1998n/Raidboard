@@ -16,7 +16,6 @@ import android.os.Bundle
 import io.github.phil1998n.raidboard.MainActivity
 import io.github.phil1998n.raidboard.RaidboardApplication
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 private val Context.raidboard get() = applicationContext as RaidboardApplication
 
@@ -46,9 +45,9 @@ class ServerWidget : AppWidgetProvider() {
     private fun work(context: Context, block: suspend (Widgets) -> Unit) {
         val app = context.raidboard
         val pending: BroadcastReceiver.PendingResult? = goAsync()
-        app.container.scope.launch {
+        app.widgets.launch {
             try {
-                block(app.widgets)
+                block(this)
             } finally {
                 pending?.finish()
             }
@@ -64,9 +63,9 @@ class WidgetJob : JobService() {
     private val running = mutableMapOf<Int, Job>()
 
     override fun onStartJob(params: JobParameters): Boolean {
-        running[params.jobId] = raidboard.container.scope.launch {
+        running[params.jobId] = raidboard.widgets.launch {
             try {
-                raidboard.widgets.refresh(params.extras.getString(Widgets.ASKED))
+                run(params.extras)
             } finally {
                 jobFinished(params, false)
             }
@@ -76,7 +75,7 @@ class WidgetJob : JobService() {
 
     override fun onStopJob(params: JobParameters): Boolean {
         running.remove(params.jobId)?.cancel()
-        // Ein verlangter Abruf läuft später noch einmal an, der regelmäßige kommt von selbst wieder.
+        // Ein verlangter Abruf läuft später noch einmal an, dann meist nur noch als Hintergrund. Der regelmäßige kommt von selbst wieder.
         return params.jobId == Widgets.REFRESH_JOB
     }
 }
@@ -90,8 +89,8 @@ class WidgetOpenActivity : Activity() {
         super.onCreate(savedInstanceState)
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val app = raidboard
-        app.container.scope.launch {
-            app.widgets.serverOf(id)?.let { app.container.store.activate(it.id) }
+        app.widgets.launch {
+            serverOf(id)?.let { app.container.store.activate(it.id) }
         }
         startActivity(
             Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

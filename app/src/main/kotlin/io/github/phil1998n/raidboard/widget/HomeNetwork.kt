@@ -22,18 +22,21 @@ class HomeNetwork(private val connectivity: ConnectivityManager) {
     fun fingerprint(salt: String): String? {
         val active = connectivity.activeNetwork ?: return null
         if (connectivity.getNetworkCapabilities(active)?.isLocal() != true) return null
-        // Auch bei aktivem VPN zählt das WLAN darunter: Am VPN allein sähe ein fremdes WLAN aus wie das eigene.
         @Suppress("DEPRECATION")
-        val parts = connectivity.allNetworks.mapNotNull { network ->
-            val capabilities = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
-            val vpn = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-            if (vpn || !capabilities.isLocal()) null else connectivity.getLinkProperties(network)?.let(::describe)
-        }.filter { it.isNotEmpty() }.sorted()
+        val networks = connectivity.allNetworks.mapNotNull { network -> connectivity.getNetworkCapabilities(network)?.let { network to it } }
+        // Auch bei aktivem VPN zählt das WLAN darunter: Am VPN allein sähe ein fremdes WLAN aus wie das eigene.
+        val (vpns, others) = networks.partition { (_, capabilities) -> capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
+        val parts = others.filter { (_, capabilities) -> capabilities.isLocal() }
+            .mapNotNull { (network, _) -> connectivity.getLinkProperties(network)?.let(::describe) }
+            .filter { it.isNotEmpty() }.sorted()
         if (parts.isEmpty()) return null
-        return MessageDigest.getInstance("SHA-256").digest((salt + parts.joinToString("|")).toByteArray()).joinToString("") { "%02x".format(it) }
+        // Was durch das VPN erreicht wurde, sagt nichts über dasselbe WLAN ohne VPN.
+        val tunnel = if (vpns.isEmpty()) "" else "vpn|"
+        return MessageDigest.getInstance("SHA-256").digest((salt + tunnel + parts.joinToString("|")).toByteArray()).joinToString("") { "%02x".format(it) }
     }
 
-    val isConnected: Boolean get() = connectivity.activeNetwork != null
+    /** Kennung der aktuellen Verbindung. Schon ein Neuverbinden mit demselben WLAN ändert sie. */
+    val connection: Long? get() = connectivity.activeNetwork?.networkHandle
 
     private fun NetworkCapabilities.isLocal() = !hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
         (hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))

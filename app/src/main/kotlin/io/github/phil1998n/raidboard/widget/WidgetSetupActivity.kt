@@ -36,6 +36,7 @@ import io.github.phil1998n.raidboard.MainActivity
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.RaidboardApplication
 import io.github.phil1998n.raidboard.authenticate
+import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.store.AppData
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.ui.components.*
@@ -68,8 +69,8 @@ class WidgetSetupActivity : FragmentActivity() {
 
         fun save(settings: WidgetSettings) {
             lifecycleScope.launch {
-                widgets.configure(id, settings)
-                setResult(Activity.RESULT_OK, result)
+                // Ließ sich die Auswahl nicht speichern, gilt die Einrichtung als abgebrochen.
+                if (attempt { widgets.configure(id, settings) }.isSuccess) setResult(Activity.RESULT_OK, result)
                 finish()
             }
         }
