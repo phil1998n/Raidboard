@@ -1,0 +1,63 @@
+name: Report a bug
+description: Something in Raidboard does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping to improve Raidboard. You can write in English, German or Spanish.
+        Deutsch und Spanisch sind auch willkommen. También puedes escribir en alemán o español.
+
+        **This issue is public.** Do not post API keys, passwords or server addresses, and check your screenshots for them.
+        Found a security problem? Please [report it privately](https://github.com/phil1998n/Raidboard/security/advisories/new).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens?
+      description: What did you expect, and what happened instead? If the app shows an error message, include its text.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Raidboard version
+      description: You find it in the app settings under About.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+  - type: input
+    id: unraid-version
+    attributes:
+      label: Unraid version
+      placeholder: 7.4.1
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Optional. Drag images into this field. Hide server addresses and other private details first.
+  - type: checkboxes
+    id: private-data
+    attributes:
+      label: Private data
+      options:
+        - label: My report contains no API keys, passwords or server addresses.
+          required: true
