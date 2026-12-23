@@ -36,6 +36,9 @@ interface WebAdmin {
     suspend fun reboot()
     suspend fun shutDown()
 
+    /** Sucht nach Updates für Container, so wie der Knopf auf der Docker-Seite. */
+    suspend fun checkForUpdates()
+
     suspend fun share(name: String): ShareSettings
 
     /** [original] ist der gelesene Stand, `null` legt eine neue Freigabe an. */

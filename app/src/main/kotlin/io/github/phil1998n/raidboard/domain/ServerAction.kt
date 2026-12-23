@@ -61,6 +61,13 @@ sealed interface ServerAction {
         override val needsConfirmation get() = kind == Kind.STOP || kind == Kind.RESTART || kind == Kind.UPDATE
     }
 
+    /** Lässt den Server bei den Registries nachsehen. Ändert an den Containern selbst nichts. */
+    data object CheckForUpdates : ServerAction {
+        override val area = Area.DOCKER
+        override val target = "container-updates"
+        override val needsConfirmation = false
+    }
+
     data object UpdateAllContainers : ServerAction {
         override val area = Area.DOCKER
         override val target = "containers"

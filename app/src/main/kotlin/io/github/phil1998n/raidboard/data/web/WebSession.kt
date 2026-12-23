@@ -176,6 +176,8 @@ class WebSession(
     override suspend fun reboot() = power("reboot")
     override suspend fun shutDown() = power("shutdown")
 
+    override suspend fun checkForUpdates() = post("/plugins/dynamix.docker.manager/include/DockerUpdate.php", emptyMap())
+
     private suspend fun power(command: String) {
         post("/webGui/include/Boot.php", mapOf("cmd" to command))
     }

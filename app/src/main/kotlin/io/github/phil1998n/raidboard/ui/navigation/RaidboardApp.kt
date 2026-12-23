@@ -126,7 +126,12 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
 
     LaunchedEffect(viewModel) {
         viewModel.results.collect { result ->
-            snackbar.showSnackbar(result.failure?.text(context) ?: resources.getString(R.string.action_done))
+            val done = when (val updates = result.updates) {
+                null -> resources.getString(R.string.action_done)
+                0 -> resources.getString(R.string.no_updates_found)
+                else -> resources.getQuantityString(R.plurals.updates_ready, updates, updates)
+            }
+            snackbar.showSnackbar(result.failure?.text(context) ?: done)
         }
     }
 

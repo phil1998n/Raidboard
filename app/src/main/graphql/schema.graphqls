@@ -50,6 +50,7 @@ type Mutation {
   array: ArrayMutations!
   docker: DockerMutations!
   vm: VmMutations!
+  refreshDockerDigests: Boolean!
   parityCheck: ParityCheckMutations!
   archiveNotification(id: PrefixedID!): Notification!
   archiveAll(importance: NotificationImportance): NotificationOverview!

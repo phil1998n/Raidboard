@@ -186,6 +186,7 @@ class GraphQlUnraidApi(
         // Erst eine Abfrage, damit die Adresse feststeht. Die Aktion selbst geht genau einmal raus.
         val endpoint = endpoint()
         val succeeded = when (val data = endpoint.execute(mutation)) {
+            is CheckForUpdatesMutation.Data -> data.refreshDockerDigests
             is VmStartMutation.Data -> data.vm.start
             is VmStopMutation.Data -> data.vm.stop
             is VmPauseMutation.Data -> data.vm.pause
@@ -332,6 +333,7 @@ class GraphQlUnraidApi(
             ServerAction.ContainerAction.Kind.RESUME -> ContainerUnpauseMutation(id)
             ServerAction.ContainerAction.Kind.UPDATE -> ContainerUpdateMutation(id)
         }
+        ServerAction.CheckForUpdates -> CheckForUpdatesMutation()
         ServerAction.UpdateAllContainers -> ContainerUpdateAllMutation()
         is ServerAction.VmAction -> when (kind) {
             ServerAction.VmAction.Kind.START -> VmStartMutation(id)

@@ -74,6 +74,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
             {"id":"c2","names":["/Alpha"],"image":"db","state":"EXITED","status":"Exited","autoStart":false,"iconUrl":null,"webUiUrl":null,"isUpdateAvailable":null,"ports":[]}]}}"""
         "VirtualMachines" -> """{"vms":{"id":"v","domains":[{"id":"vm1","name":"HA","state":"RUNNING"}]}}"""
         "SetArrayState" -> """{"array":{"setState":{"id":"a","state":"$arrayState"}}}"""
+        "CheckForUpdates" -> """{"refreshDockerDigests":true}"""
         "ContainerRestart" -> """{"docker":{"restart":{"id":"c1"}}}"""
         "VmStop" -> """{"vm":{"stop":false}}"""
         "NotificationSummary" -> """{"notifications":{"id":"n","overview":{"unread":{"__typename":"NotificationCounts","info":1,"warning":0,"alert":0,"total":1},"archive":{"__typename":"NotificationCounts","info":0,"warning":0,"alert":0,"total":0}}}}"""

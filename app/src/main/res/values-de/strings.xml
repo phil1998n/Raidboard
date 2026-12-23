@@ -206,6 +206,10 @@
     <string name="more_names">%1$s, %2$s und %3$d weitere</string>
     <string name="update_now">Jetzt aktualisieren</string>
     <string name="updates_running">Wird aktualisiert…</string>
+    <string name="check_for_updates">Nach Updates suchen</string>
+    <string name="checking_for_updates">Suche nach Updates…</string>
+    <string name="no_updates_found">Keine Updates gefunden.</string>
+    <string name="fail_still_searching">Die Suche dauert länger, der Server ist wahrscheinlich noch dabei. Neue Updates erscheinen hier von selbst.</string>
     <string name="running_for">Läuft seit %1$s</string>
     <string name="stopped_for">Gestoppt seit %1$s</string>
     <string name="unhealthy">Meldet Probleme</string>

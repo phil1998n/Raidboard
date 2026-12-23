@@ -93,6 +93,7 @@ mutation ContainerRestart($id: PrefixedID!) { docker { restart(id: $id) { id } }
 mutation ContainerPause($id: PrefixedID!) { docker { pause(id: $id) { id } } }
 mutation ContainerUnpause($id: PrefixedID!) { docker { unpause(id: $id) { id } } }
 mutation ContainerUpdate($id: PrefixedID!) { docker { updateContainer(id: $id) { id } } }
+mutation CheckForUpdates { refreshDockerDigests }
 mutation ContainerUpdateAll { docker { updateAllContainers { id } } }
 
 mutation VmStart($id: PrefixedID!) { vm { start(id: $id) } }

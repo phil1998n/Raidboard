@@ -207,6 +207,10 @@
     <string name="more_names">%1$s, %2$s and %3$d more</string>
     <string name="update_now">Update now</string>
     <string name="updates_running">Updating…</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="checking_for_updates">Checking for updates…</string>
+    <string name="no_updates_found">No updates found.</string>
+    <string name="fail_still_searching">The server is taking longer to check and is probably still busy. New updates appear here on their own.</string>
     <string name="running_for">Running for %1$s</string>
     <string name="stopped_for">Stopped for %1$s</string>
     <string name="unhealthy">Reports problems</string>

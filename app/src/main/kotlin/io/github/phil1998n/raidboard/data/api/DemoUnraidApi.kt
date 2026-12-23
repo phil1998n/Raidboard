@@ -145,6 +145,7 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
                 is ServerAction.ContainerAction -> containers = containers.map {
                     if (it.id == action.id) it.after(action.kind) else it
                 }
+                ServerAction.CheckForUpdates -> Unit
                 ServerAction.UpdateAllContainers -> containers = containers.map { it.copy(updateAvailable = false) }
                 is ServerAction.VmAction -> vms = vms.map {
                     if (it.id == action.id) it.copy(state = stateAfter(action.kind)) else it

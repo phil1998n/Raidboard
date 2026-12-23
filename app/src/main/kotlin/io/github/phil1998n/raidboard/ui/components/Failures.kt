@@ -24,6 +24,7 @@ fun ApiFailure.text(context: Context): String = when (this) {
     is ApiFailure.Unsupported -> context.getString(R.string.fail_unsupported)
     is ApiFailure.RateLimited -> context.getString(R.string.fail_rate_limited)
     is ApiFailure.NoStats -> context.getString(if (signInHelps) R.string.fail_no_stats_sign_in else R.string.fail_no_stats)
+    is ApiFailure.StillSearching -> context.getString(R.string.fail_still_searching)
     is ApiFailure.OutcomeUnknown -> context.getString(R.string.fail_outcome_unknown)
     is ApiFailure.SignInRequired -> context.getString(R.string.fail_sign_in_required)
     is ApiFailure.PasswordRejected -> context.getString(R.string.fail_password_rejected)

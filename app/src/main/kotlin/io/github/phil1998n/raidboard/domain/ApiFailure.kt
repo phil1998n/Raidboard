@@ -37,6 +37,8 @@ sealed class ApiFailure(message: String? = null, cause: Throwable? = null) : Exc
 
     /** Die Verbindung riss während einer Aktion ab. Sie kann trotzdem ausgeführt worden sein. */
     class OutcomeUnknown(cause: Throwable? = null) : ApiFailure(cause = cause)
+    /** Die Antwort auf die Suche nach Updates blieb aus, der Server sucht wahrscheinlich noch. */
+    class StillSearching : ApiFailure()
     /** Die Aktion geht nur mit Anmeldung an der Weboberfläche, und es gibt keine gültige Sitzung. */
     class SignInRequired : ApiFailure()
     class PasswordRejected : ApiFailure()

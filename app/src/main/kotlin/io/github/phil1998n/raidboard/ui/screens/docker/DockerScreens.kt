@@ -105,6 +105,13 @@ fun DockerScreen(
         if (updates.isNotEmpty() && query.isBlank()) block("updates") {
             UpdatesCard(updates, state.access, onAction)
         }
+        if (all.isNotEmpty() && query.isBlank() && state.access.canControl(Area.DOCKER)) block("checkUpdates") {
+            val searching = state.access.isRunning(ServerAction.CheckForUpdates.target)
+            SoftButton(
+                stringResource(if (searching) R.string.checking_for_updates else R.string.check_for_updates),
+                { onAction(ServerAction.CheckForUpdates) }, Modifier.fillMaxWidth(), R.drawable.ic_arrow_clockwise, enabled = !searching,
+            )
+        }
         if (all.isNotEmpty() && shown.isEmpty()) block("noMatch") { MessageCard(R.drawable.ic_magnifying_glass, null, stringResource(R.string.no_match)) }
         if (running.isNotEmpty()) {
             block("runningTitle") {

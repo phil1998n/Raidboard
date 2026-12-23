@@ -35,7 +35,8 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class ActionResult(val action: ServerAction, val failure: ApiFailure?)
+/** [updates]: gefundene Updates nach einer Suche, `null` ohne Suche oder wenn die Zahl nicht zu lesen war. */
+data class ActionResult(val action: ServerAction, val failure: ApiFailure?, val updates: Int? = null)
 
 /** Die Verbindung zum gerade gewählten Server samt Rechten und laufenden Aktionen. */
 class ServerConnection(
@@ -88,12 +89,14 @@ class ServerConnection(
     fun run(action: ServerAction) {
         if (action.target in runningTargets.getAndUpdate { it + action.target }) return
         scope.launch {
+            var updates: Int? = null
             val failure = try {
                 if (isViewOnly() || (action !is ServerAction.PowerAction && permissionState.value?.allows(action) != true)) throw ApiFailure.MissingPermission()
                 when {
                     server.isDemo -> api.run(action)
                     action == ServerAction.RestartServer -> web.reboot()
                     action == ServerAction.ShutDownServer -> web.shutDown()
+                    action == ServerAction.CheckForUpdates -> updates = checkForUpdates()
                     else -> api.run(action)
                 }
                 null
@@ -106,9 +109,36 @@ class ServerConnection(
             } finally {
                 runningTargets.update { it - action.target }
             }
-            resultFlow.emit(ActionResult(action, failure))
+            resultFlow.emit(ActionResult(action, failure, updates))
         }
     }
+
+    /** Lässt den Server suchen und zählt danach die Container mit Update. */
+    private suspend fun checkForUpdates(): Int? {
+        try {
+            try {
+                api.run(ServerAction.CheckForUpdates)
+            } catch (e: ApiFailure) {
+                // Ältere API ohne diese Suche, oder sie ist dort gescheitert. Die Weboberfläche kann es auch.
+                if (e !is ApiFailure.Unsupported && (e !is ApiFailure.ServerError || e.isGatewayTimeout)) throw e
+                try {
+                    web.checkForUpdates()
+                } catch (_: ApiFailure.SignInRequired) {
+                    throw e
+                }
+            }
+        } catch (e: ApiFailure) {
+            // Viele Container brauchen länger, als Unraids Webserver auf eine Antwort wartet. Der Server sucht trotzdem weiter.
+            throw if (e is ApiFailure.OutcomeUnknown || (e is ApiFailure.ServerError && e.isGatewayTimeout)) ApiFailure.StillSearching() else e
+        }
+        return try {
+            api.containers().count { it.updateAvailable == true }
+        } catch (_: ApiFailure) {
+            null
+        }
+    }
+
+    private val ApiFailure.ServerError.isGatewayTimeout get() = detail == "HTTP 504"
 
     /** Wartet laufende Aktionen ab, damit ein Serverwechsel sie nicht abbricht. */
     suspend fun closeWhenIdle() {

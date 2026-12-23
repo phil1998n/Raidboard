@@ -5,6 +5,7 @@
 package io.github.phil1998n.raidboard
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.phil1998n.raidboard.data.ActionResult
 import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.net.sha256
@@ -15,6 +16,9 @@ import io.github.phil1998n.raidboard.data.web.toShareSettings
 import io.github.phil1998n.raidboard.domain.*
 import io.github.phil1998n.raidboard.domain.ShareSettings.Secondary
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -230,6 +234,35 @@ class WebSessionTest {
         }
         viewOnly = true
         assertFalse(failure().signInHelps)
+        api.close()
+    }
+
+    @Test fun checksForUpdatesOnTheServer() = runBlocking {
+        val server = Server("s", "Tower", ServerAddress(unraid.url, certificate.certificate.sha256()), apiKey = "secret-key")
+        unraid.permissions = """[{"resource":"DOCKER","actions":["READ_ANY","UPDATE_ANY"]}]"""
+        val api = GraphQlUnraidApi(server)
+        val connection = ServerConnection(server, this, { viewOnly }, api = api)
+        connection.refreshPermissions()
+        suspend fun check(): ActionResult = coroutineScope {
+            val result = async(start = CoroutineStart.UNDISPATCHED) { connection.results.first() }
+            connection.run(ServerAction.CheckForUpdates)
+            withTimeout(10_000) { result.await() }
+        }
+        assertEquals(ActionResult(ServerAction.CheckForUpdates, null, updates = 1), check())
+        assertEquals(1, unraid.operations.count { it == "CheckForUpdates" })
+        assertTrue(web.changes.isEmpty())
+
+        // Unraids Webserver gibt nach einer Minute auf, der Server sucht weiter. Dann nicht noch einmal anstoßen.
+        unraid.answers["CheckForUpdates"] = { MockResponse.Builder().code(504).build() }
+        assertTrue(check().failure is ApiFailure.StillSearching)
+
+        // Eine API ohne diese Suche: ohne Anmeldung ein klarer Fehler, sonst über die Weboberfläche.
+        unraid.answers["CheckForUpdates"] = { FakeUnraid.error("Cannot query field", "GRAPHQL_VALIDATION_FAILED") }
+        assertTrue(check().failure is ApiFailure.Unsupported)
+        assertTrue(web.changes.isEmpty())
+        connection.web.signIn(web.password, remember = false)
+        assertEquals(1, check().updates)
+        assertEquals("/plugins/dynamix.docker.manager/include/DockerUpdate.php", web.changes.single().first)
         api.close()
     }
 }
