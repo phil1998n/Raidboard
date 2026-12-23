@@ -14,7 +14,7 @@ import org.apache.sshd.common.config.keys.KeyUtils
 import org.apache.sshd.common.keyprovider.KeyPairProvider
 import org.apache.sshd.common.util.io.PathUtils
 import org.apache.sshd.server.SshServer
-import org.apache.sshd.server.shell.ProcessShellCommandFactory
+import org.apache.sshd.server.channel.ChannelSession
 import org.apache.sshd.server.shell.ProcessShellFactory
 
 /** Echter SSH-Server im Testprozess. Er führt Befehle mit [home] als Heimatverzeichnis aus. */
@@ -44,15 +44,20 @@ class FakeSsh(private val home: File) : AutoCloseable {
         }
         setCommandFactory { channel, command ->
             val script = File.createTempFile("command", ".sh", home).apply { writeText("export HOME=${home.path}\n$command") }
-            ProcessShellCommandFactory.INSTANCE.createCommand(channel, "$shell ${script.path}")
+            Shell(shell, script.path).createShell(channel)
         }
-        shellFactory = ProcessShellFactory("sh", shell, "-i")
+        shellFactory = Shell(shell, "-i")
         start()
     }
 
     val port get() = server.port
     val fingerprint: String get() = KeyUtils.getFingerPrint(hostKeys.public)
     override fun close() = server.stop(true)
+
+    /** Startet genau diesen Befehl. Die Bibliothek ruft sonst alles über /bin/sh auf, und das fehlt unter Android 8. */
+    private class Shell(vararg command: String) : ProcessShellFactory("sh", *command) {
+        override fun resolveEffectiveCommand(channel: ChannelSession, rawCommand: String, parsedElements: List<String>) = parsedElements
+    }
 
     companion object {
         fun ecKeys(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()

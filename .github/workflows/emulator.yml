@@ -19,8 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Dem Abbild „default“ fehlt auf Android 8 die Webansicht.
           - api-level: 26
-            target: default
+            target: google_apis
           - api-level: 36
             target: google_apis
     steps:

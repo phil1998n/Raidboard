@@ -255,13 +255,16 @@ class DeviceTest {
             tap(string(R.string.web_ui_full))
             compose.waitUntil(30_000) { "/Dashboard" in unraid.web.pagesInWebView }
 
-            unraid.web.pagesInWebView.clear()
-            val wrong = BrowserSession(address.copy(pinnedCertificate = "00"), "unraid_test=${unraid.web.session}")
-            compose.runOnUiThread {
-                compose.activity.setContent { WebUiScreen("x", "/Dashboard", wrong, WebUiActions({}, {}, { _, _ -> null }, {}, {})) }
+            // Unter demselben Namen antwortet jetzt ein Server mit einem anderen Zertifikat, bestätigt ist nur das erste.
+            FakeUnraid().use { stranger ->
+                val url = stranger.startWithTls(HeldCertificate.Builder().commonName("tower.local").build())
+                val session = BrowserSession(ServerAddress(url, address.pinnedCertificate), "unraid_test=${unraid.web.session}")
+                compose.runOnUiThread {
+                    compose.activity.setContent { WebUiScreen("x", "/Dashboard", session, WebUiActions({}, {}, { _, _ -> null }, {}, {})) }
+                }
+                waitFor(string(R.string.web_ui_certificate))
+                assertEquals("nichts darf bei ihm ankommen", 0, stranger.server.requestCount)
             }
-            waitFor(string(R.string.web_ui_certificate))
-            assertTrue(unraid.web.pagesInWebView.isEmpty())
         } finally {
             runBlocking {
                 container.removeServer("web")
