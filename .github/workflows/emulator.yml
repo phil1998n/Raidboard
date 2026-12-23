@@ -44,6 +44,12 @@ jobs:
       - name: Build
         run: |
           ./gradlew assembleDebug assembleDebugAndroidTest assemblePreview compileDebugUnitTestKotlin --console=plain
+          # Lädt vorab, was erst der Gerätetest braucht. Maven Central weist Abrufe zeitweise mit 429 ab.
+          for attempt in 1 2 3 4; do
+            ./gradlew connectedDebugAndroidTest --dry-run --console=plain && break
+            [ "$attempt" -lt 4 ] || exit 1
+            sleep $((attempt * 60))
+          done
           # Der Emulator braucht den Arbeitsspeicher, den Gradle und Kotlin sonst im Hintergrund belegen.
           ./gradlew --stop
       # Der Rauchtest erwartet, dass auf Port 22 nichts antwortet.
