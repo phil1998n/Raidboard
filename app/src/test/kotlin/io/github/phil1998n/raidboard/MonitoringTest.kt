@@ -108,6 +108,9 @@ class MonitoringTest {
         unraid.answers["Ups"] = { FakeUnraid.error("Failed to get UPS data", "INTERNAL_SERVER_ERROR") }
         unraid.web.nut = nut
         val connection = connection()
+        unraid.answers["Plugins"] = { FakeUnraid.error("kaputt", "INTERNAL_SERVER_ERROR") }
+        assertNull("ein Fehler gilt nur für diesen Abruf", connection.ups())
+        unraid.answers.remove("Plugins")
         assertTrue("sagt, was fehlt", runCatching { connection.ups() }.exceptionOrNull() is ApiFailure.SignInRequired)
         connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = server.local)
         assertEquals(UpsStatus("EATON Ellipse PRO 850", UpsStatus.State.ONLINE, "OL CHRG", 97, 1830, 20, 102), connection.ups())

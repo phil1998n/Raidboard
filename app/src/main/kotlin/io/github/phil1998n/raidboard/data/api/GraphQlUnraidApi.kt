@@ -184,8 +184,6 @@ class GraphQlUnraidApi(
 
     override suspend fun plugins(): List<String> = try {
         query(PluginsQuery()).installedUnraidPlugins
-    } catch (_: ApiFailure.ServerError) {
-        emptyList()
     } catch (_: ApiFailure.MissingPermission) {
         emptyList()
     } catch (_: ApiFailure.Unsupported) {

@@ -100,10 +100,11 @@ class ServerConnection(
     suspend fun ups(): UpsStatus? {
         api.ups()?.let { return it }
         if (server.isDemo) return null
-        val nut = hasNut ?: (NUT_PLUGIN in api.plugins()).also { hasNut = it }
-        if (!nut) return null
         return try {
-            web.nutUps()
+            val nut = hasNut ?: (NUT_PLUGIN in api.plugins()).also { hasNut = it }
+            if (nut) web.nutUps() else null
+        } catch (_: ApiFailure.ServerError) {
+            null // Beim nächsten Abruf noch einmal, auch die Frage nach dem Plugin.
         } catch (_: ApiFailure.MissingPermission) {
             null // „Nur ansehen“ schließt die Anmeldung als root aus.
         } catch (_: ApiFailure.NotUnraid) {
