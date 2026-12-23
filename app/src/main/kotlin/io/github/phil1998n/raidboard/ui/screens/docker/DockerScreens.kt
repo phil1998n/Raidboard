@@ -109,7 +109,8 @@ fun DockerScreen(
             val searching = state.access.isRunning(ServerAction.CheckForUpdates.target)
             SoftButton(
                 stringResource(if (searching) R.string.checking_for_updates else R.string.check_for_updates),
-                { onAction(ServerAction.CheckForUpdates) }, Modifier.fillMaxWidth(), R.drawable.ic_arrow_clockwise, enabled = !searching,
+                { onAction(ServerAction.CheckForUpdates) }, Modifier.fillMaxWidth(), R.drawable.ic_arrow_clockwise,
+                container = Raid.colors.card, enabled = !searching,
             )
         }
         if (all.isNotEmpty() && shown.isEmpty()) block("noMatch") { MessageCard(R.drawable.ic_magnifying_glass, null, stringResource(R.string.no_match)) }
