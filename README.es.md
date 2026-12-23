@@ -33,8 +33,8 @@ Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible 
   pantalla
 - **Varios servidores** y un servidor de demostración con datos inventados para probar
 
-**Probado:** Raidboard funciona en un teléfono real con un servidor real (Unraid 7.4.1). Guardar recursos compartidos,
-detener el array, reiniciar y apagar solo se han probado hasta ahora con servidores simulados.
+**Probado:** Raidboard funciona en un teléfono real con un servidor real (Unraid 7.4.1), también al guardar recursos
+compartidos, detener el array, reiniciar y apagar.
 
 Raidboard es un proyecto independiente. No lo desarrolla ni lo respalda Lime Technology, Inc. Unraid® es una marca
 registrada de Lime Technology, Inc.

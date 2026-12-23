@@ -30,8 +30,8 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 - **Safety:** confirmations that name the server, view-only mode, app lock with fingerprint, face or screen lock
 - **Several servers**, and a demo server with made-up data for trying it out
 
-**Tested:** Raidboard runs on a real phone with a real server (Unraid 7.4.1). Saving shares, stopping the array, restart and
-shutdown have so far been tested against simulated servers only.
+**Tested:** Raidboard runs on a real phone with a real server (Unraid 7.4.1), including saving shares, stopping the array,
+restart and shutdown.
 
 Raidboard is an independent project and is not made or endorsed by Lime Technology, Inc. Unraid® is a registered trademark
 of Lime Technology, Inc.
