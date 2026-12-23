@@ -10,10 +10,11 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
 
 <p>
-<img src="docs/screenshots/en/overview.webp" width="24%" alt="Overview">
-<img src="docs/screenshots/en/storage.webp" width="24%" alt="Storage">
-<img src="docs/screenshots/en/containers.webp" width="24%" alt="Containers">
-<img src="docs/screenshots/en/manage.webp" width="24%" alt="Manage">
+<img src="docs/screenshots/en/overview.webp" width="19%" alt="Overview">
+<img src="docs/screenshots/en/storage.webp" width="19%" alt="Storage">
+<img src="docs/screenshots/en/containers.webp" width="19%" alt="Containers">
+<img src="docs/screenshots/en/manage.webp" width="19%" alt="Manage">
+<img src="docs/screenshots/en/widget.webp" width="19%" alt="Home screen widget">
 </p>
 
 ## What it does

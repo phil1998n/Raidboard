@@ -11,10 +11,11 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-unterstützen-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
 
 <p>
-<img src="docs/screenshots/de/overview.webp" width="24%" alt="Übersicht">
-<img src="docs/screenshots/de/storage.webp" width="24%" alt="Speicher">
-<img src="docs/screenshots/de/containers.webp" width="24%" alt="Container">
-<img src="docs/screenshots/de/manage.webp" width="24%" alt="Verwaltung">
+<img src="docs/screenshots/de/overview.webp" width="19%" alt="Übersicht">
+<img src="docs/screenshots/de/storage.webp" width="19%" alt="Speicher">
+<img src="docs/screenshots/de/containers.webp" width="19%" alt="Container">
+<img src="docs/screenshots/de/manage.webp" width="19%" alt="Verwaltung">
+<img src="docs/screenshots/de/widget.webp" width="19%" alt="Widget für den Startbildschirm">
 </p>
 
 ## Was die App kann

@@ -11,10 +11,11 @@ Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-apoyar-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
 
 <p>
-<img src="docs/screenshots/es/overview.webp" width="24%" alt="Resumen">
-<img src="docs/screenshots/es/storage.webp" width="24%" alt="Discos">
-<img src="docs/screenshots/es/containers.webp" width="24%" alt="Contenedores">
-<img src="docs/screenshots/es/manage.webp" width="24%" alt="Gestión">
+<img src="docs/screenshots/es/overview.webp" width="19%" alt="Resumen">
+<img src="docs/screenshots/es/storage.webp" width="19%" alt="Discos">
+<img src="docs/screenshots/es/containers.webp" width="19%" alt="Contenedores">
+<img src="docs/screenshots/es/manage.webp" width="19%" alt="Gestión">
+<img src="docs/screenshots/es/widget.webp" width="19%" alt="Widget en la pantalla de inicio">
 </p>
 
 ## Qué puede hacer
