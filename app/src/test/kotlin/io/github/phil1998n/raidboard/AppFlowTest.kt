@@ -224,6 +224,15 @@ class AppFlowTest {
         }
     }
 
+    @Test fun checkingForUpdatesNamesTheResult() {
+        open()
+        openTab("Container")
+        waitFor("Nach Updates suchen")
+        compose.onNodeWithText("Nach Updates suchen").performClick()
+        // Einmal auf der Karte, einmal in der Meldung.
+        compose.waitUntilNodeCount(hasText("2 Updates bereit"), 2, 10_000)
+    }
+
     @Test fun opensContainerDetailsWithLogs() {
         open()
         openTab("Container")

@@ -93,10 +93,10 @@ class ServerConnection(
             val failure = try {
                 if (isViewOnly() || (action !is ServerAction.PowerAction && permissionState.value?.allows(action) != true)) throw ApiFailure.MissingPermission()
                 when {
+                    action == ServerAction.CheckForUpdates -> updates = checkForUpdates()
                     server.isDemo -> api.run(action)
                     action == ServerAction.RestartServer -> web.reboot()
                     action == ServerAction.ShutDownServer -> web.shutDown()
-                    action == ServerAction.CheckForUpdates -> updates = checkForUpdates()
                     else -> api.run(action)
                 }
                 null
