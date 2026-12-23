@@ -31,6 +31,7 @@ Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible 
 - **Avisos:** leer y archivar las advertencias de Unraid, y si quieres, también como notificaciones en el móvil
 - **Seguridad:** confirmaciones que indican el servidor, modo «Solo ver» y bloqueo de la app con huella, rostro o bloqueo de
   pantalla
+- **A tu gusto:** claro, oscuro o como el sistema, ordenar u ocultar las secciones del resumen y ocultar las de la barra inferior
 - **Varios servidores** y un servidor de demostración con datos inventados para probar
 
 **Probado:** Raidboard funciona en un teléfono real con un servidor real (Unraid 7.4.1), también al guardar recursos

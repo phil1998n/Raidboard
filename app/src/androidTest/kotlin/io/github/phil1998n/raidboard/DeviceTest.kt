@@ -4,6 +4,7 @@
 
 package io.github.phil1998n.raidboard
 
+import android.content.res.Configuration
 import android.os.Build
 import android.os.NetworkOnMainThreadException
 import androidx.activity.compose.setContent
@@ -190,6 +191,26 @@ class DeviceTest {
         compose.activityRule.scenario.recreate()
         waitFor(string(R.string.hero_free))
         assertNull(container.store.data.value!!.servers.firstOrNull())
+    }
+
+    /** Vor Android 12 stellt die App um, danach das System. Beides erstellt die Activity neu. */
+    @Test fun followsTheChosenTheme() {
+        fun night(): Int {
+            var mode = 0
+            compose.activityRule.scenario.onActivity { mode = it.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK }
+            return mode
+        }
+        fun choose(theme: AppTheme) = compose.activityRule.scenario.onActivity { it.setTheme(theme) }
+        val before = night()
+        try {
+            choose(AppTheme.DARK)
+            compose.waitUntil(20_000) { night() == Configuration.UI_MODE_NIGHT_YES }
+            choose(AppTheme.LIGHT)
+            compose.waitUntil(20_000) { night() == Configuration.UI_MODE_NIGHT_NO }
+        } finally {
+            choose(AppTheme.SYSTEM)
+        }
+        compose.waitUntil(20_000) { night() == before }
     }
 
     /** JSch braucht Verfahren, die Android anders mitbringt als ein PC, und der Schlüssel liegt im echten Keystore. */

@@ -32,6 +32,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.phil1998n.raidboard.AppContainer
 import io.github.phil1998n.raidboard.AppLanguage
+import io.github.phil1998n.raidboard.AppTheme
 import io.github.phil1998n.raidboard.BuildConfig
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.Section
@@ -49,9 +50,12 @@ import io.github.phil1998n.raidboard.ui.screens.docker.LogScreen
 import io.github.phil1998n.raidboard.ui.screens.notifications.NotificationsScreen
 import io.github.phil1998n.raidboard.ui.screens.overview.NetworkScreen
 import io.github.phil1998n.raidboard.ui.screens.overview.OverviewActions
+import io.github.phil1998n.raidboard.ui.screens.overview.OverviewLayout
 import io.github.phil1998n.raidboard.ui.screens.overview.OverviewScreen
 import io.github.phil1998n.raidboard.ui.screens.settings.CreditsScreen
 import io.github.phil1998n.raidboard.ui.screens.settings.LicensesScreen
+import io.github.phil1998n.raidboard.ui.screens.settings.OverviewEditActions
+import io.github.phil1998n.raidboard.ui.screens.settings.OverviewEditScreen
 import io.github.phil1998n.raidboard.ui.screens.settings.ServerSheet
 import io.github.phil1998n.raidboard.ui.screens.settings.SettingsActions
 import io.github.phil1998n.raidboard.ui.screens.settings.SettingsScreen
@@ -84,6 +88,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object ParityHistoryRoute
 @Serializable data object NetworkRoute
 @Serializable data object WatchRoute
+@Serializable data object OverviewEditRoute
 @Serializable data class DiskRoute(val id: String)
 @Serializable data class ContainerRoute(val id: String, val name: String)
 @Serializable data class LogRoute(val id: String, val name: String)
@@ -104,6 +109,8 @@ private val AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs get() 
 interface Platform {
     val language: AppLanguage
     fun setLanguage(language: AppLanguage)
+    val theme: AppTheme get() = AppTheme.SYSTEM
+    fun setTheme(theme: AppTheme) = Unit
     val lockAvailable: Boolean
     /** [private]: ohne Verlauf, für die Freigabe mit Schlüssel in der Rücksprungadresse. */
     fun openWebPage(url: String, private: Boolean = false): Boolean
@@ -203,7 +210,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                     if (server == null) {
                         WelcomeScreen(onAdd = { nav.navigate(AddServerRoute()) }, onDemo = { viewModel.activate(Server.DEMO_ID) })
                     } else {
-                        Overview(viewModel, server, data.hiddenAreas, nav, { sheetOpen = true }, { certificateFailure = it }, { settingUpAccess = true })
+                        Overview(viewModel, server, OverviewLayout(data.overviewOrder, data.hiddenOverview, data.hiddenAreas), nav, { sheetOpen = true }, { certificateFailure = it }, { settingUpAccess = true })
                     }
                 }
                 page<StorageRoute> {
@@ -270,7 +277,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 page<SettingsRoute> {
                     SettingsScreen(
-                        data, platform.lockAvailable, platform.language, BuildConfig.VERSION_NAME,
+                        data, platform.lockAvailable, platform.language, platform.theme, BuildConfig.VERSION_NAME,
                         SettingsActions(
                             onLock = { enabled -> platform.confirmLockChange { viewModel.setLockEnabled(enabled) } },
                             onViewOnly = viewModel::setViewOnly,
@@ -280,6 +287,8 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                             onRemoveRemote = viewModel::removeRemoteAddress,
                             onRemove = { viewModel.remove(it.id) },
                             onLanguage = platform::setLanguage,
+                            onTheme = platform::setTheme,
+                            onOverview = { nav.navigate(OverviewEditRoute) },
                             onAddWidget = if (platform.canAddWidget) platform::addWidget else null,
                             onWatch = if (platform.watcher != null) ({ nav.navigate(WatchRoute) }) else null,
                             onCredits = { nav.navigate(CreditsRoute) },
@@ -291,6 +300,12 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 page<WatchRoute> {
                     platform.watcher?.let { Watch(it, platform, data.servers, server?.isDemo == false, nav) }
+                }
+                page<OverviewEditRoute> {
+                    OverviewEditScreen(
+                        data.overviewOrder, data.hiddenOverview,
+                        OverviewEditActions(viewModel::setOverviewOrder, viewModel::setOverviewVisible, viewModel::resetOverview, back(nav)),
+                    )
                 }
                 page<CreditsRoute> {
                     CreditsScreen(
@@ -355,7 +370,7 @@ private fun NavController.openTab(route: Any) = navigate(route) {
 
 @Composable
 private fun Overview(
-    viewModel: ServerViewModel, server: Server, hiddenAreas: Set<NavigationArea>, nav: NavController,
+    viewModel: ServerViewModel, server: Server, layout: OverviewLayout, nav: NavController,
     onSwitch: () -> Unit, onCheckCertificate: (ApiFailure) -> Unit, onSetUpAccess: () -> Unit,
 ) {
     val state by viewModel.overview.collectAsStateWithLifecycle()
@@ -365,7 +380,7 @@ private fun Overview(
         server, servers, state,
         // Veraltete Zahlen erscheinen nicht als Punkt an der Glocke.
         unread.takeUnless(Section<*>::isStale)?.data?.total ?: 0,
-        hiddenAreas,
+        layout,
         OverviewActions(
             onSwitchServer = onSwitch,
             onSelectServer = viewModel::activate,

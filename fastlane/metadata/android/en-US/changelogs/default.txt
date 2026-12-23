@@ -5,3 +5,4 @@ New in 1.1:
 • Network, UPS (also through the NUT plugin) and parity history
 • Start an encrypted array
 • See that the search for updates is running and when it last ran
+• Light or dark theme and your own overview layout

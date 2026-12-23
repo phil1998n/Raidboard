@@ -5,10 +5,13 @@
 package io.github.phil1998n.raidboard
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.phil1998n.raidboard.data.store.AppData
+import io.github.phil1998n.raidboard.data.store.OverviewArea
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.ui.navigation.Platform
@@ -17,6 +20,7 @@ import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import kotlinx.coroutines.runBlocking
 import okhttp3.tls.HeldCertificate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -224,6 +228,71 @@ class AppFlowTest {
         openTab("Speicher")
         compose.waitUntilAtLeastOneExists(hasText("Speicher"), 10_000)
         compose.onNodeWithContentDescription("VMs").assertDoesNotExist()
+    }
+
+    private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+
+    /** Arbeitet beim Warten ab, was auf den Hauptthread wartet. Ohne das käme das Gespeicherte hier nicht immer an. */
+    private fun waitForData(condition: AppData.() -> Boolean) = compose.waitUntil(10_000) {
+        compose.waitForIdle()
+        container.store.data.value!!.condition()
+    }
+
+    private fun openOverviewSettings() {
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Einstellungen"), 10_000)
+        compose.onNodeWithContentDescription("Einstellungen").performClick()
+        waitFor("Bereiche umsortieren")
+        compose.onNodeWithText("Bereiche umsortieren", substring = true).performScrollTo().performClick()
+        waitFor("Serverbild")
+    }
+
+    private fun backToOverview() {
+        compose.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("Untere Leiste")
+        compose.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("Frei im Array")
+    }
+
+    @Test fun draggingReordersTheOverviewAndResetRestoresIt() {
+        open()
+        waitFor("Temperaturen")
+        assertTrue(top("Frei im Array") < top("Temperaturen"))
+        openOverviewSettings()
+        val far = top("Temperaturen")
+        compose.onNodeWithContentDescription("Temperaturen verschieben").performTouchInput {
+            down(center)
+            repeat(40) { moveBy(androidx.compose.ui.geometry.Offset(0f, -far / 30)) }
+            up()
+        }
+        waitForData { overviewOrder.first() == OverviewArea.TEMPERATURES }
+        assertEquals(OverviewArea.entries - OverviewArea.TEMPERATURES, container.store.data.value!!.overviewOrder.drop(1))
+        backToOverview()
+        assertTrue(top("Temperaturen") < top("Frei im Array"))
+        openOverviewSettings()
+        compose.onNodeWithText("Standard wiederherstellen").performClick()
+        waitForData { overviewOrder == OverviewArea.entries }
+    }
+
+    @Test fun talkBackMovesASectionByOne() {
+        open()
+        openOverviewSettings()
+        compose.onNodeWithContentDescription("Netzwerk verschieben").performCustomAccessibilityActionWithLabel("Nach oben")
+        waitForData { overviewOrder.indexOf(OverviewArea.NETWORK) == 4 }
+        compose.onNodeWithContentDescription("Serverbild verschieben")
+            .assert(SemanticsMatcher("nur nach unten") { node -> node.config[SemanticsActions.CustomActions].map { it.label } == listOf("Nach unten") })
+    }
+
+    @Test fun hiddenSectionsDisappearButProblemsStay() {
+        open()
+        waitFor("Disk 3 hat Lesefehler")
+        openOverviewSettings()
+        compose.onNodeWithText("Temperaturen").performClick()
+        compose.onNodeWithText("Zustand").performClick()
+        waitForData { hiddenOverview == setOf(OverviewArea.TEMPERATURES, OverviewArea.STATUS) }
+        compose.onNode(hasText("Serverbild") and isToggleable()).assertDoesNotExist()
+        backToOverview()
+        compose.onNodeWithText("Temperaturen").assertDoesNotExist()
+        compose.onNodeWithText("Disk 3 hat Lesefehler").assertExists()
     }
 
     @Test fun aDiskOpensWithItsTemperatureLimits() {

@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import io.github.phil1998n.raidboard.LanguageStore
 import io.github.phil1998n.raidboard.LockState
 import io.github.phil1998n.raidboard.MainActivity
 import io.github.phil1998n.raidboard.R
@@ -43,6 +42,7 @@ import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.lock.LockScreen
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
+import io.github.phil1998n.raidboard.activityOverride
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import kotlinx.coroutines.launch
 
@@ -52,7 +52,7 @@ class WidgetSetupActivity : FragmentActivity() {
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
-        LanguageStore(base).override()?.let(::applyOverrideConfiguration)
+        activityOverride(base)?.let(::applyOverrideConfiguration)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

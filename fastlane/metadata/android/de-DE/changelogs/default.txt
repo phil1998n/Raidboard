@@ -5,3 +5,4 @@ Neu in 1.1:
 • Netzwerk, USV (auch am NUT-Plugin) und Paritätsverlauf
 • Verschlüsseltes Array starten
 • Sichtbar, dass die Suche nach Updates läuft, und wann zuletzt gesucht wurde
+• Helles oder dunkles Design und Übersicht nach Wunsch

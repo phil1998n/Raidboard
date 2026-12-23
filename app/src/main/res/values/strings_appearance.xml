@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_text">The home screen widget keeps following Android.</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="overview_edit">Customize overview</string>
+    <string name="overview_edit_text">Reorder and hide sections</string>
+    <string name="overview_edit_hint">Drag the sections by their handle into the order you like. It applies to all servers.</string>
+    <string name="overview_reset">Restore default</string>
+    <string name="overview_move">Move %1$s</string>
+    <string name="overview_move_up">Move up</string>
+    <string name="overview_move_down">Move down</string>
+    <string name="overview_server">Server picture</string>
+    <string name="overview_server_text">With free space, terminal and server menu. Always visible.</string>
+    <string name="overview_status">Status</string>
+    <string name="overview_status_text">Problems appear even when this is hidden</string>
+    <string name="overview_usage">CPU and memory</string>
+    <string name="overview_usage_text">Current usage</string>
+    <string name="overview_parity_text">Only while one is running</string>
+    <string name="overview_counts">Containers and VMs</string>
+    <string name="overview_counts_text">How many are running</string>
+    <string name="overview_network_text">Connection and address of the server</string>
+    <string name="overview_ups_text">On battery it always appears below the status</string>
+    <string name="overview_temperatures_text">CPU, graphics and mainboard</string>
+</resources>

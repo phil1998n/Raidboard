@@ -17,6 +17,7 @@ import io.github.phil1998n.raidboard.data.follow
 import io.github.phil1998n.raidboard.data.poll
 import io.github.phil1998n.raidboard.data.store.AppData
 import io.github.phil1998n.raidboard.data.store.NavigationArea
+import io.github.phil1998n.raidboard.data.store.OverviewArea
 import io.github.phil1998n.raidboard.domain.*
 import java.time.Duration.between
 import java.time.Instant
@@ -194,6 +195,12 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     fun setLockEnabled(enabled: Boolean) = edit { container.store.setLockEnabled(enabled) }
     fun setViewOnly(enabled: Boolean) = edit { container.store.setViewOnly(enabled) }
     fun setAreaVisible(area: NavigationArea, visible: Boolean) = edit { container.store.setAreaVisible(area, visible) }
+
+    fun setOverviewOrder(order: List<OverviewArea>) = edit { container.store.setOverviewOrder(order) }
+
+    fun setOverviewVisible(area: OverviewArea, visible: Boolean) = edit { container.store.setOverviewVisible(area, visible) }
+
+    fun resetOverview() = edit { container.store.resetOverview() }
 
     fun removeRemoteAddress(server: Server) = edit { container.store.saveServer(server.copy(remote = null)) }
 

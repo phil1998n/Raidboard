@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.data.store.NavigationArea
+import io.github.phil1998n.raidboard.data.store.OverviewArea
 import io.github.phil1998n.raidboard.domain.*
 import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.storage.ParityCard
@@ -64,17 +66,19 @@ class OverviewActions(
     val onNetwork: () -> Unit,
 )
 
+/** Was die Übersicht in welcher Reihenfolge zeigt. */
+class OverviewLayout(val order: List<OverviewArea>, val hidden: Set<OverviewArea>, val hiddenAreas: Set<NavigationArea>)
+
 @Composable
 fun OverviewScreen(
     server: Server,
     servers: List<ServerSummary>,
     state: OverviewUiState,
     unreadCount: Int,
-    hiddenAreas: Set<NavigationArea>,
+    layout: OverviewLayout,
     actions: OverviewActions,
     modifier: Modifier = Modifier,
 ) {
-    val system = state.system.data
     ScreenList(modifier) {
         block("header") {
             ScreenHeader(
@@ -94,54 +98,84 @@ fun OverviewScreen(
         if (state.system.failure != null) block("failure") {
             SectionContent(state.system, actions.onRetry, actions.onCheckCertificate) {}
         }
-        item("servers") {
-            ServerPager(servers.ifEmpty { listOf(ServerSummary(server.id, server.name, true, state.system, state.storage)) }, state, actions)
-        }
-        state.storage.data?.takeUnless { state.storage.isStale }?.let { storage ->
-            block("status") { StatusRows(storage, actions) }
-        }
-        // Läuft der Server auf Akku, ist das gerade das Wichtigste.
-        val ups = state.ups.data?.takeUnless { state.ups.isStale }
-        val upsFirst = ups != null && ups.state != UpsStatus.State.ONLINE
-        if (ups != null && upsFirst) block("ups") { UpsCard(ups) }
-        if (state.storage.failure != null && state.system.failure == null) block("storageFailure") {
-            SectionContent(state.storage, actions.onRetry) {}
-        }
-        if (system != null) block("usage") {
-            Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
-                CpuCard(server.id, state, Modifier.weight(1f).fillMaxHeight())
-                MemoryCard(system, Modifier.weight(1f).fillMaxHeight())
-            }
-        }
-        state.storage.data?.parity?.takeIf { it.isActive }?.let { parity ->
-            block("parity") { ParityCard(parity, onClick = actions.onStorage) }
-        }
-        // Ausgeblendete Bereiche bleiben hier erreichbar, solange es dort etwas gibt.
-        val showContainers = NavigationArea.DOCKER !in hiddenAreas || !state.containers.data.isNullOrEmpty()
-        val showVms = NavigationArea.VMS !in hiddenAreas || !state.vms.data.isNullOrEmpty()
-        if ((state.system.data != null || state.system.failure == null) && (showContainers || showVms)) block("counts") {
-            Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
-                if (showContainers) CountCard(
-                    R.drawable.ic_cube, stringResource(R.string.nav_docker), state.containers, { it.state == ContainerState.RUNNING },
-                    actions.onContainers, Modifier.weight(1f).fillMaxHeight(),
-                )
-                if (showVms) CountCard(
-                    R.drawable.ic_desktop, stringResource(R.string.nav_vms), state.vms, { it.state == VmState.RUNNING },
-                    actions.onVms, Modifier.weight(1f).fillMaxHeight(),
-                )
-            }
-        }
-        state.network.data?.takeUnless { state.network.isStale }?.let(::mainInterface)?.let { main ->
-            block("network") { NetworkCard(main, actions.onNetwork) }
-        }
-        if (ups != null && !upsFirst) block("ups") { UpsCard(ups) }
-        val upsNeedsSignIn = state.ups.failure.let { it is ApiFailure.SignInRequired || it is ApiFailure.PasswordRejected }
-        if (upsNeedsSignIn && actions.onSetUpAccess != null) block("upsAccess") { UpsAccessCard(actions.onSetUpAccess) }
-        state.temperatures.data?.takeUnless { state.temperatures.isStale }?.let(::summarize)?.takeIf { it.isNotEmpty() }?.let { readings ->
-            block("temperatures") { TemperatureCard(readings) }
+        layout.order.forEach { area ->
+            if (area !in layout.hidden) area(area, server, servers, state, layout.hiddenAreas, actions)
+            // Was Aufmerksamkeit braucht, steht hier auch dann, wenn der Teil sonst ausgeblendet ist.
+            if (area == OverviewArea.STATUS) attention(state, area in layout.hidden, actions)
         }
     }
 }
+
+private fun LazyListScope.area(
+    area: OverviewArea, server: Server, servers: List<ServerSummary>, state: OverviewUiState, hiddenAreas: Set<NavigationArea>, actions: OverviewActions,
+) {
+    when (area) {
+        OverviewArea.SERVER -> item("servers") {
+            ServerPager(servers.ifEmpty { listOf(ServerSummary(server.id, server.name, true, state.system, state.storage)) }, state, actions)
+        }
+        OverviewArea.STATUS -> state.storage.data?.takeUnless { state.storage.isStale }?.let { storage ->
+            block("status") { StatusRows(storage, actions) }
+        }
+        OverviewArea.USAGE -> state.system.data?.let { system ->
+            block("usage") {
+                Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+                    CpuCard(server.id, state, Modifier.weight(1f).fillMaxHeight())
+                    MemoryCard(system, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+        OverviewArea.PARITY -> state.storage.data?.parity?.takeIf { it.isActive }?.let { parity ->
+            block("parity") { ParityCard(parity, onClick = actions.onStorage) }
+        }
+        OverviewArea.COUNTS -> {
+            // Ausgeblendete Bereiche der unteren Leiste bleiben hier erreichbar, solange es dort etwas gibt.
+            val showContainers = NavigationArea.DOCKER !in hiddenAreas || !state.containers.data.isNullOrEmpty()
+            val showVms = NavigationArea.VMS !in hiddenAreas || !state.vms.data.isNullOrEmpty()
+            if ((state.system.data != null || state.system.failure == null) && (showContainers || showVms)) block("counts") {
+                Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+                    if (showContainers) CountCard(
+                        R.drawable.ic_cube, stringResource(R.string.nav_docker), state.containers, { it.state == ContainerState.RUNNING },
+                        actions.onContainers, Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    if (showVms) CountCard(
+                        R.drawable.ic_desktop, stringResource(R.string.nav_vms), state.vms, { it.state == VmState.RUNNING },
+                        actions.onVms, Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            }
+        }
+        OverviewArea.NETWORK -> state.network.data?.takeUnless { state.network.isStale }?.let(::mainInterface)?.let { main ->
+            block("network") { NetworkCard(main, actions.onNetwork) }
+        }
+        OverviewArea.UPS -> {
+            state.currentUps?.takeIf { it.state == UpsStatus.State.ONLINE }?.let { block("ups") { UpsCard(it) } }
+            val needsSignIn = state.ups.failure.let { it is ApiFailure.SignInRequired || it is ApiFailure.PasswordRejected }
+            if (needsSignIn && actions.onSetUpAccess != null) block("upsAccess") { UpsAccessCard(actions.onSetUpAccess) }
+        }
+        OverviewArea.TEMPERATURES ->
+            state.temperatures.data?.takeUnless { state.temperatures.isStale }?.let(::summarize)?.takeIf { it.isNotEmpty() }?.let { readings ->
+                block("temperatures") { TemperatureCard(readings) }
+            }
+    }
+}
+
+private fun LazyListScope.attention(state: OverviewUiState, statusHidden: Boolean, actions: OverviewActions) {
+    val storage = state.storage.data?.takeUnless { state.storage.isStale }
+    if (statusHidden && storage != null && storage.hasProblems) block("status") { StatusRows(storage, actions) }
+    // Läuft der Server auf Akku, ist das gerade das Wichtigste.
+    state.currentUps?.takeIf { it.state != UpsStatus.State.ONLINE }?.let { block("ups") { UpsCard(it) } }
+    if (state.storage.failure != null && state.system.failure == null) block("storageFailure") {
+        SectionContent(state.storage, actions.onRetry) {}
+    }
+}
+
+private val OverviewUiState.currentUps get() = ups.data?.takeUnless { ups.isStale }
+
+/** Ob [StatusRows] mehr zeigt als eine Entwarnung. Ein gestopptes Array steht schon am Serverbild. */
+private val StorageStatus.hasProblems: Boolean
+    get() = state == ArrayState.PROBLEM || allDisks.any {
+        it.health == DiskHealth.ERROR || it.health == DiskHealth.WARNING || it.heat == Heat.HOT || it.heat == Heat.WARM || (it.errors ?: 0) > 0
+    }
 
 @Composable
 private fun systemLine(section: Section<SystemStatus>): String {

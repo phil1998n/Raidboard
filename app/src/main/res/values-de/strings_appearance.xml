@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance">Oberfläche</string>
+    <string name="theme">Design</string>
+    <string name="theme_text">Das Widget auf dem Startbildschirm folgt weiter Android.</string>
+    <string name="theme_system">Wie im System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="overview_edit">Übersicht anpassen</string>
+    <string name="overview_edit_text">Bereiche umsortieren und ausblenden</string>
+    <string name="overview_edit_hint">Zieh die Bereiche am Griff in deine Reihenfolge. Sie gilt für alle Server.</string>
+    <string name="overview_reset">Standard wiederherstellen</string>
+    <string name="overview_move">%1$s verschieben</string>
+    <string name="overview_move_up">Nach oben</string>
+    <string name="overview_move_down">Nach unten</string>
+    <string name="overview_server">Serverbild</string>
+    <string name="overview_server_text">Mit freiem Platz, Terminal und Servermenü. Bleibt immer sichtbar.</string>
+    <string name="overview_status">Zustand</string>
+    <string name="overview_status_text">Probleme erscheinen auch, wenn er ausgeblendet ist</string>
+    <string name="overview_usage">CPU und Arbeitsspeicher</string>
+    <string name="overview_usage_text">Aktuelle Auslastung</string>
+    <string name="overview_parity_text">Nur, solange eine läuft</string>
+    <string name="overview_counts">Container und VMs</string>
+    <string name="overview_counts_text">Wie viele gerade laufen</string>
+    <string name="overview_network_text">Verbindung und Adresse des Servers</string>
+    <string name="overview_ups_text">Im Akkubetrieb erscheint sie immer unter dem Zustand</string>
+    <string name="overview_temperatures_text">CPU, Grafik und Mainboard</string>
+</resources>

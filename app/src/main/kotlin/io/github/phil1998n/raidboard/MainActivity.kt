@@ -64,10 +64,11 @@ class MainActivity : FragmentActivity(), Platform {
     private val protection = ScreenProtection()
 
     private val languages by lazy { LanguageStore(applicationContext) }
+    private val themes by lazy { ThemeStore(applicationContext) }
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
-        LanguageStore(base).override()?.let(::applyOverrideConfiguration)
+        activityOverride(base)?.let(::applyOverrideConfiguration)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -132,6 +133,12 @@ class MainActivity : FragmentActivity(), Platform {
     override fun setLanguage(language: AppLanguage) {
         if (languages.set(language)) recreate()
         (application as RaidboardApplication).redrawWidgets()
+    }
+
+    override val theme: AppTheme get() = themes.current
+
+    override fun setTheme(theme: AppTheme) {
+        if (themes.set(theme)) recreate()
     }
 
     override val canAddWidget: Boolean

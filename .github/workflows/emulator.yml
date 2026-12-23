@@ -74,6 +74,7 @@ jobs:
           path: |
             smoke-release.png
             smoke-terminal.png
+            smoke-dark.png
             smoke-widget.png
             smoke-server.png
             smoke-server.log

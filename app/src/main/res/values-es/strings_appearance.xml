@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance">Apariencia</string>
+    <string name="theme">Tema</string>
+    <string name="theme_text">El widget de la pantalla de inicio sigue el tema de Android.</string>
+    <string name="theme_system">Como el sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="overview_edit">Personalizar el resumen</string>
+    <string name="overview_edit_text">Reordena y oculta secciones</string>
+    <string name="overview_edit_hint">Arrastra las secciones por el tirador para ordenarlas a tu gusto. Se aplica a todos los servidores.</string>
+    <string name="overview_reset">Restablecer</string>
+    <string name="overview_move">Mover %1$s</string>
+    <string name="overview_move_up">Subir</string>
+    <string name="overview_move_down">Bajar</string>
+    <string name="overview_server">Imagen del servidor</string>
+    <string name="overview_server_text">Con espacio libre, terminal y menú del servidor. Siempre visible.</string>
+    <string name="overview_status">Estado</string>
+    <string name="overview_status_text">Los problemas aparecen aunque esté oculto</string>
+    <string name="overview_usage">CPU y memoria</string>
+    <string name="overview_usage_text">Uso actual</string>
+    <string name="overview_parity_text">Solo mientras hay una en curso</string>
+    <string name="overview_counts">Contenedores y VM</string>
+    <string name="overview_counts_text">Cuántos están en marcha</string>
+    <string name="overview_network_text">Conexión y dirección del servidor</string>
+    <string name="overview_ups_text">Con batería siempre aparece debajo del estado</string>
+    <string name="overview_temperatures_text">CPU, gráfica y placa base</string>
+</resources>

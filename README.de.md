@@ -30,6 +30,8 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
   und Apps über Unraids eigene Weboberfläche in der App
 - **Meldungen:** Warnungen von Unraid lesen und archivieren, auf Wunsch auch als Benachrichtigung aufs Handy
 - **Sicherheit:** Rückfragen, die den Server nennen, „Nur ansehen“ und App-Sperre mit Fingerabdruck, Gesicht oder Displaysperre
+- **Nach deinem Geschmack:** hell, dunkel oder wie im System, Bereiche der Übersicht umsortieren oder ausblenden,
+  untere Leiste anpassen
 - **Mehrere Server** und ein Demo-Server mit erfundenen Daten zum Ausprobieren
 
 **Getestet:** Raidboard läuft auf einem echten Handy mit einem echten Server (Unraid 7.4.1), auch Freigaben speichern,

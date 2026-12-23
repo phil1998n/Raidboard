@@ -29,6 +29,7 @@ Free, open source, no account, no tracking. The app speaks English, German and S
   own web interface inside the app
 - **Notifications:** read and archive Unraid's warnings, optionally also as notifications on your phone
 - **Safety:** confirmations that name the server, view-only mode, app lock with fingerprint, face or screen lock
+- **Your way:** light, dark or like the system, arrange or hide the sections of the overview, hide those of the bottom bar
 - **Several servers**, and a demo server with made-up data for trying it out
 
 **Tested:** Raidboard runs on a real phone with a real server (Unraid 7.4.1), including saving shares, stopping the array,
