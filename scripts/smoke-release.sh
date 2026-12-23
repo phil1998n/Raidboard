@@ -61,7 +61,8 @@ tap "[Aa][Dd][Dd] [AaTt]"
 sleep 2
 adb shell input keyevent KEYCODE_HOME
 # Die Temperatur kommt erst mit dem ersten Abruf im Hintergrund.
-wait_for "46 °C"
+# Schmale Größen schreiben 46° statt 46 °C.
+wait_for "46 \?°"
 sleep 2
 adb exec-out screencap -p >smoke-widget.png
 tap "Demo-Tower"

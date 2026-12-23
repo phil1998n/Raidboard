@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.text.format.DateFormat
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.ColorRes
@@ -40,6 +41,8 @@ private const val TILES_PER_ROW = 4
 private const val FIRST_ROW = 220f
 private const val ROW = 58f
 private const val MAX_ROWS = 4
+/** Längere Meldungen passen im kleinen Widget nur mit kleinerer Schrift in zwei Zeilen. */
+private const val LONG_HEADLINE = 24
 
 /** Baut alle Größen auf einmal, der Startbildschirm sucht sich die passende aus. Vor Android 12 zählt die gemeldete Größe. */
 internal fun widgetViews(context: Context, id: Int, content: WidgetContent, options: Bundle?): RemoteViews {
@@ -89,6 +92,7 @@ private class WidgetViews(private val context: Context, private val id: Int) {
         refresh(content)
         setTextViewText(R.id.widget_name, content.name)
         setTextViewText(R.id.widget_status, headline)
+        if (headline.length > LONG_HEADLINE) setTextViewTextSize(R.id.widget_status, TypedValue.COMPLEX_UNIT_SP, 15f)
         val lines = listOfNotNull(
             snapshot?.let { shortTemperatures(it, narrow) }?.takeUnless { flat },
             snapshot?.takeIf { narrow }?.let { time(it.at) },

@@ -97,47 +97,51 @@
                 android:orientation="horizontal"
                 android:paddingStart="4dp">
 
-                <TextView
-                    android:id="@+id/widget_name"
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:fontFamily="@font/widget_strong"
-                    android:includeFontPadding="false"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:letterSpacing="-0.015"
-                    android:maxLines="1"
-                    android:textColor="@color/widget_text"
-                    android:textSize="18sp" />
+                    android:orientation="vertical">
 
-                <LinearLayout
-                    android:id="@+id/widget_refresh"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:background="@drawable/widget_pill"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp">
-                
+                    <TextView
+                        android:id="@+id/widget_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/widget_strong"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.015"
+                        android:maxLines="1"
+                        android:textColor="@color/widget_text"
+                        android:textSize="18sp" />
+
                     <TextView
                         android:id="@+id/widget_time"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
+                        android:ellipsize="end"
                         android:fontFamily="@font/widget_regular"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:textColor="@color/widget_text"
+                        android:textColor="@color/widget_muted"
                         android:textSize="12sp" />
-                
+                </LinearLayout>
+
+                <FrameLayout
+                    android:id="@+id/widget_refresh"
+                    android:layout_width="40dp"
+                    android:layout_height="34dp"
+                    android:background="@drawable/widget_pill">
+
                     <ImageView
                         android:layout_width="16dp"
                         android:layout_height="16dp"
+                        android:layout_gravity="center"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_arrow_clockwise"
                         android:tint="@color/widget_text" />
-                </LinearLayout>
+                </FrameLayout>
             </LinearLayout>
 
             <FrameLayout

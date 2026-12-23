@@ -20,7 +20,7 @@
     <string name="widget_waiting">Noch keine Werte</string>
     <string name="widget_refresh">Aktualisieren, Stand %1$s</string>
     <string name="widget_refresh_first">Aktualisieren</string>
-    <string name="widget_temperature">%1$s %2$d °C</string>
+    <string name="widget_temperature">%1$s %2$d°</string>
     <string name="widget_degrees">%1$d °C</string>
     <string name="widget_parity">Paritätsprüfung, %1$d %%</string>
     <string name="widget_free">Frei</string>
