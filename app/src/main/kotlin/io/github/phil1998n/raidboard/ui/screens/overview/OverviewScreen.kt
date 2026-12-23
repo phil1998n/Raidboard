@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.Section
+import io.github.phil1998n.raidboard.data.store.NavigationArea
 import io.github.phil1998n.raidboard.domain.*
 import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.storage.ParityCard
@@ -68,6 +69,7 @@ fun OverviewScreen(
     servers: List<ServerSummary>,
     state: OverviewUiState,
     unreadCount: Int,
+    hiddenAreas: Set<NavigationArea>,
     actions: OverviewActions,
     modifier: Modifier = Modifier,
 ) {
@@ -109,13 +111,16 @@ fun OverviewScreen(
         state.storage.data?.parity?.takeIf { it.isActive }?.let { parity ->
             block("parity") { ParityCard(parity, onClick = actions.onStorage) }
         }
-        if (state.system.data != null || state.system.failure == null) block("counts") {
+        // Ausgeblendete Bereiche bleiben hier erreichbar, solange es dort etwas gibt.
+        val showContainers = NavigationArea.DOCKER !in hiddenAreas || !state.containers.data.isNullOrEmpty()
+        val showVms = NavigationArea.VMS !in hiddenAreas || !state.vms.data.isNullOrEmpty()
+        if ((state.system.data != null || state.system.failure == null) && (showContainers || showVms)) block("counts") {
             Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
-                CountCard(
+                if (showContainers) CountCard(
                     R.drawable.ic_cube, stringResource(R.string.nav_docker), state.containers, { it.state == ContainerState.RUNNING },
                     actions.onContainers, Modifier.weight(1f).fillMaxHeight(),
                 )
-                CountCard(
+                if (showVms) CountCard(
                     R.drawable.ic_desktop, stringResource(R.string.nav_vms), state.vms, { it.state == VmState.RUNNING },
                     actions.onVms, Modifier.weight(1f).fillMaxHeight(),
                 )

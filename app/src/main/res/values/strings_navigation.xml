@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_bar">Bottom bar</string>
+    <string name="navigation_bar_text">Hide sections you do not need</string>
+    <string name="navigation_bar_hint">The overview always stays visible.</string>
+    <string name="area_storage_text">Array, pools and shares</string>
+    <string name="area_docker_text">Docker containers</string>
+    <string name="area_vms_text">Virtual machines</string>
+    <string name="area_admin_text">Settings, plugins, apps and terminal</string>
+    <string name="done">Done</string>
+</resources>

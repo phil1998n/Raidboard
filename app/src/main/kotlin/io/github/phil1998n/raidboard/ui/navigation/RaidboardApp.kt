@@ -33,6 +33,7 @@ import io.github.phil1998n.raidboard.AppLanguage
 import io.github.phil1998n.raidboard.BuildConfig
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.Section
+import io.github.phil1998n.raidboard.data.store.NavigationArea
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.ui.components.*
@@ -79,10 +80,10 @@ import kotlinx.serialization.Serializable
 
 private val tabs = listOf(
     Tab(OverviewRoute, R.string.nav_overview, R.drawable.ic_house),
-    Tab(StorageRoute, R.string.nav_storage, R.drawable.ic_hard_drives),
-    Tab(DockerRoute, R.string.nav_docker, R.drawable.ic_cube),
-    Tab(VmsRoute, R.string.nav_vms, R.drawable.ic_desktop),
-    Tab(AdminRoute, R.string.nav_admin, R.drawable.ic_sliders_horizontal),
+    Tab(StorageRoute, R.string.nav_storage, R.drawable.ic_hard_drives, NavigationArea.STORAGE),
+    Tab(DockerRoute, R.string.nav_docker, R.drawable.ic_cube, NavigationArea.DOCKER),
+    Tab(VmsRoute, R.string.nav_vms, R.drawable.ic_desktop, NavigationArea.VMS),
+    Tab(AdminRoute, R.string.nav_admin, R.drawable.ic_sliders_horizontal, NavigationArea.ADMIN),
 )
 
 /** Was nur die Activity kann. */
@@ -144,7 +145,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                     if (server == null) {
                         WelcomeScreen(onAdd = { nav.navigate(AddServerRoute()) }, onDemo = { viewModel.activate(Server.DEMO_ID) })
                     } else {
-                        Overview(viewModel, server, nav, { sheetOpen = true }, { certificateFailure = it }, { settingUpAccess = true })
+                        Overview(viewModel, server, data.hiddenAreas, nav, { sheetOpen = true }, { certificateFailure = it }, { settingUpAccess = true })
                     }
                 }
                 composable<StorageRoute> {
@@ -201,6 +202,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                         SettingsActions(
                             onLock = { enabled -> platform.confirmLockChange { viewModel.setLockEnabled(enabled) } },
                             onViewOnly = viewModel::setViewOnly,
+                            onAreaVisible = viewModel::setAreaVisible,
                             onAdd = { nav.navigate(AddServerRoute()) },
                             onAddRemote = { nav.navigate(AddServerRoute(it.id)) },
                             onRemoveRemote = viewModel::removeRemoteAddress,
@@ -228,7 +230,9 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
             }
         }
         if (showNavigation) FloatingNavigation(
-            tabs, { destination?.hasRoute(it.route::class) == true }, { nav.openTab(it.route) }, Modifier.align(Alignment.BottomCenter),
+            // Wer einen ausgeblendeten Bereich über die Übersicht öffnet, sieht ihn solange in der Leiste.
+            tabs.filter { it.area !in data.hiddenAreas || destination?.hasRoute(it.route::class) == true },
+            { destination?.hasRoute(it.route::class) == true }, { nav.openTab(it.route) }, Modifier.align(Alignment.BottomCenter),
         )
         SnackbarHost(
             snackbar,
@@ -270,7 +274,10 @@ private fun NavController.openTab(route: Any) = navigate(route) {
 }
 
 @Composable
-private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavController, onSwitch: () -> Unit, onCheckCertificate: (ApiFailure) -> Unit, onSetUpAccess: () -> Unit) {
+private fun Overview(
+    viewModel: ServerViewModel, server: Server, hiddenAreas: Set<NavigationArea>, nav: NavController,
+    onSwitch: () -> Unit, onCheckCertificate: (ApiFailure) -> Unit, onSetUpAccess: () -> Unit,
+) {
     val state by viewModel.overview.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val unread by viewModel.unreadCounts.collectAsStateWithLifecycle()
@@ -278,6 +285,7 @@ private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavControl
         server, servers, state,
         // Veraltete Zahlen erscheinen nicht als Punkt an der Glocke.
         unread.takeUnless(Section<*>::isStale)?.data?.total ?: 0,
+        hiddenAreas,
         OverviewActions(
             onSwitchServer = onSwitch,
             onSelectServer = viewModel::activate,

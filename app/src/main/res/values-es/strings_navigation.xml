@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_bar">Barra inferior</string>
+    <string name="navigation_bar_text">Oculta las secciones que no necesites</string>
+    <string name="navigation_bar_hint">El resumen siempre permanece visible.</string>
+    <string name="area_storage_text">Array, pools y recursos compartidos</string>
+    <string name="area_docker_text">Contenedores de Docker</string>
+    <string name="area_vms_text">Máquinas virtuales</string>
+    <string name="area_admin_text">Ajustes, plugins, apps y terminal</string>
+    <string name="done">Listo</string>
+</resources>

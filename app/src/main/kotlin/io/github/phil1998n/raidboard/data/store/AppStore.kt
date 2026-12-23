@@ -23,12 +23,16 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** Bereiche, die sich aus der unteren Leiste ausblenden lassen. Die Übersicht bleibt immer. */
+enum class NavigationArea { STORAGE, DOCKER, VMS, ADMIN }
+
 data class AppData(
     val servers: List<Server> = emptyList(),
     val activeServerId: String? = null,
     val lockEnabled: Boolean = false,
     /** Blendet alle Aktionen aus, auch wenn der Schlüssel sie erlaubt. */
     val viewOnly: Boolean = false,
+    val hiddenAreas: Set<NavigationArea> = emptySet(),
     /** Server, für die ein root-Passwort gemerkt ist. */
     val rememberedPasswords: Set<String> = emptySet(),
     /** SSH-Zugang je Server. */
@@ -62,6 +66,8 @@ private data class StoredData(
     val active: String? = null,
     val lock: Boolean = false,
     val viewOnly: Boolean = false,
+    /** Als Text, damit ein unbekannter Name die Datei nicht unlesbar macht. */
+    val hiddenAreas: Set<String> = emptySet(),
 )
 
 /** Server und Einstellungen in einer Datei. API-Schlüssel und Passwörter stehen darin nur verschlüsselt. */
@@ -153,6 +159,9 @@ class AppStore(file: File, private val cipher: SecretCipher) {
 
     suspend fun setViewOnly(enabled: Boolean) = update { it.copy(viewOnly = enabled) }
 
+    suspend fun setAreaVisible(area: NavigationArea, visible: Boolean) =
+        update { it.copy(hiddenAreas = if (visible) it.hiddenAreas - area.name else it.hiddenAreas + area.name) }
+
     private suspend fun update(change: (StoredData) -> StoredData) {
         load()
         lock.withLock {
@@ -188,6 +197,7 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         activeServerId = active,
         lockEnabled = lock,
         viewOnly = viewOnly,
+        hiddenAreas = NavigationArea.entries.filter { it.name in hiddenAreas }.toSet(),
         ssh = servers.associate { server ->
             server.id to (server.ssh?.let { SshSettings(it.port, it.hostKey, it.keyInstalled) } ?: SshSettings())
         },

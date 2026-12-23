@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_bar">Untere Leiste</string>
+    <string name="navigation_bar_text">Bereiche ausblenden, die du nicht brauchst</string>
+    <string name="navigation_bar_hint">Die Übersicht bleibt immer sichtbar.</string>
+    <string name="area_storage_text">Array, Pools und Freigaben</string>
+    <string name="area_docker_text">Docker-Container</string>
+    <string name="area_vms_text">Virtuelle Maschinen</string>
+    <string name="area_admin_text">Einstellungen, Plugins, Apps und Terminal</string>
+    <string name="done">Fertig</string>
+</resources>

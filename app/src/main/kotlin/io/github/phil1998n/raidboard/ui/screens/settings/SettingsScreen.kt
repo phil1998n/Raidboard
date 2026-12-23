@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import io.github.phil1998n.raidboard.AppLanguage
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.store.AppData
+import io.github.phil1998n.raidboard.data.store.NavigationArea
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.ui.components.*
@@ -30,6 +31,7 @@ import io.github.phil1998n.raidboard.ui.theme.Raid
 class SettingsActions(
     val onLock: (Boolean) -> Unit,
     val onViewOnly: (Boolean) -> Unit,
+    val onAreaVisible: (NavigationArea, Boolean) -> Unit,
     val onAdd: () -> Unit,
     val onAddRemote: (Server) -> Unit,
     val onRemoveRemote: (Server) -> Unit,
@@ -51,6 +53,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     var choosingLanguage by remember { mutableStateOf(false) }
+    var choosingAreas by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Server?>(null) }
     ScreenList(modifier) {
         block("header") { SubpageHeader(stringResource(R.string.settings), actions.onBack) }
@@ -77,6 +80,12 @@ fun SettingsScreen(
                     stringResource(R.string.language), languageName(language),
                     Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { choosingLanguage = true },
                     leading = { IconDisc(R.drawable.ic_translate) },
+                    trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
+                IconRow(
+                    stringResource(R.string.navigation_bar), stringResource(R.string.navigation_bar_text),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { choosingAreas = true },
+                    leading = { IconDisc(R.drawable.ic_eye) },
                     trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
                 )
             }
@@ -112,6 +121,7 @@ fun SettingsScreen(
         }
     }
     if (choosingLanguage) LanguageSheet(language, actions.onLanguage) { choosingLanguage = false }
+    if (choosingAreas) NavigationSheet(data.hiddenAreas, actions.onAreaVisible) { choosingAreas = false }
     removing?.let { server ->
         ConfirmSheet(
             stringResource(R.string.remove_server_title, server.name), stringResource(R.string.remove_server_text) +
@@ -121,6 +131,23 @@ fun SettingsScreen(
             icon = R.drawable.ic_trash, danger = true,
         )
     }
+}
+
+@Composable
+private fun NavigationSheet(hidden: Set<NavigationArea>, onVisible: (NavigationArea, Boolean) -> Unit, onDismiss: () -> Unit) = FloatingSheet(onDismiss) { close ->
+    SheetTitle(stringResource(R.string.navigation_bar), stringResource(R.string.navigation_bar_hint))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        NavigationArea.entries.forEach { area ->
+            val (name, text) = when (area) {
+                NavigationArea.STORAGE -> R.string.nav_storage to R.string.area_storage_text
+                NavigationArea.DOCKER -> R.string.nav_docker to R.string.area_docker_text
+                NavigationArea.VMS -> R.string.nav_vms to R.string.area_vms_text
+                NavigationArea.ADMIN -> R.string.nav_admin to R.string.area_admin_text
+            }
+            SwitchRow(stringResource(name), stringResource(text), area !in hidden, true, { onVisible(area, it) })
+        }
+    }
+    PillButton(stringResource(R.string.done), { close(onDismiss) }, icon = R.drawable.ic_check)
 }
 
 @Composable
