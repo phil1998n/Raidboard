@@ -79,6 +79,8 @@ class WebSession(
 
     private val signingIn = Mutex()
     @Volatile private var cookies: Map<String, String> = emptyMap()
+    /** Bis dahin (nach [System.nanoTime]) meldet sich die App nicht von selbst an. */
+    private var blockedUntil: Long? = null
     private val signedInState = MutableStateFlow(false)
     override val signedIn: StateFlow<Boolean> = signedInState.asStateFlow()
 
@@ -262,8 +264,13 @@ class WebSession(
         cookies = cookies - http.address.url
         signedInState.value = cookies.isNotEmpty()
         val password = passwords.read()?.takeIf { http.address.isEncrypted } ?: throw ApiFailure.SignInRequired()
+        // Die Auslastung verbindet sich laufend neu. Jeder Versuch während der Sperre könnte sie verlängern.
+        if (blockedUntil?.let { System.nanoTime() - it < 0 } == true) throw ApiFailure.SignInBlocked()
         try {
             http.signIn(password)
+        } catch (e: ApiFailure.SignInBlocked) {
+            blockedUntil = System.nanoTime() + BLOCK_NANOS
+            throw e
         } catch (e: ApiFailure.PasswordRejected) {
             // Nicht noch einmal versuchen: Nach dem dritten Mal sperrt Unraid auch das richtige Passwort aus.
             passwords.write(null)
@@ -285,6 +292,7 @@ class WebSession(
             page.status in 300..399 -> {
                 cookies = cookies + (address.url to (cookie ?: throw ApiFailure.Unsupported("cookie")))
                 signedInState.value = true
+                blockedUntil = null
             }
             page.status != 200 -> throw failureForStatus(page.status) ?: ApiFailure.ServerError("HTTP ${page.status}")
             "id=\"countdown\"" in page.body -> throw ApiFailure.SignInBlocked()
@@ -319,6 +327,7 @@ class WebSession(
         const val EXPORT = "/webGui/include/ProtocolData.php"
         const val MAX_BODY = 4L * 1024 * 1024
         const val CONFIRM_ATTEMPTS = 6
+        val BLOCK_NANOS = TimeUnit.MINUTES.toNanos(15)
         val TOKEN = Regex("""csrf_token\s*=\s*["']([0-9A-Za-z]+)["']""")
     }
 }
