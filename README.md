@@ -41,9 +41,18 @@ of Lime Technology, Inc.
 
 ## Installation
 
-Raidboard is being prepared for Google Play, and there is no APK to download yet. Once the app is on Google Play, the same
-version will also be available as an APK under [releases](https://github.com/phil1998n/Raidboard/releases). Both will have
-the same signature, so you can switch between them without reinstalling the app.
+1. Download the APK from the [latest release](https://github.com/phil1998n/Raidboard/releases/latest) on your phone.
+2. Open it. If Android asks, allow your browser or file manager to install apps.
+
+A Google Play version is in preparation. It has the same signature, so you can switch between the two without reinstalling
+the app or setting up your servers again.
+
+To check the download, compare the SHA-256 fingerprint of the signing certificate, for example with
+`apksigner verify --print-certs`:
+
+```
+d37f0f03bfb00aeff3e8e3577e534b91245441d2f485873086ea0e1193b64520
+```
 
 ## How it connects
 
