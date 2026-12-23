@@ -17,6 +17,10 @@ DEINEN SERVER VERWALTEN
 • Terminal über SSH, mit geprüftem Schlüssel des Servers
 • Einstellungen, Plugins und Apps über die Weboberfläche deines Servers, direkt in der App
 
+WIDGET
+• Zustand, freier Platz und Temperaturen auf dem Startbildschirm, in drei Größen
+• Bei aktiver App-Sperre bleibt es leer, bis du die Werte freigibst
+
 MELDUNGEN
 • Warnungen von Unraid lesen und archivieren
 

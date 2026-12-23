@@ -2,6 +2,7 @@ Primera versión de prueba de Raidboard.
 
 • Array, discos, recursos compartidos, contenedores y VM de un vistazo
 • Reinicia, apaga y maneja tu servidor por SSH
+• Widget con estado y temperaturas
 • Español, inglés y alemán
 
 Prueba sobre todo la conexión con tu servidor y avisa de todo lo que falle. ¿Sin servidor? Usa la demo incluida.

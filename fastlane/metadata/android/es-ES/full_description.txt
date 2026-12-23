@@ -17,6 +17,10 @@ GESTIONA TU SERVIDOR
 • Terminal por SSH, con la clave del servidor verificada
 • Ajustes, plugins y apps con la interfaz web de tu servidor, sin salir de la app
 
+WIDGET
+• Estado, espacio libre y temperaturas en la pantalla de inicio, en tres tamaños
+• Con el bloqueo de la app activo queda vacío hasta que permitas mostrar los datos
+
 AVISOS
 • Leer y archivar los avisos de Unraid
 

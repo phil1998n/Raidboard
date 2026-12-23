@@ -17,6 +17,10 @@ MANAGE YOUR SERVER
 • Terminal over SSH, with the server's key verified
 • Settings, plugins and apps through your server's web interface, right in the app
 
+WIDGET
+• Status, free space and temperatures on your home screen, in three sizes
+• With app lock on, it stays empty until you allow the values
+
 NOTIFICATIONS
 • Read and archive Unraid's warnings
 
