@@ -31,7 +31,7 @@ enum class NavigationArea { STORAGE, DOCKER, VMS, ADMIN }
 
 /** Teile der Übersicht in ihrer üblichen Reihenfolge. */
 enum class OverviewArea {
-    SERVER, STATUS, USAGE, PARITY, COUNTS, NETWORK, UPS, TEMPERATURES;
+    SERVER, STATUS, USAGE, PARITY, COUNTS, NETWORK, UPS, TEMPERATURES, HARDWARE, PLANS;
 
     companion object {
         /** Ergänzt [names] um alles, was darin fehlt, jeweils hinter seinem üblichen Vorgänger. So taucht auch auf, was erst

@@ -86,17 +86,17 @@ fun NavGraphBuilder.adminScreens(context: AdminContext) {
 }
 
 @Composable
-private fun leave(nav: NavController): () -> Unit = dropUnlessResumed { nav.popBackStack() }
+internal fun leave(nav: NavController): () -> Unit = dropUnlessResumed { nav.popBackStack() }
 
 @Composable
-private fun openPage(nav: NavController): (WebPage) -> Unit {
+internal fun openPage(nav: NavController): (WebPage) -> Unit {
     val resources = LocalResources.current
     return { nav.navigate(WebUiRoute(it.path, resources.getString(it.title))) }
 }
 
 /** Hält den Bildschirm an dem Server fest, für den er geöffnet wurde. Wechselt der, schließt er sich. */
 @Composable
-private fun ForConnection(context: AdminContext, content: @Composable (ServerConnection) -> Unit) {
+internal fun ForConnection(context: AdminContext, content: @Composable (ServerConnection) -> Unit) {
     val current by context.container.connection.collectAsStateWithLifecycle()
     var opened by remember { mutableStateOf<ServerConnection?>(null) }
     if (opened == null) opened = current

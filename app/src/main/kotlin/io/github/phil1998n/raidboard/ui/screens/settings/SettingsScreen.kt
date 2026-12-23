@@ -46,6 +46,8 @@ class SettingsActions(
     val onOverview: () -> Unit,
     val onCredits: () -> Unit,
     val onWatch: (() -> Unit)? = null,
+    /** `null` ohne Server. */
+    val onPlugin: (() -> Unit)? = null,
     /** `null`, wenn der Startbildschirm das nicht unterstützt. */
     val onAddWidget: (() -> Unit)? = null,
     val onPrivacy: () -> Unit,
@@ -93,6 +95,16 @@ fun SettingsScreen(
                     stringResource(R.string.watch), stringResource(R.string.watch_text),
                     Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onWatch),
                     leading = { IconDisc(R.drawable.ic_bell) },
+                    trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
+            }
+        }
+        if (actions.onPlugin != null) block("plugin") {
+            RaidCard {
+                IconRow(
+                    stringResource(R.string.plugin), stringResource(R.string.plugin_text),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onPlugin),
+                    leading = { IconDisc(R.drawable.ic_puzzle_piece) },
                     trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
                 )
             }

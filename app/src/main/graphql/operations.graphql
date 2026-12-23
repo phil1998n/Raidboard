@@ -104,6 +104,10 @@ query Plugins {
   installedUnraidPlugins
 }
 
+query LastLogLine($file: String!) {
+  logFile(path: $file, lines: 1) { content }
+}
+
 query Ups {
   upsDevices { id name status battery { chargeLevel estimatedRuntime } power { loadPercentage currentPower } }
 }

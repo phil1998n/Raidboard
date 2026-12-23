@@ -31,6 +31,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
+/** Stand des Plugins, wenn es läuft und die App ihn versteht. */
+val Section<PluginInfo>.readyStatus: PluginStatus? get() = (data as? PluginInfo.Ready)?.status
+
 /** Zustand des gewählten Servers. Abgefragt wird nur, was gerade sichtbar ist. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServerViewModel(private val container: AppContainer, private val now: () -> Instant = Instant::now) : ViewModel() {
@@ -69,6 +72,20 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
         }
     }
     private val ups = section(30.seconds, Part.UPS) { it.ups() }
+    /** Das Plugin misst nur alle fünf Minuten. Öfter nachzusehen zeigt nur schneller, was sich auf dem Server geändert hat. */
+    val plugin: StateFlow<Section<PluginInfo>> = section(60.seconds) { connection ->
+        connection.plugin().also { if (it is PluginInfo.Ready) finishPush(connection) }
+    }
+    private val freshPlugin = plugin.map { section -> section.readyStatus?.takeUnless { section.isStale || it.isStale(now()) } }.distinctUntilChanged()
+    private var pushFinished: ServerConnection? = null
+
+    /** Einmal je Verbindung genügt. Ohne gemerktes Passwort bleibt es bei einem Hinweis auf der Seite des Plugins. */
+    private fun finishPush(connection: ServerConnection) {
+        if (pushFinished === connection) return
+        pushFinished = connection
+        container.push?.launch { finish(connection) }
+    }
+
     private val vms = section(10.seconds, Part.VMS) { it.api.virtualMachines() }
     private val unreadList = section(30.seconds) { it.api.notifications(archived = false) }
     private val archiveList = section(60.seconds) { it.api.notifications(archived = true) }
@@ -114,10 +131,11 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
         .combine(network) { state, network -> state.copy(network = network) }
         .combine(ups) { state, ups -> state.copy(ups = ups) }
         .combine(wakeState) { state, wake -> state.copy(wake = wake) }
+        .combine(freshPlugin) { state, plugin -> state.copy(plugin = plugin) }
         .state(OverviewUiState(system.value, temperatures.value, storage.value, containers.value, vms.value, currentAccess().on(storage.value), false, network.value, ups.value))
     val storageScreen = combine(storage, shares, access, powerSupported, moverRunning) { storage, shares, access, rootReady, mover ->
         StorageUiState(storage, shares, access.on(storage), rootReady, mover)
-    }
+    }.combine(freshPlugin) { state, plugin -> state.copy(plugin = plugin) }
         .state(StorageUiState(storage.value, shares.value, currentAccess().on(storage.value)))
     val parityScreen = combine(parityHistory, storage) { history, storage -> ParityUiState(history, storage.data?.parity) }.state(ParityUiState())
     private val updatesCheckedAt = app.map { data -> data?.activeServer?.let { data.updatesCheckedAt[it.id] } }
@@ -172,6 +190,11 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
         return combine(containers, logs, containerStats, access) { all, log, stats, access ->
             ContainerUiState(all.data?.firstOrNull { it.id == id }, all, log, stats, access.on(all))
         }
+    }
+
+    /** Verlauf vom Plugin. Neue Werte kommen dort höchstens alle fünf Minuten dazu. */
+    fun history(span: HistorySpan): Flow<Section<History?>> = container.connection.filterNotNull().flatMapLatest { connection ->
+        poll(5.minutes, refresh) { connection.history(span) }
     }
 
     fun refresh() {

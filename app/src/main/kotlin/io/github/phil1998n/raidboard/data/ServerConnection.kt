@@ -6,6 +6,11 @@ package io.github.phil1998n.raidboard.data
 
 import io.github.phil1998n.raidboard.data.api.DemoUnraidApi
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.data.plugin.DemoPlugin
+import io.github.phil1998n.raidboard.data.plugin.PLUGIN_STATUS_FILE
+import io.github.phil1998n.raidboard.data.plugin.RAIDBOARD_PLUGIN
+import io.github.phil1998n.raidboard.data.plugin.parseHistory
+import io.github.phil1998n.raidboard.data.plugin.parsePluginStatus
 import io.github.phil1998n.raidboard.data.ssh.DemoTerminalAccess
 import io.github.phil1998n.raidboard.data.web.DemoWebAdmin
 import io.github.phil1998n.raidboard.data.web.PasswordStore
@@ -14,9 +19,14 @@ import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Area
 import io.github.phil1998n.raidboard.domain.ArrayState
 import io.github.phil1998n.raidboard.domain.ContainerStats
+import io.github.phil1998n.raidboard.domain.History
+import io.github.phil1998n.raidboard.domain.HistorySpan
 import io.github.phil1998n.raidboard.domain.Permissions
+import io.github.phil1998n.raidboard.domain.PluginFeature
+import io.github.phil1998n.raidboard.domain.PluginInfo
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
+import io.github.phil1998n.raidboard.domain.SmartReport
 import io.github.phil1998n.raidboard.domain.TerminalAccess
 import io.github.phil1998n.raidboard.domain.UnraidApi
 import io.github.phil1998n.raidboard.domain.UpsStatus
@@ -62,8 +72,10 @@ class ServerConnection(
     private val arrayCheckInterval: Duration = 3.seconds,
     private val spinCheckInterval: Duration = 2.seconds,
 ) {
+    private val demoPlugin = DemoPlugin()
+
     /** Verwaltung über die Weboberfläche, mit eigener Anmeldung als root. */
-    val web: WebAdmin = if (api is GraphQlUnraidApi) WebSession(api::http, passwords, isViewOnly) else DemoWebAdmin(isViewOnly)
+    val web: WebAdmin = if (api is GraphQlUnraidApi) WebSession(api::http, passwords, isViewOnly) else DemoWebAdmin(demoPlugin, isViewOnly)
 
     private val permissionState = MutableStateFlow<Permissions?>(null)
     private val runningTargets = MutableStateFlow<Set<String>>(emptySet())
@@ -112,6 +124,32 @@ class ServerConnection(
         } catch (_: ApiFailure.NotUnraid) {
             null // Eine Fassung des Plugins ohne diese Seite.
         }
+    }
+
+    @Volatile private var hasPlugin = false
+
+    /** Stand des Raidboard-Plugins. Ohne Plugin kostet das nur die Frage nach den installierten. */
+    suspend fun plugin(): PluginInfo {
+        if (server.isDemo) return PluginInfo.Ready(demoPlugin.status())
+        // Die Liste steht auf dem USB-Stick. Ist das Plugin einmal gefunden, genügt sein eigener Stand.
+        if (!hasPlugin) hasPlugin = RAIDBOARD_PLUGIN in api.plugins()
+        val info = if (hasPlugin) parsePluginStatus(api.lastLogLine(PLUGIN_STATUS_FILE)) else PluginInfo.Missing
+        // Vielleicht wurde es gerade entfernt. Dann beim nächsten Mal wieder nachsehen.
+        if (info == PluginInfo.Unreadable) hasPlugin = false
+        return info
+    }
+
+    /** `null`, wenn es noch keinen gibt. */
+    suspend fun history(span: HistorySpan): History? =
+        if (server.isDemo) demoPlugin.history(span) else parseHistory(api.lastLogLine(span.file))
+
+    /** Vom Plugin aufgehobene Werte sind auch bei schlafender Platte da und brauchen keine Anmeldung. */
+    suspend fun smart(disk: String, device: String): SmartReport {
+        if (!server.isDemo) {
+            val status = (attempt { plugin() }.getOrNull() as? PluginInfo.Ready)?.status
+            status?.takeUnless { it.isStale(Instant.now()) }?.smartOf(disk)?.let { return it.report }
+        }
+        return web.smart(disk, device)
     }
 
     private fun webStats(apiFailure: ApiFailure) = web.containerStats().catch { failure ->

@@ -42,6 +42,9 @@ class FakeWebGui {
     /** Antwort des NUT-Plugins, `null` ohne Plugin. */
     @Volatile var nut: String? = null
 
+    /** Antwort des Raidboard-Plugins auf eine Änderung, `null` ohne Plugin. */
+    @Volatile var plugin: ((Map<String, String>) -> String)? = null
+
     init {
         shares["media"] = mapOf(
             "name" to "media", "nameOrig" to "media", "comment" to "Filme", "allocator" to "highwater", "splitLevel" to "2",
@@ -108,6 +111,11 @@ class FakeWebGui {
         changes += path to fields - "csrf_token"
         changeAnswer?.let { return it() }
         if (path == "/webGui/include/SmartInfo.php") return smart(fields)
+        if (path == "/plugins/raidboard/include/action.php") {
+            val answer = plugin?.invoke(fields) ?: return MockResponse.Builder().code(404).build()
+            // Unraid nimmt sein eigenes Feld heraus, das Plugin prüft deshalb ein zweites.
+            return FakeUnraid.json(if (fields["raidboard_token"] == token) answer else """{"ok":false,"error":"token"}""")
+        }
         if (ignoresChanges) return html("")
         if (path == "/webGui/include/ToggleState.php") {
             val disk = fields["name"]

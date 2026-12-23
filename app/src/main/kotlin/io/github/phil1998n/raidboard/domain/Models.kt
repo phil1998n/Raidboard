@@ -159,6 +159,8 @@ data class SmartReport(
     val serial: String?,
     val firmware: String?,
     val attributes: List<SmartAttribute>,
+    /** Gesetzt, wenn das Raidboard-Plugin die Werte aufgehoben hat, statt sie jetzt zu lesen. */
+    val readAt: java.time.Instant? = null,
 ) {
     val isEmpty: Boolean get() = passed == null && model == null && attributes.isEmpty()
 }

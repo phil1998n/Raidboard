@@ -187,7 +187,7 @@ class SmartViewModel(private val connection: ServerConnection, private val disk:
         job?.cancel()
         stateFlow.update { it.copy(refreshing = true, failure = null) }
         job = viewModelScope.launch {
-            val result = attempt { connection.web.smart(disk, device) }
+            val result = attempt { connection.smart(disk, device) }
             stateFlow.update { old -> result.fold({ Section(it, Instant.now()) }, { old.copy(failure = it as ApiFailure, refreshing = false) }) }
         }
     }

@@ -4,8 +4,10 @@
 
 package io.github.phil1998n.raidboard
 
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.Dispatcher
@@ -32,6 +34,8 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     var arrayPassword: String? = null
     /** Einträge der Abfrage `Alerts`, siehe [notification]. */
     @Volatile var alerts = emptyList<String>()
+    /** Dateien unter /var/log, an die die API herankommt. */
+    val logFiles = ConcurrentHashMap<String, String>()
     var roles = """["VIEWER"]"""
     var permissions = "[]"
 
@@ -53,6 +57,10 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
                 if (name == "StartEncryptedArray") {
                     // Ein falsches Passwort meldet auch das echte Unraid nicht.
                     if (body.getValue("variables").jsonObject.getValue("password").jsonPrimitive.content == arrayPassword) arrayState = "STARTED"
+                }
+                if (name == "LastLogLine") {
+                    val file = logFiles[body.getValue("variables").jsonObject.getValue("file").jsonPrimitive.content]
+                    return if (file == null) error("Failed to read log file", "INTERNAL_SERVER_ERROR") else data("""{"logFile":{"content":${JsonPrimitive(file)}}}""")
                 }
                 return defaults(name)?.let(::data) ?: error("no default for $name", "INTERNAL_SERVER_ERROR")
             }
@@ -89,7 +97,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
             {"date":null,"duration":0,"speed":"0","status":"COMPLETED","errors":0}]}"""
         "Network" -> """{"info":{"id":"i","networkInterfaces":[{"id":"e","name":"eth0","macAddress":"1C:2D:3E:4F:5A:6B","speed":2500,"ipAddress":""},{"id":"b","name":"br0","macAddress":"1c:2d:3e:4f:5a:6b","speed":-1,"ipAddress":"192.168.1.10"}]},
             "metrics":{"id":"m","network":[${traffic("eth0")},${traffic("br0")},${traffic("vethab12")},${traffic("docker0")}]}}"""
-        "Plugins" -> """{"installedUnraidPlugins":["dynamix.unraid.net.plg"${if (web.nut == null) "" else ",\"nut-dw.plg\""}]}"""
+        "Plugins" -> """{"installedUnraidPlugins":["dynamix.unraid.net.plg"${if (web.nut == null) "" else ",\"nut-dw.plg\""}${if (web.plugin == null) "" else ",\"raidboard.plg\""}]}"""
         "Ups" -> """{"upsDevices":[]}"""
         "Alerts" -> """{"notifications":{"id":"n","alerts":[],"warnings":[${alerts.joinToString()}]}}"""
         "ContainerStart" -> """{"docker":{"start":{"id":"c2"}}}"""

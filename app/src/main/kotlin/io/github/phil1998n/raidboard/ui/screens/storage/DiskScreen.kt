@@ -115,10 +115,11 @@ private fun DiskDetails(disk: Disk, buttons: @Composable () -> Unit) = Column(ve
 
 @Composable
 private fun DriveButtons(disk: Disk, storage: StorageStatus, state: StorageUiState, onAction: (ServerAction) -> Unit, onSmart: (Disk) -> Unit) {
-    if (disk.device == null || !state.access.canControl(Area.DRIVES)) return
+    val canControl = state.access.canControl(Area.DRIVES)
+    if (disk.device == null || !canControl && !state.hasKeptSmart(disk)) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // SSDs schlafen nicht. Meldet der Server den Zustand nicht, gibt es auch nichts umzuschalten.
-        if (disk.rotational != false && disk.spinning != null && storage.canSpin) {
+        if (canControl && disk.rotational != false && disk.spinning != null && storage.canSpin) {
             val action = ServerAction.SpinDisk(disk.name, up = !disk.spinning)
             val busy = state.access.isRunning(action.target) || state.access.isRunning(ServerAction.SpinAllDisks(up = true).target)
             SoftButton(

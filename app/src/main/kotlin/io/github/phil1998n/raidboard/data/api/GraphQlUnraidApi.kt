@@ -190,6 +190,16 @@ class GraphQlUnraidApi(
         emptyList()
     }
 
+    override suspend fun lastLogLine(file: String): String? = try {
+        query(LastLogLineQuery(file)).logFile.content.trim().lines().last().ifEmpty { null }
+    } catch (_: ApiFailure.ServerError) {
+        null // So meldet die API auch eine fehlende Datei.
+    } catch (_: ApiFailure.MissingPermission) {
+        null
+    } catch (_: ApiFailure.Unsupported) {
+        null
+    }
+
     override suspend fun alerts() = query(AlertsQuery(NOTIFICATION_LIMIT)).toDomain()
 
     override suspend fun shares() = query(SharesQuery()).toDomain()

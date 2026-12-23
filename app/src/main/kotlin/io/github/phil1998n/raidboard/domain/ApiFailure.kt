@@ -56,6 +56,12 @@ sealed class ApiFailure(message: String? = null, cause: Throwable? = null) : Exc
     class DiskStillAwake : ApiFailure()
     /** Der Mover lässt sich gerade nicht starten, etwa weil er schon läuft oder das Array steht. */
     class MoverUnavailable : ApiFailure()
+    /** Das Raidboard-Plugin hat abgelehnt. [reason] ist sein Kürzel dafür. */
+    class PluginRefused(val reason: String) : ApiFailure(reason)
+    /** Dieses Handy bekommt keine Sofortmeldungen. */
+    class PushUnavailable(val reason: Reason) : ApiFailure(reason.name) {
+        enum class Reason { NO_GOOGLE, REFUSED, NO_ANSWER }
+    }
     /** Ein Fehler in Raidboard selbst, der Server kann nichts dafür. */
     class AppError(val detail: String) : ApiFailure(detail)
     class ServerError(val detail: String) : ApiFailure(detail)

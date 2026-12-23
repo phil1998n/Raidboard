@@ -72,6 +72,9 @@ interface WebAdmin {
     /** Die USV am NUT-Plugin, das die API nicht kennt. `null`, wenn NUT nicht läuft. */
     suspend fun nutUps(): UpsStatus?
 
+    /** Ändert etwas am Raidboard-Plugin. Lehnt es ab, wirft das [ApiFailure.PluginRefused]. */
+    suspend fun plugin(command: PluginCommand): PluginAnswer
+
     /** Lädt eine Datei des Servers mit der angemeldeten Sitzung, etwa die Diagnose. */
     suspend fun download(url: String, target: OutputStream)
 }

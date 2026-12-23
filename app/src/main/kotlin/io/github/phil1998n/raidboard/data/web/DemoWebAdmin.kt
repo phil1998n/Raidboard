@@ -4,10 +4,13 @@
 
 package io.github.phil1998n.raidboard.data.web
 
+import io.github.phil1998n.raidboard.data.plugin.DemoPlugin
 import io.github.phil1998n.raidboard.domain.Allocation
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.BrowserSession
 import io.github.phil1998n.raidboard.domain.ContainerStats
+import io.github.phil1998n.raidboard.domain.PluginAnswer
+import io.github.phil1998n.raidboard.domain.PluginCommand
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.ShareExport
@@ -21,7 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 
 /** Verwaltung des Demo-Servers. Ändert nur Werte im Speicher. */
-class DemoWebAdmin(private val isViewOnly: () -> Boolean = { false }) : WebAdmin {
+class DemoWebAdmin(private val plugin: DemoPlugin = DemoPlugin(), private val isViewOnly: () -> Boolean = { false }) : WebAdmin {
     private val shares = ConcurrentHashMap(
         listOf(
             ShareSettings("appdata", "Container", primaryPool = "cache", floorKilobytes = 50_000_000),
@@ -46,6 +49,11 @@ class DemoWebAdmin(private val isViewOnly: () -> Boolean = { false }) : WebAdmin
     override suspend fun shutDown() = control()
     override suspend fun checkForUpdates() = control()
     override suspend fun nutUps() = null
+
+    override suspend fun plugin(command: PluginCommand): PluginAnswer {
+        control()
+        return plugin.run(command)
+    }
 
     @Volatile private var moverUntil = 0L
     override suspend fun moverRunning() = System.nanoTime() < moverUntil

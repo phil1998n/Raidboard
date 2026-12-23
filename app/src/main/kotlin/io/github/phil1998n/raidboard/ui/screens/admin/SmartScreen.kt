@@ -83,7 +83,10 @@ fun SmartScreen(
                 actions = if (onWake == null) null else {
                     { PillButton(stringResource(R.string.disk_wake), onWake, icon = R.drawable.ic_sun, busy = waking) }
                 },
-            ) else Verdict(smart)
+            ) else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Verdict(smart)
+                smart.readAt?.let { Muted(stringResource(R.string.smart_kept, recentText(it))) }
+            }
         }
     }
     if (data == null || data.attributes.isEmpty()) return@ScreenList

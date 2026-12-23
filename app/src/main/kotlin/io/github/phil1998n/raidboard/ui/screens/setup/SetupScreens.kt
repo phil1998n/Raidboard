@@ -6,6 +6,7 @@ package io.github.phil1998n.raidboard.ui.screens.setup
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +39,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.phil1998n.raidboard.R
+import io.github.phil1998n.raidboard.data.net.FoundServer
 import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.state.AddServerUiState
 import io.github.phil1998n.raidboard.ui.state.AddServerUiState.Step
@@ -92,6 +95,7 @@ fun WelcomeScreen(onAdd: () -> Unit, onDemo: () -> Unit, modifier: Modifier = Mo
 class AddServerActions(
     val onAddress: (String) -> Unit,
     val onCheckAddress: () -> Unit,
+    val onFound: (FoundServer) -> Unit = {},
     val onTrustCertificate: () -> Unit,
     val onFollowRedirect: () -> Unit,
     val onAcceptUnencrypted: () -> Unit,
@@ -104,7 +108,13 @@ class AddServerActions(
 )
 
 @Composable
-fun AddServerScreen(state: AddServerUiState, actions: AddServerActions, modifier: Modifier = Modifier) = GutterBox(modifier.fillMaxSize()) {
+fun AddServerScreen(
+    state: AddServerUiState,
+    /** Server, die sich im Heimnetz melden. */
+    found: List<FoundServer>,
+    actions: AddServerActions,
+    modifier: Modifier = Modifier,
+) = GutterBox(modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing).gutter()
             .padding(top = 16.dp, bottom = 24.dp),
@@ -112,7 +122,7 @@ fun AddServerScreen(state: AddServerUiState, actions: AddServerActions, modifier
     ) {
         RoundButton(R.drawable.ic_arrow_left, stringResource(R.string.back), actions.onBack)
         when (val step = state.step) {
-            Step.Address -> AddressStep(state, actions)
+            Step.Address -> AddressStep(state, found, actions)
             is Step.Certificate -> {
                 StepTitle(R.drawable.ic_shield_check, stringResource(R.string.cert_title), stringResource(R.string.cert_text))
                 RaidCard { CertificateDetails(step.url, step.certificate) }
@@ -165,7 +175,7 @@ private fun FailureText(state: AddServerUiState) {
 }
 
 @Composable
-private fun AddressStep(state: AddServerUiState, actions: AddServerActions) {
+private fun AddressStep(state: AddServerUiState, found: List<FoundServer>, actions: AddServerActions) {
     StepTitle(
         if (state.addsRemoteAddress) R.drawable.ic_globe else R.drawable.ic_hard_drives,
         stringResource(if (state.addsRemoteAddress) R.string.add_remote_heading else R.string.add_address_title),
@@ -177,6 +187,17 @@ private fun AddressStep(state: AddServerUiState, actions: AddServerActions) {
     )
     FailureText(state)
     PillButton(stringResource(if (state.busy) R.string.add_checking else R.string.add_check), actions.onCheckAddress, busy = state.busy)
+    if (found.isNotEmpty()) RaidCard {
+        Text(stringResource(R.string.found_servers), style = MaterialTheme.typography.titleMedium)
+        found.forEach { server ->
+            IconRow(
+                server.name, server.address,
+                Modifier.clip(RoundedCornerShape(24.dp)).clickable(enabled = !state.busy, role = Role.Button) { actions.onFound(server) },
+                leading = { IconDisc(R.drawable.ic_broadcast) }, trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+            )
+        }
+        Muted(stringResource(R.string.found_servers_text))
+    }
 }
 
 /** In einer Karte braucht das Feld mit [container] eine andere Farbe als die Karte. */

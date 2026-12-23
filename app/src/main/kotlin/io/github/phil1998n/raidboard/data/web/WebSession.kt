@@ -9,9 +9,13 @@ import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerUrl
 import io.github.phil1998n.raidboard.data.net.failureForStatus
 import io.github.phil1998n.raidboard.data.net.toFailure
+import io.github.phil1998n.raidboard.data.plugin.parsePluginAnswer
+import io.github.phil1998n.raidboard.data.plugin.toForm
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.BrowserSession
 import io.github.phil1998n.raidboard.domain.ContainerStats
+import io.github.phil1998n.raidboard.domain.PluginAnswer
+import io.github.phil1998n.raidboard.domain.PluginCommand
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.ShareExport
 import io.github.phil1998n.raidboard.domain.ShareSettings
@@ -267,16 +271,31 @@ class WebSession(
 
     /** Schickt eine Änderung genau einmal. Der Schutzschlüssel wird vorher frisch gelesen und prüft zugleich die Sitzung. */
     private suspend fun post(path: String, fields: Map<String, String>, isAction: Boolean = true): String {
+        val page = submit(path, isAction) { fields }
+        if (page.status != 200) throw failureForStatus(page.status) ?: ApiFailure.ServerError("HTTP ${page.status}")
+        return page.body
+    }
+
+    private suspend fun submit(path: String, isAction: Boolean, fields: (token: String) -> Map<String, String>): Page {
         requireControl()
         val http = signedInHttp()
         val token = token(http)
-        val form = FormBody.Builder().apply { fields.forEach { (key, value) -> add(key, value) } }.add("csrf_token", token).build()
-        val page = http.send(
+        val form = FormBody.Builder().apply { fields(token).forEach { (key, value) -> add(key, value) } }.add("csrf_token", token).build()
+        return http.send(
             Request.Builder().url("${http.address.url}$path").header("Cookie", cookies[http.address.url].orEmpty()).post(form).build(),
             isAction,
         )
-        if (page.status != 200) throw failureForStatus(page.status) ?: ApiFailure.ServerError("HTTP ${page.status}")
-        return page.body
+    }
+
+    override suspend fun plugin(command: PluginCommand): PluginAnswer {
+        // Das Plugin prüft den Schutzschlüssel selbst noch einmal, Unraid reicht ihm sein eigenes Feld nicht weiter.
+        val page = submit("/plugins/raidboard/include/action.php", isAction = true) { token -> command.toForm() + ("raidboard_token" to token) }
+        return when (page.status) {
+            200, 400, 403, 500, 503 -> parsePluginAnswer(page.body)
+            404 -> throw ApiFailure.PluginRefused("missing")
+            in 300..399 -> throw ApiFailure.SignInRequired()
+            else -> throw failureForStatus(page.status) ?: ApiFailure.ServerError("HTTP ${page.status}")
+        }
     }
 
     private fun requireControl() {

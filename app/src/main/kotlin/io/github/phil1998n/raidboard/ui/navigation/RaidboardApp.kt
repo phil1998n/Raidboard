@@ -73,6 +73,7 @@ import io.github.phil1998n.raidboard.ui.screens.vms.VmsScreen
 import io.github.phil1998n.raidboard.ui.state.AddServerUiState
 import io.github.phil1998n.raidboard.ui.state.AddServerViewModel
 import io.github.phil1998n.raidboard.ui.state.ServerViewModel
+import io.github.phil1998n.raidboard.ui.state.readyStatus
 import io.github.phil1998n.raidboard.ui.theme.Raid
 import io.github.phil1998n.raidboard.watch.Watcher
 import kotlinx.coroutines.Dispatchers
@@ -307,6 +308,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                             onOverview = { nav.navigate(OverviewEditRoute) },
                             onAddWidget = if (platform.canAddWidget) platform::addWidget else null,
                             onWatch = if (platform.watcher != null) ({ nav.navigate(WatchRoute) }) else null,
+                            onPlugin = if (server != null) ({ nav.navigate(PluginRoute) }) else null,
                             onCredits = { nav.navigate(CreditsRoute) },
                             onPrivacy = { platform.openWebPage(resources.getString(R.string.privacy_url)) },
                             onLicenses = { nav.navigate(LicensesRoute) },
@@ -315,7 +317,8 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                     )
                 }
                 page<WatchRoute> {
-                    platform.watcher?.let { Watch(it, platform, data.servers, server?.isDemo == false, nav) }
+                    val plugin by viewModel.plugin.collectAsStateWithLifecycle()
+                    platform.watcher?.let { Watch(it, platform, data.servers, server?.isDemo == false, plugin.readyStatus != null, nav) }
                 }
                 page<OverviewEditRoute> {
                     OverviewEditScreen(
@@ -331,6 +334,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                     )
                 }
                 adminScreens(admin)
+                pluginScreens(admin)
                 page<LicensesRoute> { LicensesScreen(back(nav)) }
                 page<AddServerRoute> { backStack ->
                     AddServer(container, platform, backStack.toRoute<AddServerRoute>().extendServerId, nav, snackbar)
@@ -414,12 +418,14 @@ private fun Overview(
             onTerminal = { nav.navigate(TerminalRoute()) { launchSingleTop = true } },
             onNetwork = { nav.navigate(NetworkRoute) },
             onWake = viewModel::wake,
+            onHistory = { nav.navigate(HistoryRoute) },
+            onPlans = { nav.navigate(PlansRoute) },
         ),
     )
 }
 
 @Composable
-private fun Watch(watcher: Watcher, platform: Platform, servers: List<Server>, connected: Boolean, nav: NavController) {
+private fun Watch(watcher: Watcher, platform: Platform, servers: List<Server>, connected: Boolean, hasPlugin: Boolean, nav: NavController) {
     val data by watcher.data.collectAsStateWithLifecycle()
     var allowed by remember { mutableStateOf(platform.notificationsAllowed) }
     // Auch nach der Rückkehr aus den Android-Einstellungen.
@@ -436,6 +442,7 @@ private fun Watch(watcher: Watcher, platform: Platform, servers: List<Server>, c
             onHttp = { server, allow -> watcher.setHttpInBackground(server, allow) },
             onOpenSettings = platform::openNotificationSettings,
             onTest = { asking { if (allowed) watcher.sendTest() else platform.openNotificationSettings() } },
+            onPlugin = if (connected && hasPlugin) ({ nav.navigate(PluginRoute) }) else null,
             onUnraidSettings = if (connected) ({ nav.navigate(WebUiRoute(AdminPages.notifications.path, unraidSettings)) }) else null,
             onBack = back(nav),
         ),
@@ -485,6 +492,10 @@ private fun AddServer(
     val state by viewModel.uiState.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     var browserMissing by remember { mutableIntStateOf(0) }
 
+    // Die Suche läuft nur, solange nach einer Adresse gefragt ist.
+    val searching = state.step == AddServerUiState.Step.Address && extendServerId == null
+    val found = if (searching) remember { container.finder.search() }.collectAsStateWithLifecycle(emptyList()).value else emptyList()
+
     if (state.step is AddServerUiState.Step.Key) ProtectScreen(platform::protectScreen)
     LaunchedEffect(state.finished) { if (state.finished) nav.popBackStack() }
     LaunchedEffect(browserMissing) { if (browserMissing > 0) snackbar.showSnackbar(noBrowser) }
@@ -493,10 +504,14 @@ private fun AddServer(
     }
     val leave = back(nav)
     AddServerScreen(
-        state,
+        state, found,
         AddServerActions(
             onAddress = viewModel::setAddress,
             onCheckAddress = viewModel::checkAddress,
+            onFound = {
+                viewModel.setAddress(it.address)
+                viewModel.checkAddress()
+            },
             onTrustCertificate = viewModel::trustCertificate,
             onFollowRedirect = viewModel::followRedirect,
             onAcceptUnencrypted = viewModel::acceptUnencrypted,

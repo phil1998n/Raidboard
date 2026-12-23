@@ -49,6 +49,8 @@ data class OverviewUiState(
     /** Daten `null` heißt: keine USV. */
     val ups: Section<UpsStatus?> = Section(),
     val wake: WakeState = WakeState.UNAVAILABLE,
+    /** Nur ein aktueller Stand, sonst `null`. */
+    val plugin: PluginStatus? = null,
 )
 
 /** Ob sich ein ausgeschalteter Server vom Handy aus wecken lässt. */
@@ -71,7 +73,11 @@ data class StorageUiState(
     val rootReady: Boolean = false,
     /** Daten `null` heißt: Der Server verrät es nicht. */
     val moverRunning: Section<Boolean?> = Section(),
-)
+    val plugin: PluginStatus? = null,
+) {
+    /** Das Plugin hat die Werte auch ohne Anmeldung, und selbst dann, wenn die Platte schläft. */
+    fun hasKeptSmart(disk: Disk) = plugin?.smartOf(disk.name) != null
+}
 
 data class DockerUiState(
     val containers: Section<List<Container>> = Section(),
