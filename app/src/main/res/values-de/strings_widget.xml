@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Status, freier Platz und Temperaturen eines Servers</string>
+    <string name="widget_setup">Widget einrichten</string>
+    <string name="widget_setup_text">Welchen Server soll das Widget zeigen?</string>
+    <string name="widget_done">Fertig</string>
+    <string name="widget_add">Widget für den Startbildschirm</string>
+    <string name="widget_add_text">Status und Temperaturen auf einen Blick</string>
+    <string name="widget_show_locked">Werte trotz App-Sperre zeigen</string>
+    <string name="widget_show_locked_text">Wer dein entsperrtes Handy in der Hand hat, sieht dann Status und Temperaturen. Ist das aus, bleibt das Widget leer.</string>
+    <string name="widget_http">Im Hintergrund aktualisieren</string>
+    <string name="widget_http_text">Dieser Server nutzt unverschlüsseltes http. In einem fremden WLAN könnte ein Gerät, das sich als dein Server ausgibt, den API-Schlüssel abfangen. Ist das aus, aktualisiert das Widget nur, wenn du darauf tippst oder die App verlässt.</string>
+    <string name="widget_locked">App-Sperre ist an</string>
+    <string name="widget_locked_text">Tippe, um Werte zu zeigen</string>
+    <string name="widget_no_server">Noch kein Server</string>
+    <string name="widget_no_server_text">Tippe, um einen zu verbinden</string>
+    <string name="widget_removed">Server entfernt</string>
+    <string name="widget_removed_text">Tippe, um einen anderen zu wählen</string>
+    <string name="widget_check_app">In der App prüfen</string>
+    <string name="widget_waiting">Noch keine Werte</string>
+    <string name="widget_refresh">Aktualisieren, Stand %1$s</string>
+    <string name="widget_refresh_first">Aktualisieren</string>
+    <string name="widget_temperature">%1$s %2$d °C</string>
+    <string name="widget_degrees">%1$d °C</string>
+    <string name="widget_parity">Paritätsprüfung, %1$d %%</string>
+    <string name="widget_free">Frei</string>
+    <string name="widget_problem_since">%1$s. Die Werte sind alt.</string>
+    <string name="widget_board">Board</string>
+    <string name="widget_parity_disk">Parität</string>
+    <string name="widget_sleeping">schläft</string>
+</resources>

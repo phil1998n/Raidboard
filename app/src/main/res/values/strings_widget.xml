@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Status, free space and temperatures of a server</string>
+    <string name="widget_setup">Set up widget</string>
+    <string name="widget_setup_text">Which server should the widget show?</string>
+    <string name="widget_done">Done</string>
+    <string name="widget_add">Home screen widget</string>
+    <string name="widget_add_text">Status and temperatures at a glance</string>
+    <string name="widget_show_locked">Show values despite app lock</string>
+    <string name="widget_show_locked_text">Anyone holding your unlocked phone can then see status and temperatures. If this is off, the widget stays empty.</string>
+    <string name="widget_http">Refresh in the background</string>
+    <string name="widget_http_text">This server uses unencrypted http. In another Wi-Fi, a device posing as your server could intercept the API key. If this is off, the widget only refreshes when you tap it or leave the app.</string>
+    <string name="widget_locked">App lock is on</string>
+    <string name="widget_locked_text">Tap to show values</string>
+    <string name="widget_no_server">No server yet</string>
+    <string name="widget_no_server_text">Tap to connect one</string>
+    <string name="widget_removed">Server removed</string>
+    <string name="widget_removed_text">Tap to choose another</string>
+    <string name="widget_check_app">Check in the app</string>
+    <string name="widget_waiting">No values yet</string>
+    <string name="widget_refresh">Refresh, last updated %1$s</string>
+    <string name="widget_refresh_first">Refresh</string>
+    <string name="widget_temperature">%1$s %2$d °C</string>
+    <string name="widget_degrees">%1$d °C</string>
+    <string name="widget_parity">Parity check, %1$d %%</string>
+    <string name="widget_free">Free</string>
+    <string name="widget_problem_since">%1$s. These values are old.</string>
+    <string name="widget_board">Board</string>
+    <string name="widget_parity_disk">Parity</string>
+    <string name="widget_sleeping">asleep</string>
+</resources>

@@ -36,6 +36,8 @@ class SettingsActions(
     val onRemove: (Server) -> Unit,
     val onLanguage: (AppLanguage) -> Unit,
     val onCredits: () -> Unit,
+    /** `null`, wenn der Startbildschirm das nicht unterstützt. */
+    val onAddWidget: (() -> Unit)? = null,
     val onPrivacy: () -> Unit,
     val onLicenses: () -> Unit,
     val onBack: () -> Unit,
@@ -78,6 +80,12 @@ fun SettingsScreen(
                     Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { choosingLanguage = true },
                     leading = { IconDisc(R.drawable.ic_translate) },
                     trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
+                if (actions.onAddWidget != null) IconRow(
+                    stringResource(R.string.widget_add), stringResource(R.string.widget_add_text),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onAddWidget),
+                    leading = { IconDisc(R.drawable.ic_house) },
+                    trailing = { RaidIcon(R.drawable.ic_plus, tint = Raid.colors.muted, size = 20.dp) },
                 )
             }
         }

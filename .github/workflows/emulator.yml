@@ -67,6 +67,7 @@ jobs:
           path: |
             smoke-release.png
             smoke-terminal.png
+            smoke-widget.png
             smoke-server.png
             smoke-server.log
             app/build/reports/androidTests/

@@ -52,6 +52,20 @@ wait_for "Try the demo"
 tap "Try the demo"
 wait_for "Demo-Tower"
 adb exec-out screencap -p >smoke-release.png
+# Das Widget läuft im Startbildschirm, also in einer fremden App. Nur dort zeigt sich, ob Layouts und Schriften ankommen.
+tap "Settings"
+wait_for "=\"App lock"
+adb shell input swipe 540 1800 540 500 300
+tap "Home screen widget"
+tap "[Aa][Dd][Dd] [AaTt]"
+sleep 2
+adb shell input keyevent KEYCODE_HOME
+# Die Temperatur kommt erst mit dem ersten Abruf im Hintergrund.
+wait_for "46 °C"
+sleep 2
+adb exec-out screencap -p >smoke-widget.png
+tap "Demo-Tower"
+wait_for "Free in the array"
 # Das Terminal lädt nativen Code, der Klassen der App beim Namen sucht.
 tap "Manage"
 tap "Terminal"

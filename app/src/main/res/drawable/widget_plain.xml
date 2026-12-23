@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vor Android 12 schneidet der Startbildschirm Bilder nicht rund zu. Deshalb dort nur der Farbverlauf. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="270" android:startColor="#D9591A" android:endColor="#2A1108" />
+    <corners android:radius="@dimen/widget_inner_radius" />
+</shape>
