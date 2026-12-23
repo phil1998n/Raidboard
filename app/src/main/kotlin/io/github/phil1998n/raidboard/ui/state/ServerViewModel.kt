@@ -144,11 +144,15 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         pendingConnection = connection
         pending.value = question
         if (startsArray) viewModelScope.launch {
+            val generation = container.networkGeneration()
             val encrypted = attempt { connection.api.storage() }.getOrNull()?.allDisks?.any { it.isEncrypted } == true
             val address = (connection.api as? GraphQlUnraidApi)?.answeredBy
             pending.update { current ->
                 if (current !== question) current
-                else question.copy(checking = false, encryptedDisks = encrypted, unencryptedConnection = address?.isEncrypted == false)
+                else question.copy(
+                    checking = false, encryptedDisks = encrypted,
+                    unencrypted = address?.takeIf { !it.isEncrypted }?.let { UnencryptedConsent(it, generation) },
+                )
             }
         }
         if (stopsArray) viewModelScope.launch {
@@ -175,7 +179,7 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         if (question.checking || connection == null || connection !== container.connection.value) return
         val action = question.action
         connection.run(
-            if (action is ServerAction.StartArray && !arrayPassword.isNullOrEmpty()) ServerAction.StartArray(arrayPassword, question.unencryptedConnection)
+            if (action is ServerAction.StartArray && !arrayPassword.isNullOrEmpty()) ServerAction.StartArray(arrayPassword, question.unencrypted)
             else action,
         )
     }

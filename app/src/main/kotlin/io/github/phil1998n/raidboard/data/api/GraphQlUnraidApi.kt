@@ -28,6 +28,7 @@ import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.ServerIdentity
+import io.github.phil1998n.raidboard.domain.UnencryptedConsent
 import io.github.phil1998n.raidboard.domain.UnraidApi
 import io.github.phil1998n.raidboard.graphql.*
 import io.github.phil1998n.raidboard.graphql.type.ArrayStateInputState
@@ -211,9 +212,9 @@ class GraphQlUnraidApi(
         val mutation = action.toMutation()
         // Erst eine Abfrage, damit die Adresse feststeht. Die Aktion selbst geht genau einmal raus.
         val endpoint = endpoint()
-        if (action is ServerAction.StartArray && action.password != null && !endpoint.http.address.isEncrypted && !action.allowUnencrypted) {
-            throw ApiFailure.PasswordUnencrypted()
-        }
+        if (action is ServerAction.StartArray && action.password != null && !endpoint.http.address.isEncrypted &&
+            action.allowUnencrypted != UnencryptedConsent(endpoint.http.address, networkGeneration())
+        ) throw ApiFailure.PasswordUnencrypted()
         val succeeded = when (val data = endpoint.execute(mutation)) {
             is CheckForUpdatesMutation.Data -> data.refreshDockerDigests
             is VmStartMutation.Data -> data.vm.start

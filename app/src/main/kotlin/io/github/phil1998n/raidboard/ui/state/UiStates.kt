@@ -95,6 +95,8 @@ data class Confirmation(
     val checking: Boolean = false,
     /** Das Array hat verschlüsselte Platten und braucht zum Start vielleicht ein Passwort. */
     val encryptedDisks: Boolean = false,
-    /** Das Passwort ginge offen durchs Netz. */
-    val unencryptedConnection: Boolean = false,
-)
+    /** Das Passwort ginge offen durchs Netz. Wer trotzdem startet, stimmt genau dieser Adresse in diesem Netz zu. */
+    val unencrypted: UnencryptedConsent? = null,
+) {
+    val unencryptedConnection: Boolean get() = unencrypted != null
+}

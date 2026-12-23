@@ -21,6 +21,12 @@ data class Permissions(val canUpdate: Set<Area>) {
     }
 }
 
+/**
+ * Ausdrückliches Ja zum offenen Versand an [address]. Es endet mit dem nächsten Netzwechsel, denn danach kann unter
+ * derselben Adresse ein anderes Gerät stehen.
+ */
+data class UnencryptedConsent(val address: ServerAddress, val networkGeneration: Int)
+
 /** Jede Änderung am Server läuft über eine dieser Aktionen, damit Rechte an einer Stelle geprüft werden. */
 sealed interface ServerAction {
     val area: Area
@@ -37,7 +43,7 @@ sealed interface ServerAction {
     }
 
     /** [password] entsperrt verschlüsselte Platten. Es bleibt nur im Speicher und erscheint in keinem Text. */
-    class StartArray(val password: String? = null, val allowUnencrypted: Boolean = false) : ArrayAction {
+    class StartArray(val password: String? = null, val allowUnencrypted: UnencryptedConsent? = null) : ArrayAction {
         override val needsConfirmation = true
         override fun toString() = "StartArray"
     }

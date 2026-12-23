@@ -121,7 +121,7 @@ class MonitoringTest {
         unraid.arrayPassword = "geheim"
         unraid.arrayState = "STOPPED"
         assertTrue(api.storage().disks.first().isEncrypted)
-        val action = ServerAction.StartArray("geheim", allowUnencrypted = true)
+        val action = ServerAction.StartArray("geheim", allowUnencrypted = UnencryptedConsent(server.local, 0))
         assertFalse("geheim" in action.toString())
         val result = run(action)
         assertNull(result.failure)
@@ -132,7 +132,7 @@ class MonitoringTest {
     @Test fun aWrongArrayPasswordIsNamedInsteadOfDone() = runBlocking {
         unraid.arrayPassword = "geheim"
         unraid.arrayState = "STOPPED"
-        assertTrue(run(ServerAction.StartArray("falsch", allowUnencrypted = true)).failure is ApiFailure.ArrayStillStopped)
+        assertTrue(run(ServerAction.StartArray("falsch", allowUnencrypted = UnencryptedConsent(server.local, 0))).failure is ApiFailure.ArrayStillStopped)
         assertEquals("nie von selbst noch einmal", 1, unraid.operations.count { it == "StartEncryptedArray" })
     }
 

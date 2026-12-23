@@ -125,7 +125,8 @@ private fun StartArraySheet(
 ) {
     var password by remember(confirmation.serverId) { mutableStateOf("") }
     val encrypted = confirmation.encryptedDisks
-    if (encrypted) ProtectScreen(protectScreen)
+    // Schon bevor feststeht, ob ein Passwort nötig ist: Ein offenes Blatt übernimmt den Schutz nachträglich nicht mehr.
+    ProtectScreen(protectScreen)
     FloatingSheet(onDismiss) { close ->
         SheetTitle(
             stringResource(R.string.confirm_start_array),

@@ -106,6 +106,11 @@ class ServerConnection(
         var firstFailure: ApiFailure? = null
         try {
             while (waiting.isNotEmpty()) {
+                // „Nur ansehen“ gilt sofort, nicht erst nach dem letzten Container.
+                if (isViewOnly()) {
+                    firstFailure = firstFailure ?: ApiFailure.MissingPermission()
+                    break
+                }
                 val next = waiting.first()
                 val failure = attempt { api.run(next) }.failureOrNull()
                 waiting.removeAt(0)

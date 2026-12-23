@@ -20,7 +20,7 @@ from other servers. The developer receives no data.**
 | SSH port, public host key of the server and whether a key is set up | Terminal over SSH | In the app's private storage on your phone |
 | SSH key of this phone, only if you set it up | Signing in to the terminal without a password | Private part in the Android Keystore, which never releases it. Public part on your server |
 | Terminal input and output, files you upload or download in the web interface | Carrying out what you do there | Not saved by the app. A download goes where you choose |
-| Settings such as app lock and view-only mode | Running the app | In the app's private storage on your phone |
+| Settings such as app lock and view-only mode, and for each server the time of the last search for container updates | Running the app | In the app's private storage on your phone |
 | Status, disks, shares, containers, container logs, virtual machines and notifications of your server | Showing them to you | In memory. For servers shown in a home screen widget, see the next row |
 | Last values for the home screen widget, only if you add one: array state, free space, parity check progress, sensor and disk temperatures, disk errors, sensor and disk names such as "disk1", time | Showing the widget between two refreshes | In the app's private storage on your phone, without addresses, keys, serial numbers or models |
 | Salted hash of your home network's addresses (router, address range, DNS), only with a widget | Recognizing the network before the widget uses unencrypted `http` in the background | In the app's private storage on your phone |
@@ -103,7 +103,7 @@ können zusätzlich Bilder von anderen Servern laden. Der Entwickler bekommt kei
 | SSH-Port, öffentlicher Schlüssel des Servers und ob ein Schlüssel eingerichtet ist | Terminal über SSH | Im geschützten Speicher der App auf deinem Handy |
 | SSH-Schlüssel dieses Handys, nur wenn du ihn einrichtest | Anmeldung am Terminal ohne Passwort | Privater Teil im Android Keystore, der ihn nie herausgibt. Öffentlicher Teil auf deinem Server |
 | Ein- und Ausgaben im Terminal, Dateien, die du in der Weboberfläche hoch- oder herunterlädst | Ausführen, was du dort tust | Die App speichert sie nicht. Ein Download landet dort, wo du es auswählst |
-| Einstellungen wie App-Sperre und „Nur ansehen“ | Betrieb der App | Im geschützten Speicher der App auf deinem Handy |
+| Einstellungen wie App-Sperre und „Nur ansehen“, dazu je Server der Zeitpunkt der letzten Suche nach Container-Updates | Betrieb der App | Im geschützten Speicher der App auf deinem Handy |
 | Zustand, Platten, Freigaben, Container, Container-Protokolle, virtuelle Maschinen und Meldungen deines Servers | Anzeige für dich | Im Arbeitsspeicher. Für Server in einem Widget gilt die nächste Zeile |
 | Letzte Werte für das Widget auf dem Startbildschirm, nur wenn du eins anlegst: Zustand des Arrays, freier Platz, Fortschritt der Paritätsprüfung, Temperaturen von Sensoren und Platten, Plattenfehler, Namen von Sensoren und Platten wie „disk1“, Uhrzeit | Anzeige des Widgets zwischen zwei Abfragen | Im geschützten Speicher der App auf deinem Handy, ohne Adressen, Schlüssel, Seriennummern und Modelle |
 | Gesalzener Hash der Adressen deines Heimnetzes (Router, Adressbereich, DNS), nur mit Widget | Erkennen des Netzes, bevor das Widget im Hintergrund unverschlüsseltes `http` nutzt | Im geschützten Speicher der App auf deinem Handy |
@@ -190,7 +190,7 @@ cargar además imágenes de otros servidores. El desarrollador no recibe ningún
 | Puerto SSH, clave pública del servidor y si hay una clave configurada | Terminal por SSH | En el almacenamiento privado de la app en tu teléfono |
 | Clave SSH de este teléfono, solo si la configuras | Entrar en el terminal sin contraseña | La parte privada en Android Keystore, que nunca la entrega. La parte pública en tu servidor |
 | Entrada y salida del terminal, archivos que subes o descargas en la interfaz web | Ejecutar lo que haces allí | La app no los guarda. Una descarga se guarda donde tú elijas |
-| Ajustes como el bloqueo de la app y «Solo ver» | Funcionamiento de la app | En el almacenamiento privado de la app en tu teléfono |
+| Ajustes como el bloqueo de la app y «Solo ver», y por servidor la hora de la última búsqueda de actualizaciones de contenedores | Funcionamiento de la app | En el almacenamiento privado de la app en tu teléfono |
 | Estado, discos, recursos compartidos, contenedores, registros de contenedores, máquinas virtuales y avisos de tu servidor | Mostrártelos | En la memoria. Para los servidores de un widget, consulta la fila siguiente |
 | Últimos valores para el widget de la pantalla de inicio, solo si añades uno: estado del array, espacio libre, progreso de la comprobación de paridad, temperaturas de sensores y discos, errores de disco, nombres de sensores y discos como «disk1», hora | Mostrar el widget entre dos consultas | En el almacenamiento privado de la app en tu teléfono, sin direcciones, claves, números de serie ni modelos |
 | Hash con sal de las direcciones de tu red doméstica (router, rango de direcciones, DNS), solo con un widget | Reconocer la red antes de que el widget use `http` sin cifrar en segundo plano | En el almacenamiento privado de la app en tu teléfono |
