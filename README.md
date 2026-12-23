@@ -40,9 +40,9 @@ of Lime Technology, Inc.
 
 ## Installation
 
-Download the APK from the [releases](https://github.com/phil1998n/Raidboard/releases) and open it on your phone. A
-Google Play version is in preparation. The two are signed with different keys: to switch, uninstall the app first and set
-up your servers again.
+Raidboard is being prepared for Google Play, and there is no APK to download yet. Once the app is on Google Play, the same
+version will also be available as an APK under [releases](https://github.com/phil1998n/Raidboard/releases). Both will have
+the same signature, so you can switch between them without reinstalling the app.
 
 ## How it connects
 
