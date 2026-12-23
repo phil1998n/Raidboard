@@ -13,6 +13,7 @@ import io.github.phil1998n.raidboard.domain.Share
 import io.github.phil1998n.raidboard.domain.TemperatureReading
 import io.github.phil1998n.raidboard.graphql.*
 import io.github.phil1998n.raidboard.graphql.fragment.DiskFields
+import io.github.phil1998n.raidboard.graphql.fragment.NotificationFields
 import io.github.phil1998n.raidboard.graphql.type.ArrayDiskFsColor
 import io.github.phil1998n.raidboard.graphql.type.ArrayDiskStatus
 import io.github.phil1998n.raidboard.graphql.type.AuthAction
@@ -123,21 +124,95 @@ internal fun ArrayQuery.Data.toDomain(): StorageStatus {
         disks = array.disks.map { it.diskFields.toDomain() }.filterNot { it.health == DiskHealth.EMPTY },
         pools = array.caches.map { it.diskFields.toDomain() }.filterNot { it.health == DiskHealth.EMPTY },
         parity = ParityStatus(
-            phase = when (check.status) {
-                ParityCheckStatus.NEVER_RUN -> ParityStatus.Phase.NEVER_RUN
-                ParityCheckStatus.RUNNING -> ParityStatus.Phase.RUNNING
-                ParityCheckStatus.PAUSED -> ParityStatus.Phase.PAUSED
-                ParityCheckStatus.COMPLETED -> ParityStatus.Phase.COMPLETED
-                ParityCheckStatus.CANCELLED -> ParityStatus.Phase.CANCELLED
-                ParityCheckStatus.FAILED -> ParityStatus.Phase.FAILED
-                else -> ParityStatus.Phase.UNKNOWN
-            },
+            phase = check.status.toPhase(),
             progressPercent = check.progress?.coerceIn(0, 100),
             speedMbPerSecond = check.speed?.takeIf { it.isNotBlank() && it != "0" },
             errors = check.errors,
             correcting = check.correcting,
             lastRun = parseInstant(check.date),
         ),
+    )
+}
+
+private fun ParityCheckStatus.toPhase() = when (this) {
+    ParityCheckStatus.NEVER_RUN -> ParityStatus.Phase.NEVER_RUN
+    ParityCheckStatus.RUNNING -> ParityStatus.Phase.RUNNING
+    ParityCheckStatus.PAUSED -> ParityStatus.Phase.PAUSED
+    ParityCheckStatus.COMPLETED -> ParityStatus.Phase.COMPLETED
+    ParityCheckStatus.CANCELLED -> ParityStatus.Phase.CANCELLED
+    ParityCheckStatus.FAILED -> ParityStatus.Phase.FAILED
+    else -> ParityStatus.Phase.UNKNOWN
+}
+
+/** Unraid schreibt das Tempo je nach Version als `138.9 MB/s` oder als Byte je Sekunde in den Verlauf. */
+internal fun parseParitySpeed(text: String?): Long? {
+    val (number, unit) = Regex("""^\s*([\d.]+)\s*([KMG]?)B?(?:/s)?\s*$""", RegexOption.IGNORE_CASE).find(text ?: return null)?.destructured ?: return null
+    val value = number.toDoubleOrNull()?.takeIf { it > 0 } ?: return null
+    return when (unit.uppercase()) {
+        "K" -> value * 1_000
+        "M" -> value * 1_000_000
+        "G" -> value * 1_000_000_000
+        // Die API nennt MB/s als Einheit. Kein Array prüft mit weniger als 100 kB/s, größere Zahlen sind also Byte.
+        else -> if (value < 100_000) value * 1_000_000 else value
+    }.toLong()
+}
+
+internal fun ParityHistoryQuery.Data.toDomain(): List<ParityRun> = parityHistory
+    .map { ParityRun(parseInstant(it.date), it.duration?.takeIf { s -> s > 0 }?.toLong(), parseParitySpeed(it.speed), it.status.toPhase(), it.errors) }
+    // Aus einer leeren Datei macht die API einen Eintrag ohne Inhalt.
+    .filter { it.date != null }
+
+/** Schnittstellen von Docker, VMs und Tunneln, die Unraid neben den eigenen Anschlüssen meldet. */
+private val foreignInterface = Regex("(lo|veth|docker|br-|virbr|vnet|vhost|shim|tunl|sit|ip6|dummy|erspan|gre|teql|ifb|vibr|macvtap).*")
+
+internal fun NetworkQuery.Data.toDomain(): List<NetworkInterface> {
+    val info = info.networkInterfaces.associateBy { it.name }
+    return metrics.network.filterNot { foreignInterface.matches(it.name) }.map {
+        val known = info[it.name]
+        NetworkInterface(
+            name = it.name,
+            address = known?.ipAddress?.takeIf(String::isNotBlank),
+            up = when (it.operstate) { "up" -> true; "down" -> false; else -> null },
+            // Brücken melden hier -1 oder einen erfundenen Wert.
+            megabitsPerSecond = known?.speed?.takeIf { speed -> speed > 0 && !it.name.startsWith("br") },
+            receivedBytes = it.bytesReceived,
+            sentBytes = it.bytesSent,
+            measuredAt = parseInstant(it.lastUpdated),
+        )
+    }.sortedWith(compareBy({ it.address == null }, { it.up != true }, { it.name }))
+}
+
+/**
+ * Rechnet den Durchsatz selbst aus. Die Werte der API gelten seit der letzten Abfrage durch irgendwen und sind
+ * bei der ersten immer 0. Nach einer langen Pause oder einem zurückgesetzten Zähler gibt es keinen Wert.
+ */
+internal fun List<NetworkInterface>.withRates(previous: List<NetworkInterface>?): List<NetworkInterface> = map { current ->
+    val old = previous?.firstOrNull { it.name == current.name } ?: return@map current
+    val millis = java.time.Duration.between(old.measuredAt ?: return@map current, current.measuredAt ?: return@map current).toMillis()
+    val received = current.receivedBytes - old.receivedBytes
+    val sent = current.sentBytes - old.sentBytes
+    if (millis !in 500..60_000 || received < 0 || sent < 0) current
+    else current.copy(receivingPerSecond = received * 1000 / millis, sendingPerSecond = sent * 1000 / millis)
+}
+
+/** Fehlende Angaben ersetzt die API durch erfundene, etwa 100 % Ladung. Ohne Verbindung zur USV zählt deshalb keine. */
+internal fun UpsQuery.Data.toDomain(): UpsStatus? = upsDevices.firstOrNull()?.let { device ->
+    val words = device.status.uppercase().split(' ').toSet()
+    val state = when {
+        "COMMLOST" in words -> UpsStatus.State.DISCONNECTED
+        "LOWBATT" in words -> UpsStatus.State.LOW_BATTERY
+        "ONBATT" in words -> UpsStatus.State.ON_BATTERY
+        "REPLACEBATT" in words -> UpsStatus.State.REPLACE_BATTERY
+        "ONLINE" in words -> UpsStatus.State.ONLINE
+        else -> UpsStatus.State.UNKNOWN
+    }
+    val connected = state != UpsStatus.State.DISCONNECTED
+    UpsStatus(
+        device.name, state, device.status,
+        chargePercent = device.battery.chargeLevel.takeIf { connected && it in 0..100 },
+        runtimeSeconds = device.battery.estimatedRuntime.takeIf { connected && it > 0 },
+        loadPercent = device.power.loadPercentage.takeIf { connected && it >= 0 },
+        watts = device.power.currentPower?.takeIf { connected }?.let(Math::round)?.toInt(),
     )
 }
 
@@ -295,20 +370,23 @@ internal fun NotificationSummaryQuery.Data.toDomain() = notifications.overview.u
     NotificationCounts(alerts = it.alert, warnings = it.warning, infos = it.info)
 }
 
+private fun NotificationFields.toDomain() = ServerNotification(
+    id = id,
+    title = title,
+    subject = subject,
+    description = description,
+    importance = when (importance) {
+        NotificationImportance.ALERT -> Importance.ALERT
+        NotificationImportance.WARNING -> Importance.WARNING
+        else -> Importance.INFO
+    },
+    timestamp = parseInstant(timestamp),
+    archived = type == NotificationType.ARCHIVE,
+)
+
 internal fun NotificationListQuery.Data.toDomain(): List<ServerNotification> = notifications.list
-    .map {
-        ServerNotification(
-            id = it.id,
-            title = it.title,
-            subject = it.subject,
-            description = it.description,
-            importance = when (it.importance) {
-                NotificationImportance.ALERT -> Importance.ALERT
-                NotificationImportance.WARNING -> Importance.WARNING
-                else -> Importance.INFO
-            },
-            timestamp = parseInstant(it.timestamp),
-            archived = it.type == NotificationType.ARCHIVE,
-        )
-    }
-    .sortedByDescending { it.timestamp ?: Instant.EPOCH }
+    .map { it.notificationFields.toDomain() }.sortedByDescending { it.timestamp ?: Instant.EPOCH }
+
+internal fun AlertsQuery.Data.toDomain(): List<ServerNotification> =
+    (notifications.alerts.map { it.notificationFields } + notifications.warnings.map { it.notificationFields })
+        .map { it.toDomain() }.sortedByDescending { it.timestamp ?: Instant.EPOCH }

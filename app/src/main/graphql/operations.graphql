@@ -73,13 +73,44 @@ query NotificationList($type: NotificationType!, $limit: Int!) {
   notifications {
     id
     list(filter: { type: $type, offset: 0, limit: $limit }) {
-      id title subject description importance type timestamp
+      ...NotificationFields
     }
   }
 }
 
+# Nur, was eine Meldung aufs Handy wert ist, und getrennt, damit viele Warnungen keinen Alarm verdrängen.
+query Alerts($limit: Int!) {
+  notifications {
+    id
+    alerts: list(filter: { importance: ALERT, type: UNREAD, offset: 0, limit: $limit }) { ...NotificationFields }
+    warnings: list(filter: { importance: WARNING, type: UNREAD, offset: 0, limit: $limit }) { ...NotificationFields }
+  }
+}
+
+fragment NotificationFields on Notification {
+  id title subject description importance type timestamp
+}
+
+query ParityHistory {
+  parityHistory { date duration speed status errors }
+}
+
+query Network {
+  info { id networkInterfaces { id name speed ipAddress } }
+  metrics { id network { id name operstate bytesReceived bytesSent lastUpdated } }
+}
+
+query Ups {
+  upsDevices { id name status battery { chargeLevel estimatedRuntime } power { loadPercentage currentPower } }
+}
+
 mutation SetArrayState($state: ArrayStateInputState!) {
   array { setState(input: { desiredState: $state }) { id state } }
+}
+
+# Eigene Aktion: Ältere API-Versionen kennen das Passwort nicht und würden sonst jeden Start ablehnen.
+mutation StartEncryptedArray($password: String!) {
+  array { setState(input: { desiredState: START, decryptionPassword: $password }) { id state } }
 }
 
 mutation ParityStart($correct: Boolean!) { parityCheck { start(correct: $correct) } }

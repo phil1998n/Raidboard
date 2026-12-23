@@ -1,6 +1,6 @@
 # Privacy policy for Raidboard
 
-[Deutsch](#datenschutzerklärung-für-raidboard) · [Español](#política-de-privacidad-de-raidboard) · Last updated: 22 December 2026
+[Deutsch](#datenschutzerklärung-für-raidboard) · [Español](#política-de-privacidad-de-raidboard) · Last updated: 23 December 2026
 
 Raidboard is a free, open source Android app for Unraid® servers, published by the GitHub user
 [phil1998n](https://github.com/phil1998n). This policy covers the app `io.github.phil1998n.raidboard`.
@@ -24,6 +24,8 @@ from other servers. The developer receives no data.**
 | Status, disks, shares, containers, container logs, virtual machines and notifications of your server | Showing them to you | In memory. For servers shown in a home screen widget, see the next row |
 | Last values for the home screen widget, only if you add one: array state, free space, parity check progress, sensor and disk temperatures, disk errors, sensor and disk names such as "disk1", time | Showing the widget between two refreshes | In the app's private storage on your phone, without addresses, keys, serial numbers or models |
 | Salted hash of your home network's addresses (router, address range, DNS), only with a widget | Recognizing the network before the widget uses unencrypted `http` in the background | In the app's private storage on your phone |
+| Encryption password of the array, only if you type it to start an encrypted array | Sent to your server once | In memory only, not saved |
+| For phone notifications, only if you turn them on for a server: internal IDs of known Unraid messages and the time of the newest, time and result of the last check, salted hashes of the networks in which the server answered | Reporting each message once and only reporting outages at home | In the app's private storage on your phone, without the text of the messages |
 
 App lock uses the Android system dialog. The app never receives your fingerprint, face data or PIN.
 
@@ -44,6 +46,11 @@ App lock uses the Android system dialog. The app never receives your fingerprint
 - The widget asks your server for new values about every 30 minutes. Over unencrypted `http` it does this only if you
   allow it for that widget, and only in the network where it last reached the server when you
   asked it to or left the app.
+- If you turn on phone notifications for a server, the app asks it for new warnings and alerts about every 15 minutes and when
+  you leave the app. In the background it uses unencrypted `http` only if you allow it for that server, and only in the
+  network where the server last answered over `http` when you asked it to or left the app. Android receives the text of
+  the notifications and can show it to apps you gave access to notifications. With app lock on,
+  and on a lock screen that hides sensitive content, they only say that there is news. Google or other push services are not involved.
 - Nobody else. The app contains no ads, analytics, crash reporting or tracking, and the developer runs no server for it.
 
 If you install the app from an app store, that store processes data under its own policy, for example Google Play.
@@ -52,12 +59,14 @@ If you install the app from an app store, that store processes data under its ow
 
 - **Internet** and **network state**: connect to your server and notice when the network changes.
 - **Biometrics**: optional app lock.
+- **Notifications** and **run at startup**: optional phone notifications, and continuing the checks after a restart.
 - **Hide overlay windows**: keeps other apps from covering confirmation prompts.
 
 ## Retention and deletion
 
 Data stays on your phone until you remove the server in the settings, clear the app's data or uninstall the app.
-The values of a widget are also deleted when you remove the widget or turn on app lock.
+The values of a widget are also deleted when you remove the widget or turn on app lock, the data for notifications when
+you turn them off for the server.
 It is excluded from cloud backups and device transfers.
 If the settings file is damaged, the app keeps a copy of it (keys still encrypted) until you remove a server,
 clear the app's data or uninstall the app. Removing a server in the app does not revoke its API key: delete the key on your
@@ -74,7 +83,7 @@ do not post API keys, addresses or logs there. Report security problems as descr
 
 # Datenschutzerklärung für Raidboard
 
-Stand: 22. Dezember 2026
+Stand: 23. Dezember 2026
 
 Raidboard ist eine kostenlose, quelloffene Android-App für Unraid®-Server, veröffentlicht vom GitHub-Nutzer
 [phil1998n](https://github.com/phil1998n). Diese Erklärung gilt für die App `io.github.phil1998n.raidboard`.
@@ -98,6 +107,8 @@ können zusätzlich Bilder von anderen Servern laden. Der Entwickler bekommt kei
 | Zustand, Platten, Freigaben, Container, Container-Protokolle, virtuelle Maschinen und Meldungen deines Servers | Anzeige für dich | Im Arbeitsspeicher. Für Server in einem Widget gilt die nächste Zeile |
 | Letzte Werte für das Widget auf dem Startbildschirm, nur wenn du eins anlegst: Zustand des Arrays, freier Platz, Fortschritt der Paritätsprüfung, Temperaturen von Sensoren und Platten, Plattenfehler, Namen von Sensoren und Platten wie „disk1“, Uhrzeit | Anzeige des Widgets zwischen zwei Abfragen | Im geschützten Speicher der App auf deinem Handy, ohne Adressen, Schlüssel, Seriennummern und Modelle |
 | Gesalzener Hash der Adressen deines Heimnetzes (Router, Adressbereich, DNS), nur mit Widget | Erkennen des Netzes, bevor das Widget im Hintergrund unverschlüsseltes `http` nutzt | Im geschützten Speicher der App auf deinem Handy |
+| Passwort der Array-Verschlüsselung, nur wenn du es zum Starten eines verschlüsselten Arrays eintippst | Einmal an deinen Server senden | Nur im Arbeitsspeicher, wird nicht gespeichert |
+| Für Benachrichtigungen aufs Handy, nur wenn du sie für einen Server einschaltest: interne Kennungen bekannter Unraid-Meldungen und Zeitpunkt der neuesten, Zeit und Ergebnis der letzten Prüfung, gesalzene Hashes der Netze, in denen der Server geantwortet hat | Jede Meldung nur einmal zeigen und Ausfälle nur zu Hause melden | Im geschützten Speicher der App auf deinem Handy, ohne den Text der Meldungen |
 
 Die App-Sperre nutzt den Systemdialog von Android. Fingerabdruck, Gesichtsdaten und PIN erhält die App nie.
 
@@ -118,6 +129,13 @@ Die App-Sperre nutzt den Systemdialog von Android. Fingerabdruck, Gesichtsdaten 
 - Das Widget fragt deinen Server etwa alle 30 Minuten nach neuen Werten. Über unverschlüsseltes `http` nur, wenn du es
   für dieses Widget erlaubst, und nur in dem Netz, in dem es den Server zuletzt auf deinen Wunsch oder
   beim Verlassen der App erreicht hat.
+- Schaltest du Benachrichtigungen für einen Server ein, fragt die App ihn etwa alle 15 Minuten und beim Verlassen der App
+  nach neuen Warnungen und Alarmen. Im Hintergrund nutzt sie unverschlüsseltes `http` nur, wenn du es für diesen Server
+  erlaubst, und nur in dem Netz, in dem er zuletzt auf deinen Wunsch oder beim Verlassen der App über `http` geantwortet
+  hat. Android erhält den Text der Benachrichtigungen und kann ihn Apps zeigen, denen du Zugriff auf Benachrichtigungen
+  gegeben hast. Bei eingeschalteter App-Sperre und auf einem Sperrbildschirm, der vertrauliche Inhalte
+  ausblendet, steht dort nur, dass es Neues gibt. Google oder
+  andere Push-Dienste sind nicht beteiligt.
 - Sonst niemand. Die App enthält keine Werbung, keine Analyse, keine Absturzberichte und kein Tracking, und der
   Entwickler betreibt keinen Server dafür.
 
@@ -127,13 +145,14 @@ Installierst du die App über einen App-Store, verarbeitet dieser Daten nach sei
 
 - **Internet** und **Netzwerkstatus**: Verbindung zu deinem Server und Erkennen eines Netzwechsels.
 - **Biometrie**: freiwillige App-Sperre.
+- **Benachrichtigungen** und **Start beim Hochfahren**: freiwillige Benachrichtigungen, und dass die Prüfungen nach einem Neustart weiterlaufen.
 - **Überlagerungen ausblenden**: Andere Apps können Rückfragen nicht verdecken.
 
 ## Speicherdauer und Löschung
 
 Die Daten bleiben auf deinem Handy, bis du den Server in den Einstellungen entfernst, die App-Daten löschst oder die
 App deinstallierst. Die Werte eines Widgets werden auch gelöscht, wenn du das Widget entfernst oder die App-Sperre
-einschaltest. Von Cloud-Sicherungen und der Übertragung auf ein neues Gerät sind sie
+einschaltest, die Daten für Benachrichtigungen, wenn du sie für den Server ausschaltest. Von Cloud-Sicherungen und der Übertragung auf ein neues Gerät sind sie
 ausgenommen. Ist die Einstellungsdatei beschädigt, behält die App eine Kopie davon (Schlüssel weiter verschlüsselt),
 bis du einen Server entfernst, die App-Daten löschst oder die App deinstallierst. Das Entfernen eines Servers in der App widerruft den
 API-Schlüssel nicht: Lösche ihn auf deinem Server unter *Settings → Management Access → API Keys*. Hast du einen
@@ -151,7 +170,7 @@ bitte veröffentliche dort keine API-Schlüssel, Adressen oder Protokolle. Siche
 
 # Política de privacidad de Raidboard
 
-Última actualización: 22 de diciembre de 2026
+Última actualización: 23 de diciembre de 2026
 
 Raidboard es una app de Android gratuita y de código abierto para servidores Unraid®, publicada por el usuario de GitHub
 [phil1998n](https://github.com/phil1998n). Esta política se aplica a la app `io.github.phil1998n.raidboard`.
@@ -175,6 +194,8 @@ cargar además imágenes de otros servidores. El desarrollador no recibe ningún
 | Estado, discos, recursos compartidos, contenedores, registros de contenedores, máquinas virtuales y avisos de tu servidor | Mostrártelos | En la memoria. Para los servidores de un widget, consulta la fila siguiente |
 | Últimos valores para el widget de la pantalla de inicio, solo si añades uno: estado del array, espacio libre, progreso de la comprobación de paridad, temperaturas de sensores y discos, errores de disco, nombres de sensores y discos como «disk1», hora | Mostrar el widget entre dos consultas | En el almacenamiento privado de la app en tu teléfono, sin direcciones, claves, números de serie ni modelos |
 | Hash con sal de las direcciones de tu red doméstica (router, rango de direcciones, DNS), solo con un widget | Reconocer la red antes de que el widget use `http` sin cifrar en segundo plano | En el almacenamiento privado de la app en tu teléfono |
+| Contraseña de cifrado del array, solo si la escribes para iniciar un array cifrado | Enviarla una vez a tu servidor | Solo en la memoria, no se guarda |
+| Para las notificaciones en el teléfono, solo si las activas para un servidor: identificadores internos de los avisos de Unraid ya conocidos y hora del más reciente, hora y resultado de la última comprobación, hashes con sal de las redes en las que respondió el servidor | Mostrar cada aviso una sola vez e informar de caídas solo en casa | En el almacenamiento privado de la app en tu teléfono, sin el texto de los avisos |
 
 El bloqueo de la app usa el diálogo del sistema Android. La app nunca recibe tu huella, tus datos faciales ni tu PIN.
 
@@ -196,6 +217,11 @@ El bloqueo de la app usa el diálogo del sistema Android. La app nunca recibe tu
 - El widget pide valores nuevos a tu servidor cada 30 minutos aproximadamente. Con `http` sin cifrar, solo si lo permites
   para ese widget y solo en la red en la que alcanzó el servidor por última vez a petición tuya o al
   salir de la app.
+- Si activas las notificaciones para un servidor, la app le pregunta cada 15 minutos aproximadamente, y al salir de la app,
+  si hay avisos o alertas nuevos. En segundo plano usa `http` sin cifrar solo si lo permites para ese servidor y solo en
+  la red en la que respondió por `http` por última vez a petición tuya o al salir de la app. Android recibe el texto de
+  las notificaciones y puede mostrarlo a apps a las que diste acceso a las notificaciones. Con el bloqueo de la app activado, y en una
+  pantalla de bloqueo que oculta el contenido sensible, solo dicen que hay novedades. No intervienen Google ni otros servicios push.
 - Nadie más. La app no contiene publicidad, análisis, informes de fallos ni rastreo, y el desarrollador no gestiona
   ningún servidor para ella.
 
@@ -206,12 +232,13 @@ Google Play.
 
 - **Internet** y **estado de la red**: conectar con tu servidor y detectar cambios de red.
 - **Biometría**: bloqueo opcional de la app.
+- **Notificaciones** y **ejecutarse al inicio**: notificaciones opcionales, y que las comprobaciones sigan tras reiniciar el teléfono.
 - **Ocultar ventanas superpuestas**: impide que otras apps tapen las preguntas de confirmación.
 
 ## Conservación y eliminación
 
 Los datos permanecen en tu teléfono hasta que elimines el servidor en los ajustes, borres los datos de la app o la
-desinstales. Los valores de un widget también se borran al quitar el widget o activar el bloqueo de la app. No se incluyen en las copias de seguridad en la nube ni en la transferencia a otro dispositivo. Si el
+desinstales. Los valores de un widget también se borran al quitar el widget o activar el bloqueo de la app, y los datos de las notificaciones, al desactivarlas para el servidor. No se incluyen en las copias de seguridad en la nube ni en la transferencia a otro dispositivo. Si el
 archivo de ajustes está dañado, la app conserva una copia (con las claves cifradas) hasta que elimines un servidor,
 borres los datos de la app o la desinstales. Eliminar un servidor en la app no revoca su clave de API: elimínala en tu
 servidor, en *Settings → Management Access → API Keys*. Si configuraste una clave SSH, elige antes

@@ -10,18 +10,16 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.net.ConnectivityManager
-import android.os.Build
 import android.os.PersistableBundle
-import android.os.SystemClock
 import io.github.phil1998n.raidboard.AppContainer
-import io.github.phil1998n.raidboard.data.api.DemoUnraidApi
-import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.background.AskedJobs
+import io.github.phil1998n.raidboard.background.BackgroundAccess
+import io.github.phil1998n.raidboard.background.HomeNetwork
+import io.github.phil1998n.raidboard.background.meansOffline
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.store.AppData
-import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -33,7 +31,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Was ein einzelnes Widget gerade zeigt. */
 sealed interface WidgetContent {
@@ -44,16 +41,17 @@ sealed interface WidgetContent {
 }
 
 /**
- * Holt und zeigt die Werte aller Widgets. Nur lesend, und nur über dieselbe [GraphQlUnraidApi] wie die App, also mit
- * denselben Prüfungen vor dem Schlüssel. Ein unbekanntes Zertifikat nimmt das Widget nie an.
+ * Holt und zeigt die Werte aller Widgets. Nur lesend, und nur über [BackgroundAccess].
  */
 class Widgets(
     private val context: Context,
     private val container: AppContainer,
     private val store: WidgetStore,
-    private val network: HomeNetwork = HomeNetwork(context.getSystemService(ConnectivityManager::class.java)),
+    network: HomeNetwork = HomeNetwork(context.getSystemService(ConnectivityManager::class.java)),
     private val now: () -> Long = System::currentTimeMillis,
 ) {
+    private val access = BackgroundAccess(network, container.networkGeneration)
+    private val askedJobs = AskedJobs(context, network)
     private val manager = AppWidgetManager.getInstance(context)
     private val component = ComponentName(context, ServerWidget::class.java)
     private val loading = Mutex()
@@ -170,34 +168,13 @@ class Widgets(
     }
 
     private suspend fun load(server: Server, asked: Boolean, httpInBackground: Boolean, data: WidgetData): (WidgetServer) -> WidgetServer {
-        val fingerprint = network.fingerprint(data.salt)
-        val known = httpInBackground && fingerprint != null && fingerprint == data.servers[server.id]?.network
-        val addresses = server.addresses.filter { asked || known || it.isEncrypted }
-        // Ohne erlaubte Adresse geht gar nichts hinaus. Der alte Stand bleibt mit seiner Uhrzeit stehen.
-        val local = addresses.firstOrNull() ?: return { it }
-        val api = if (server.isDemo) DemoUnraidApi()
-        else GraphQlUnraidApi(server.copy(local = local, remote = addresses.getOrNull(1)), container.networkGeneration)
-        val result = try {
-            withTimeoutOrNull(LOAD_TIMEOUT) {
-                attempt { snapshotOf(api.storage(), attempt { api.temperatures() }.getOrNull().orEmpty(), now()) }
-            } ?: Result.failure(ApiFailure.Timeout())
-        } finally {
-            (api as? GraphQlUnraidApi)?.close()
-        }
-        // Nur eine Antwort über http zeigt, dass der Server in diesem Netz unter seiner http-Adresse steht.
-        val overHttp = (api as? GraphQlUnraidApi)?.answeredBy?.isEncrypted == false
-        val home = fingerprint?.takeIf { asked && overHttp && it == network.fingerprint(data.salt) }
-        return result.fold(
-            { snapshot -> { old -> WidgetServer(snapshot, null, home ?: old.network) } },
-            { failure -> { old -> old.copy(problem = problemOf(failure)) } },
+        val answer = access.ask(server, data.salt, asked, httpInBackground, data.servers[server.id]?.network) { api ->
+            snapshotOf(api.storage(), attempt { api.temperatures() }.getOrNull().orEmpty(), now())
+        } ?: return { it } // Der alte Stand bleibt mit seiner Uhrzeit stehen.
+        return answer.result.fold(
+            { snapshot -> { old -> WidgetServer(snapshot, null, answer.httpNetwork ?: old.network) } },
+            { failure -> { old -> old.copy(problem = if (failure.meansOffline()) WidgetProblem.OFFLINE else WidgetProblem.CHECK_APP) } },
         )
-    }
-
-    private fun problemOf(failure: Throwable) = when (failure) {
-        is ApiFailure.Unreachable, is ApiFailure.Timeout, is ApiFailure.NotUnraid, is ApiFailure.TlsFailed,
-        is ApiFailure.Redirected, is ApiFailure.UnencryptedPublicAddress, is ApiFailure.RateLimited,
-        -> WidgetProblem.OFFLINE
-        else -> WidgetProblem.CHECK_APP
     }
 
     /** Alle 30 Minuten, wenn ein Netz da ist und der Akku nicht zur Neige geht. Android legt das mit anderem zusammen. */
@@ -205,55 +182,35 @@ class Widgets(
         val jobs = context.getSystemService(JobScheduler::class.java)
         if (ids.isEmpty()) return jobs.cancel(PERIODIC_JOB)
         if (jobs.getPendingJob(PERIODIC_JOB) != null) return
-        jobs.schedule(job(PERIODIC_JOB).setPeriodic(PERIOD.inWholeMilliseconds).setRequiresBatteryNotLow(true).build())
+        jobs.schedule(
+            JobInfo.Builder(PERIODIC_JOB, ComponentName(context, WidgetJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPeriodic(PERIOD.inWholeMilliseconds).setRequiresBatteryNotLow(true).build(),
+        )
     }
 
-    /**
-     * Einmal gleich, für den Server, um den sich gerade jemand kümmert. Android darf den Auftrag verschieben, deshalb
-     * gilt der Wunsch nur kurz und nur in der Verbindung, in der er entstand.
-     */
-    fun requestRefresh(asked: String) {
-        val extras = PersistableBundle()
-        network.connection?.let {
-            extras.putString(ASKED, asked)
-            extras.putLong(CONNECTION, it)
-            extras.putLong(SINCE, SystemClock.elapsedRealtime())
-        }
-        val job = job(REFRESH_JOB).setExtras(extras)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) job.setExpedited(true) else job.setOverrideDeadline(0)
-        context.getSystemService(JobScheduler::class.java).schedule(job.build())
-    }
+    /** Einmal gleich, für den Server, um den sich gerade jemand kümmert. */
+    fun requestRefresh(asked: String) = askedJobs.schedule(REFRESH_JOB, WidgetJob::class.java, asked)
 
     /** Führt einen Auftrag von [schedule] oder [requestRefresh] aus. */
-    suspend fun run(extras: PersistableBundle) = refresh(extras.getString(ASKED)) {
-        extras.getLong(CONNECTION) == network.connection &&
-            SystemClock.elapsedRealtime() - extras.getLong(SINCE) in 0..ASKED_FOR.inWholeMilliseconds
-    }
-
-    private fun job(id: Int) = JobInfo.Builder(id, ComponentName(context, WidgetJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+    suspend fun run(extras: PersistableBundle) = refresh(askedJobs.server(extras)) { askedJobs.stillAsked(extras) }
 
     /** Tipp auf „Aktualisieren“. */
     suspend fun refreshFromTap(id: Int) {
         val server = serverOf(id) ?: return draw()
-        if (network.connection != null || server.isDemo) return requestRefresh(server.id)
+        if (access.network.connection != null || server.isDemo) return requestRefresh(server.id)
         store.update { it.copy(servers = it.servers + (server.id to (it.servers[server.id] ?: WidgetServer()).copy(problem = WidgetProblem.OFFLINE))) }
         draw()
     }
 
     /** Beim Verlassen der App, damit der Startbildschirm zeigt, was dort gerade geändert wurde. */
     fun onAppLeft() {
-        if (ids.isEmpty() || network.connection == null) return
+        if (ids.isEmpty() || access.network.connection == null) return
         container.store.data.value?.activeServer?.let { requestRefresh(it.id) }
     }
 
     companion object {
-        private const val ASKED = "asked"
-        private const val CONNECTION = "connection"
-        private const val SINCE = "since"
-        private val ASKED_FOR = 2.minutes
         internal const val PERIODIC_JOB = 1
         internal const val REFRESH_JOB = 2
         private val PERIOD = 30.minutes
-        private val LOAD_TIMEOUT = 45.seconds
     }
 }

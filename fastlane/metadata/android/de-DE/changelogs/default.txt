@@ -1,8 +1,7 @@
-Erste Testversion von Raidboard.
+Neu in 1.1:
 
-• Array, Laufwerke, Freigaben, Container und VMs im Blick
-• Server neu starten, herunterfahren und per SSH bedienen
-• Widget mit Zustand und Temperaturen
-• Deutsch, Englisch und Spanisch
-
-Bitte teste vor allem die Verbindung zu deinem Server und melde alles, was nicht klappt. Ohne Server hilft die eingebaute Demo.
+• Benachrichtigungen aufs Handy bei Warnungen, Alarmen und Ausfällen
+• Mehrere Container auf einmal starten, stoppen oder aktualisieren
+• Netzwerk, USV und Paritätsverlauf
+• Verschlüsseltes Array starten
+• Sichtbar, dass die Suche nach Updates läuft, und wann zuletzt gesucht wurde

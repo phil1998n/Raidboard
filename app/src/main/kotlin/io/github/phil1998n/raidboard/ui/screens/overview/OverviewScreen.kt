@@ -61,6 +61,7 @@ class OverviewActions(
     val onAction: (ServerAction) -> Unit,
     val onSetUpAccess: (() -> Unit)? = null,
     val onTerminal: () -> Unit,
+    val onNetwork: () -> Unit,
 )
 
 @Composable
@@ -99,6 +100,10 @@ fun OverviewScreen(
         state.storage.data?.takeUnless { state.storage.isStale }?.let { storage ->
             block("status") { StatusRows(storage, actions) }
         }
+        // Läuft der Server auf Akku, ist das gerade das Wichtigste.
+        val ups = state.ups.data?.takeUnless { state.ups.isStale }
+        val upsFirst = ups != null && ups.state != UpsStatus.State.ONLINE
+        if (ups != null && upsFirst) block("ups") { UpsCard(ups) }
         if (state.storage.failure != null && state.system.failure == null) block("storageFailure") {
             SectionContent(state.storage, actions.onRetry) {}
         }
@@ -126,6 +131,10 @@ fun OverviewScreen(
                 )
             }
         }
+        state.network.data?.takeUnless { state.network.isStale }?.let(::mainInterface)?.let { main ->
+            block("network") { NetworkCard(main, actions.onNetwork) }
+        }
+        if (ups != null && !upsFirst) block("ups") { UpsCard(ups) }
         state.temperatures.data?.takeUnless { state.temperatures.isStale }?.let(::summarize)?.takeIf { it.isNotEmpty() }?.let { readings ->
             block("temperatures") { TemperatureCard(readings) }
         }

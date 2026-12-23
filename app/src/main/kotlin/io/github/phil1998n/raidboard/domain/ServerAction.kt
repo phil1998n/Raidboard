@@ -36,7 +36,11 @@ sealed interface ServerAction {
         override val target get() = "array"
     }
 
-    data object StartArray : ArrayAction { override val needsConfirmation = true }
+    /** [password] entsperrt verschlüsselte Platten. Es bleibt nur im Speicher und erscheint in keinem Text. */
+    class StartArray(val password: String? = null, val allowUnencrypted: Boolean = false) : ArrayAction {
+        override val needsConfirmation = true
+        override fun toString() = "StartArray"
+    }
     data object StopArray : ArrayAction { override val needsConfirmation = true }
     data class StartParityCheck(val correct: Boolean) : ArrayAction { override val needsConfirmation = true }
     data object PauseParityCheck : ArrayAction { override val needsConfirmation = false }
@@ -59,6 +63,29 @@ sealed interface ServerAction {
         override val area get() = Area.DOCKER
         override val target get() = "container:$id"
         override val needsConfirmation get() = kind == Kind.STOP || kind == Kind.RESTART || kind == Kind.UPDATE
+    }
+
+    /** Dieselbe Aktion für mehrere Container, nacheinander. */
+    data class ContainerBatch(val kind: ContainerAction.Kind, val containers: List<ContainerAction>) : ServerAction {
+        override val area get() = Area.DOCKER
+        override val target get() = "container-batch"
+        override val needsConfirmation get() = containers.any { it.needsConfirmation }
+
+        companion object {
+            /** Nimmt nur, wofür die Aktion gerade Sinn ergibt. */
+            fun of(kind: ContainerAction.Kind, chosen: List<Container>) = ContainerBatch(
+                kind,
+                chosen.filter { container ->
+                    when (kind) {
+                        ContainerAction.Kind.START -> container.state == ContainerState.STOPPED
+                        ContainerAction.Kind.STOP -> container.state == ContainerState.RUNNING || container.state == ContainerState.PAUSED
+                        ContainerAction.Kind.RESTART, ContainerAction.Kind.PAUSE -> container.state == ContainerState.RUNNING
+                        ContainerAction.Kind.RESUME -> container.state == ContainerState.PAUSED
+                        ContainerAction.Kind.UPDATE -> container.updateAvailable == true
+                    }
+                }.map { ContainerAction(it.id, it.name, kind) },
+            )
+        }
     }
 
     /** Lässt den Server bei den Registries nachsehen. Ändert an den Containern selbst nichts. */

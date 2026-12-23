@@ -74,7 +74,7 @@ fun ServerMenu(
             if (access.canControl(ServerAction.StopArray.area)) {
                 when (storage.state) {
                     ArrayState.STARTED -> MenuItem(R.drawable.ic_stop, R.string.array_stop) { choose(ServerAction.StopArray) }
-                    ArrayState.STOPPED -> MenuItem(R.drawable.ic_play, R.string.array_start) { choose(ServerAction.StartArray) }
+                    ArrayState.STOPPED -> MenuItem(R.drawable.ic_play, R.string.array_start) { choose(ServerAction.StartArray()) }
                     // Bei fehlenden oder falschen Platten entscheidet man das am Server, nicht am Telefon.
                     ArrayState.PROBLEM -> Muted(stringResource(R.string.array_problem_hint), Modifier.padding(6.dp))
                 }

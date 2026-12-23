@@ -78,6 +78,14 @@ adb exec-out screencap -p >smoke-release.png
 tap "Settings"
 wait_for "=\"App lock"
 adb shell input swipe 540 1800 540 500 300
+# Benachrichtigungen. Vor Android 13 gibt es die Berechtigung nicht.
+adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+tap "Phone notifications"
+tap "Send a test notification"
+sleep 2
+adb shell dumpsys notification --noredact | grep -q "Notifications from Raidboard arrive" || { echo "Testmeldung fehlt" >&2; exit 1; }
+adb shell input keyevent KEYCODE_BACK
+wait_for "Home screen widget"
 tap "Home screen widget"
 # "Add automatically" oder "Add to home screen", aber nicht "Add address for away" aus der App.
 wait_for "=\"[Aa][Dd][Dd] [AaTt][UuOo]"

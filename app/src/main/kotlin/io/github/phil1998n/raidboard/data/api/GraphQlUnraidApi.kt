@@ -161,6 +161,28 @@ class GraphQlUnraidApi(
         }
     }.timeout(statsTimeout).catch { throw if (it is TimeoutCancellationException) ApiFailure.NoStats() else it }.flowOn(Dispatchers.IO)
 
+    override suspend fun parityHistory() = try {
+        query(ParityHistoryQuery()).toDomain()
+    } catch (e: ApiFailure.ServerError) {
+        // So meldet die API, dass es noch keinen Verlauf gibt.
+        if ("history file not found" in e.detail) emptyList() else throw e
+    }
+
+    override suspend fun network() = query(NetworkQuery()).toDomain()
+
+    override suspend fun ups() = try {
+        query(UpsQuery()).toDomain()
+    } catch (_: ApiFailure.ServerError) {
+        // Ohne laufenden USV-Dienst antwortet die API mit einem Fehler.
+        null
+    } catch (_: ApiFailure.MissingPermission) {
+        null
+    } catch (_: ApiFailure.Unsupported) {
+        null
+    }
+
+    override suspend fun alerts() = query(AlertsQuery(NOTIFICATION_LIMIT)).toDomain()
+
     override suspend fun shares() = query(SharesQuery()).toDomain()
 
     override suspend fun containers() =
@@ -189,6 +211,9 @@ class GraphQlUnraidApi(
         val mutation = action.toMutation()
         // Erst eine Abfrage, damit die Adresse feststeht. Die Aktion selbst geht genau einmal raus.
         val endpoint = endpoint()
+        if (action is ServerAction.StartArray && action.password != null && !endpoint.http.address.isEncrypted && !action.allowUnencrypted) {
+            throw ApiFailure.PasswordUnencrypted()
+        }
         val succeeded = when (val data = endpoint.execute(mutation)) {
             is CheckForUpdatesMutation.Data -> data.refreshDockerDigests
             is VmStartMutation.Data -> data.vm.start
@@ -322,9 +347,9 @@ class GraphQlUnraidApi(
     }
 
     private fun ServerAction.toMutation(): Mutation<*> = when (this) {
-        ServerAction.StartArray -> SetArrayStateMutation(ArrayStateInputState.START)
+        is ServerAction.StartArray -> password?.let(::StartEncryptedArrayMutation) ?: SetArrayStateMutation(ArrayStateInputState.START)
         ServerAction.StopArray -> SetArrayStateMutation(ArrayStateInputState.STOP)
-        is ServerAction.PowerAction -> throw ApiFailure.Unsupported()
+        is ServerAction.PowerAction, is ServerAction.ContainerBatch -> throw ApiFailure.Unsupported()
         is ServerAction.StartParityCheck -> ParityStartMutation(correct)
         ServerAction.PauseParityCheck -> ParityPauseMutation()
         ServerAction.ResumeParityCheck -> ParityResumeMutation()

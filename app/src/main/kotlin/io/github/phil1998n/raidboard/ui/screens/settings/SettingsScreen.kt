@@ -38,6 +38,7 @@ class SettingsActions(
     val onRemove: (Server) -> Unit,
     val onLanguage: (AppLanguage) -> Unit,
     val onCredits: () -> Unit,
+    val onWatch: (() -> Unit)? = null,
     /** `null`, wenn der Startbildschirm das nicht unterstützt. */
     val onAddWidget: (() -> Unit)? = null,
     val onPrivacy: () -> Unit,
@@ -78,6 +79,12 @@ fun SettingsScreen(
         }
         block("language") {
             RaidCard {
+                if (actions.onWatch != null) IconRow(
+                    stringResource(R.string.watch), stringResource(R.string.watch_text),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onWatch),
+                    leading = { IconDisc(R.drawable.ic_bell) },
+                    trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
                 IconRow(
                     stringResource(R.string.language), languageName(language),
                     Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { choosingLanguage = true },

@@ -110,6 +110,35 @@ class AppFlowTest {
         compose.onNodeWithText("Server herunterfahren?").assertExists()
     }
 
+    @Test fun stopsSeveralContainersAtOnce() {
+        open()
+        openTab("Container")
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Mehrere auswählen"), 10_000)
+        compose.onNodeWithContentDescription("Mehrere auswählen").performClick()
+        compose.onNodeWithText("0 ausgewählt").assertExists()
+        val names = listOf("immich", "jellyfin")
+        names.forEach { compose.onNode(hasText(it) and isToggleable()).performClick() }
+        waitFor("2 ausgewählt")
+        compose.onNode(hasText("Stoppen") and hasClickAction()).performClick()
+        waitFor("2 Container stoppen?")
+        names.forEach { compose.onAllNodesWithText(it, substring = true).assertAny(hasText(it, substring = true)) }
+        compose.onAllNodes(hasText("Stoppen") and hasClickAction()).onLast().performClick()
+        waitFor("5 von 8 laufen")
+        waitFor("Erledigt.")
+    }
+
+    @Test fun showsNetworkAndParityHistory() {
+        open()
+        compose.waitUntilAtLeastOneExists(hasText("Netzwerk"), 10_000)
+        compose.onNode(hasText("Netzwerk") and hasClickAction()).performScrollTo().performClick()
+        waitFor("Seit dem Start des Servers")
+        compose.onNodeWithContentDescription("Zurück").performClick()
+        openTab("Speicher")
+        waitFor("Paritätsverlauf")
+        compose.onNodeWithText("Paritätsverlauf").performScrollTo().performClick()
+        waitFor("Abgeschlossen")
+    }
+
     /** Der API-Schlüssel darf hier nichts ändern. Der Neustart hängt allein an der Anmeldung als root. */
     @Test fun signsInAsRootAndRestartsTheServer() = FakeUnraid().use { unraid ->
         unraid.server.start()

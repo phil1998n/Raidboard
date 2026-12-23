@@ -37,6 +37,7 @@ fun NotificationsScreen(
     onRetry: () -> Unit,
     onCheckCertificate: (ApiFailure) -> Unit,
     modifier: Modifier = Modifier,
+    onWatch: (() -> Unit)? = null,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val showArchive = tab == 1
@@ -62,6 +63,9 @@ fun NotificationsScreen(
                 stringResource(R.string.archive_all), { onAction(ServerAction.ArchiveAllNotifications) },
                 enabled = !state.access.isRunning(ServerAction.ArchiveAllNotifications.target),
             )
+        }
+        if (onWatch != null && !showArchive) block("watch") {
+            SoftButton(stringResource(R.string.watch), onWatch, Modifier.fillMaxWidth(), R.drawable.ic_bell, container = Raid.colors.card)
         }
         block("hint") { AccessHint(state.access, Area.NOTIFICATIONS) }
     }

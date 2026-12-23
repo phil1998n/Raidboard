@@ -6,6 +6,7 @@ package io.github.phil1998n.raidboard.ui.state
 
 import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.domain.*
+import java.time.Instant
 
 /** Welche Aktionen gerade möglich sind und warum nicht. */
 data class Access(
@@ -36,6 +37,9 @@ data class OverviewUiState(
     val access: Access = Access(),
     /** Unraids API kann den Server nicht neu starten. Das geht nur mit eingerichtetem Verwaltungszugang. */
     val powerSupported: Boolean = false,
+    val network: Section<List<NetworkInterface>> = Section(),
+    /** Daten `null` heißt: keine USV. */
+    val ups: Section<UpsStatus?> = Section(),
 )
 
 /** Kurzfassung eines Servers, damit man auf der Übersicht zwischen allen blättern kann. */
@@ -58,7 +62,10 @@ data class DockerUiState(
     /** Fällt unabhängig von der Liste aus. Zugriff mit `stats.data?.get(container)`. */
     val stats: Section<ContainerStatsMap> = Section(),
     val access: Access = Access(),
+    val updatesCheckedAt: Instant? = null,
 )
+
+data class ParityUiState(val history: Section<List<ParityRun>> = Section(), val current: ParityStatus? = null)
 
 data class ContainerUiState(
     val container: Container?,
@@ -86,4 +93,8 @@ data class Confirmation(
     val runningVms: Int? = null,
     val parityActive: Boolean? = null,
     val checking: Boolean = false,
+    /** Das Array hat verschlüsselte Platten und braucht zum Start vielleicht ein Passwort. */
+    val encryptedDisks: Boolean = false,
+    /** Das Passwort ginge offen durchs Netz. */
+    val unencryptedConnection: Boolean = false,
 )

@@ -21,12 +21,12 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 
 ## What it does
 
-- **Overview:** server status, free space, CPU, memory and temperatures, also as a home screen widget
+- **Overview:** server status, free space, CPU, memory, temperatures, network and UPS. The most important values also as a home screen widget
 - **Storage:** array, pools, shares and every disk with usage, temperature and read errors. Start and stop the array, check parity
-- **Containers and VMs:** start, stop and restart, update containers, read logs, open web interfaces
+- **Containers and VMs:** start, stop and restart, several containers at once, update containers, read logs, open web interfaces
 - **Manage:** edit shares, restart or shut down the server, SSH terminal, and settings, plugins and apps through Unraid's
   own web interface inside the app
-- **Notifications:** read and archive Unraid's warnings
+- **Notifications:** read and archive Unraid's warnings, optionally also as notifications on your phone
 - **Safety:** confirmations that name the server, view-only mode, app lock with fingerprint, face or screen lock
 - **Several servers**, and a demo server with made-up data for trying it out
 
@@ -100,6 +100,8 @@ JDK 21 and the Android SDK are required.
 | `ui.state` | ViewModels and screen states |
 | `ui.screens` | Stateless screens |
 | `ui.components`, `ui.theme` | Shared building blocks and theme |
+| `background` | Queries without the open app, shared by widget and notifications |
+| `watch` | Phone notifications |
 | `widget` | Home screen widget: values, background refresh, setup |
 
 `app/src/main/graphql/schema.graphqls` contains only the part of the Unraid API that the app uses.

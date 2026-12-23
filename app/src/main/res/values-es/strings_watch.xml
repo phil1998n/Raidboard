@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch">Notificaciones</string>
+    <string name="watch_text">Avisos y caídas de Unraid en tu móvil</string>
+    <string name="watch_intro">Raidboard pregunta a tu servidor cada 15 minutos, más o menos, si hay avisos o alertas nuevos. Con el móvil en reposo, Android puede retrasarlo. Nada pasa por otros servidores.</string>
+    <string name="watch_no_server">Conecta primero un servidor.</string>
+    <string name="watch_off">Desactivado</string>
+    <string name="watch_waiting">Aún sin comprobar</string>
+    <string name="watch_checked">Última comprobación: %1$s</string>
+    <string name="watch_offline">Sin respuesta en la última comprobación, %1$s</string>
+    <string name="watch_problem">La última comprobación falló, %1$s. Abre el servidor en la app.</string>
+    <string name="watch_http">Comprobar por http en segundo plano</string>
+    <string name="watch_http_text">Este servidor usa http sin cifrar. En otra red wifi, un dispositivo que se haga pasar por tu servidor podría interceptar la clave de API. Por eso Raidboard solo comprueba en la red conocida. Si está desactivado, por http solo comprueba cuando sales de la app.</string>
+    <string name="watch_blocked">Android bloquea las notificaciones de Raidboard.</string>
+    <string name="watch_open_settings">Abrir los ajustes de Android</string>
+    <string name="watch_test">Enviar una notificación de prueba</string>
+    <string name="watch_test_text">Las notificaciones de Raidboard llegan bien.</string>
+    <string name="watch_faster">¿Lo necesitas al instante?</string>
+    <string name="watch_faster_text">Unraid puede enviar los mensajes por sí mismo, por ejemplo con ntfy y su app. Llegan en segundos, pero pasan por ese servicio.</string>
+    <string name="watch_faster_open">Abrir los ajustes en Unraid</string>
+    <string name="watch_channel_alerts">Alertas</string>
+    <string name="watch_channel_warnings">Avisos</string>
+    <string name="watch_channel_reach">Disponibilidad</string>
+    <string name="watch_hidden">Hay novedades de tu servidor.</string>
+    <plurals name="watch_new">
+        <item quantity="one">%d mensaje nuevo</item>
+        <item quantity="many">%d mensajes nuevos</item>
+        <item quantity="other">%d mensajes nuevos</item>
+    </plurals>
+    <string name="watch_new_text">Toca para verlos todos.</string>
+    <string name="watch_server_offline">%1$s no responde</string>
+    <string name="watch_server_offline_text">Dos comprobaciones seguidas quedaron sin respuesta.</string>
+    <string name="watch_server_online">%1$s vuelve a responder</string>
+    <string name="watch_server_problem">Ya no se puede comprobar %1$s</string>
+    <string name="watch_server_problem_text">Puede que haya cambiado el acceso o el certificado. Abre la app para ver el motivo.</string>
+</resources>

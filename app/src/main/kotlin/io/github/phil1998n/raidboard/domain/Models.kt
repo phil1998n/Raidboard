@@ -63,7 +63,10 @@ data class Disk(
     /** In Unraid eingestellte Grenzwerte. `null`, wenn der Server sie für diese Platte nicht liefert. */
     val warnTemperatureCelsius: Int? = null,
     val criticalTemperatureCelsius: Int? = null,
-)
+) {
+    /** Unraid nennt verschlüsselte Platten etwa `luks:xfs`, auch bei gestopptem Array. */
+    val isEncrypted: Boolean get() = fileSystem?.startsWith("luks:", ignoreCase = true) == true
+}
 
 data class ParityStatus(
     val phase: Phase,
@@ -76,6 +79,42 @@ data class ParityStatus(
     enum class Phase { NEVER_RUN, RUNNING, PAUSED, COMPLETED, CANCELLED, FAILED, UNKNOWN }
 
     val isActive: Boolean get() = phase == Phase.RUNNING || phase == Phase.PAUSED
+}
+
+/** Eine beendete Prüfung aus Unraids Verlauf. */
+data class ParityRun(
+    val date: Instant?,
+    val seconds: Long?,
+    val bytesPerSecond: Long?,
+    val phase: ParityStatus.Phase,
+    val errors: Int?,
+)
+
+data class NetworkInterface(
+    val name: String,
+    val address: String?,
+    val up: Boolean?,
+    val megabitsPerSecond: Int?,
+    val receivedBytes: Long,
+    val sentBytes: Long,
+    /** Uhr des Servers. */
+    val measuredAt: Instant?,
+    /** Selbst aus zwei Ständen berechnet. `null`, bis es zwei gibt. */
+    val receivingPerSecond: Long? = null,
+    val sendingPerSecond: Long? = null,
+)
+
+data class UpsStatus(
+    val name: String,
+    val state: State,
+    /** Rohwert, etwa `ONLINE` oder `ONBATT LOWBATT`. */
+    val rawState: String,
+    val chargePercent: Int?,
+    val runtimeSeconds: Int?,
+    val loadPercent: Int?,
+    val watts: Int?,
+) {
+    enum class State { ONLINE, ON_BATTERY, LOW_BATTERY, REPLACE_BATTERY, DISCONNECTED, UNKNOWN }
 }
 
 data class Share(

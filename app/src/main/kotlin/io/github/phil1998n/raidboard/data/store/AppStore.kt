@@ -12,6 +12,7 @@ import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.SshSettings
 import java.io.File
 import java.io.FileNotFoundException
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,8 @@ data class AppData(
     val rememberedPasswords: Set<String> = emptySet(),
     /** SSH-Zugang je Server. */
     val ssh: Map<String, SshSettings> = emptyMap(),
+    /** Letzte erfolgreiche Suche nach Container-Updates je Server, von diesem Handy aus. */
+    val updatesCheckedAt: Map<String, Instant> = emptyMap(),
 ) {
     val activeServer: Server?
         get() = if (activeServerId == Server.DEMO_ID) Server.demo()
@@ -58,6 +61,7 @@ private data class StoredServer(
     @SerialName("key") val encryptedKey: String,
     @SerialName("password") val encryptedPassword: String? = null,
     val ssh: StoredSsh? = null,
+    val updatesChecked: Long? = null,
 )
 
 @Serializable
@@ -107,7 +111,7 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         // An ein neues Ziel ginge das gemerkte Passwort sonst ohne Rückfrage.
         val trusted = listOfNotNull(previous?.local, previous?.remote)
         val password = previous?.encryptedPassword?.takeIf { listOfNotNull(server.local, server.remote).all { it.store() in trusted } }
-        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, password, previous?.ssh)
+        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, password, previous?.ssh, previous?.updatesChecked)
         val index = old.servers.indexOfFirst { it.id == server.id }
         old.copy(
             servers = if (index < 0) old.servers + entry else old.servers.toMutableList().also { it[index] = entry },
@@ -151,6 +155,10 @@ class AppStore(file: File, private val cipher: SecretCipher) {
             val ssh = StoredSsh(settings.port, settings.hostKey, settings.keyInstalled)
             old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(ssh = ssh) else it })
         }
+    }
+
+    suspend fun setUpdatesChecked(serverId: String, at: Instant) = update { old ->
+        old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(updatesChecked = at.toEpochMilli()) else it })
     }
 
     suspend fun activate(id: String?) = update { it.copy(active = id) }
@@ -201,6 +209,7 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         ssh = servers.associate { server ->
             server.id to (server.ssh?.let { SshSettings(it.port, it.hostKey, it.keyInstalled) } ?: SshSettings())
         },
+        updatesCheckedAt = servers.mapNotNull { server -> server.updatesChecked?.let { server.id to Instant.ofEpochMilli(it) } }.toMap(),
         rememberedPasswords = servers.filter { it.encryptedPassword != null }.map { it.id }.toSet(),
     )
 }

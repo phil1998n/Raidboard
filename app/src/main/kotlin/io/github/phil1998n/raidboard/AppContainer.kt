@@ -21,6 +21,8 @@ import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.store.KeystoreCipher
 import io.github.phil1998n.raidboard.data.store.SecretCipher
 import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.watch.WatchStore
+import io.github.phil1998n.raidboard.watch.Watcher
 import io.github.phil1998n.raidboard.widget.WidgetStore
 import io.github.phil1998n.raidboard.widget.Widgets
 import java.io.File
@@ -69,7 +71,20 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
         return ServerConnection(
             server, scope, isViewOnly, networkGeneration, passwords = store.passwords(server.id),
             terminal = if (server.isDemo) DemoTerminalAccess(isViewOnly) else SshAccess(server, store.sshSettings(server.id), sshKeys, isViewOnly),
+            onUpdatesChecked = { store.setUpdatesChecked(server.id, it) },
         )
+    }
+
+    private val notificationsWish = MutableStateFlow<String?>(null)
+    /** Server, dessen Meldungen nach dem Tipp auf eine Benachrichtigung aufgehen sollen. */
+    val notificationsToOpen: StateFlow<String?> = notificationsWish.asStateFlow()
+
+    fun openNotifications(serverId: String) {
+        notificationsWish.value = serverId
+    }
+
+    fun notificationsOpened() {
+        notificationsWish.value = null
     }
 
     /** Entfernt mit dem Server auch den SSH-Schlüssel dieses Handys. */
@@ -99,6 +114,8 @@ class RaidboardApplication : Application() {
         private set
     lateinit var widgets: Widgets
         private set
+    lateinit var watcher: Watcher
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -107,8 +124,13 @@ class RaidboardApplication : Application() {
         container.watchNetwork(getSystemService(ConnectivityManager::class.java))
         widgets = Widgets(this, container, WidgetStore(File(noBackupFilesDir, "widgets.json")))
         widgets.watch()
+        watcher = Watcher(this, container, WatchStore(File(noBackupFilesDir, "watch.json")))
+        watcher.watch()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStop(owner: LifecycleOwner) = widgets.onAppLeft()
+            override fun onStop(owner: LifecycleOwner) {
+                widgets.onAppLeft()
+                watcher.onAppLeft()
+            }
         })
     }
 

@@ -220,7 +220,7 @@ class GraphQlUnraidApiTest {
     @Test fun stopsAndStartsTheArray() = runBlocking {
         api.run(ServerAction.StopArray)
         assertEquals(ArrayState.STOPPED, api.storage().state)
-        api.run(ServerAction.StartArray)
+        api.run(ServerAction.StartArray())
         assertEquals(ArrayState.STARTED, api.storage().state)
     }
 

@@ -22,13 +22,13 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 
 ## Was die App kann
 
-- **Übersicht:** Zustand des Servers, freier Platz, CPU, Arbeitsspeicher und Temperaturen, auch als Widget für den Startbildschirm
+- **Übersicht:** Zustand des Servers, freier Platz, CPU, Arbeitsspeicher, Temperaturen, Netzwerk und USV. Das Wichtigste auch als Widget für den Startbildschirm
 - **Speicher:** Array, Pools, Freigaben und jede Platte mit Belegung, Temperatur und Lesefehlern. Array starten und
   stoppen, Parität prüfen
-- **Container und VMs:** starten, stoppen und neu starten, Container aktualisieren, Logs lesen, Weboberflächen öffnen
+- **Container und VMs:** starten, stoppen und neu starten, auch mehrere Container auf einmal, Container aktualisieren, Logs lesen, Weboberflächen öffnen
 - **Verwaltung:** Freigaben bearbeiten, Server neu starten oder herunterfahren, SSH-Terminal, dazu Einstellungen, Plugins
   und Apps über Unraids eigene Weboberfläche in der App
-- **Meldungen:** Warnungen von Unraid lesen und archivieren
+- **Meldungen:** Warnungen von Unraid lesen und archivieren, auf Wunsch auch als Benachrichtigung aufs Handy
 - **Sicherheit:** Rückfragen, die den Server nennen, „Nur ansehen“ und App-Sperre mit Fingerabdruck, Gesicht oder Displaysperre
 - **Mehrere Server** und ein Demo-Server mit erfundenen Daten zum Ausprobieren
 

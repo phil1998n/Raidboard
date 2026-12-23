@@ -323,4 +323,26 @@
     <string name="http_advice">Sicherer ist es, in Unraid unter Settings, Management Access SSL/TLS einzuschalten und dann die https-Adresse zu verwenden.</string>
     <string name="http_accept">Trotzdem verbinden</string>
     <string name="privacy_url">https://github.com/phil1998n/Raidboard/blob/main/PRIVACY.md#datenschutzerkl%C3%A4rung-f%C3%BCr-raidboard</string>
+    <string name="updates_checked_at">Zuletzt geprüft: %1$s</string>
+    <string name="update_short">Update</string>
+    <string name="select_several">Mehrere auswählen</string>
+    <string name="select_hint">Tippe Container an und wähle unten eine Aktion</string>
+    <string name="select_end">Auswahl beenden</string>
+    <plurals name="selected">
+        <item quantity="one">%d ausgewählt</item>
+        <item quantity="other">%d ausgewählt</item>
+    </plurals>
+    <plurals name="confirm_batch_restart">
+        <item quantity="one">%d Container neu starten?</item>
+        <item quantity="other">%d Container neu starten?</item>
+    </plurals>
+    <plurals name="confirm_batch_update">
+        <item quantity="one">%d Container aktualisieren?</item>
+        <item quantity="other">%d Container aktualisieren?</item>
+    </plurals>
+    <plurals name="confirm_batch_stop">
+        <item quantity="one">%d Container stoppen?</item>
+        <item quantity="other">%d Container stoppen?</item>
+    </plurals>
+    <string name="batch_done">%1$d von %2$d erledigt. Nicht geklappt: %3$s.</string>
 </resources>

@@ -11,6 +11,7 @@ import io.github.phil1998n.raidboard.data.web.DemoWebAdmin
 import io.github.phil1998n.raidboard.data.web.PasswordStore
 import io.github.phil1998n.raidboard.data.web.WebSession
 import io.github.phil1998n.raidboard.domain.ApiFailure
+import io.github.phil1998n.raidboard.domain.ArrayState
 import io.github.phil1998n.raidboard.domain.ContainerStats
 import io.github.phil1998n.raidboard.domain.Permissions
 import io.github.phil1998n.raidboard.domain.Server
@@ -18,9 +19,13 @@ import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.TerminalAccess
 import io.github.phil1998n.raidboard.domain.UnraidApi
 import io.github.phil1998n.raidboard.domain.WebAdmin
+import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +41,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** [updates]: gefundene Updates nach einer Suche, `null` ohne Suche oder wenn die Zahl nicht zu lesen war. */
-data class ActionResult(val action: ServerAction, val failure: ApiFailure?, val updates: Int? = null)
+data class ActionResult(val action: ServerAction, val failure: ApiFailure?, val updates: Int? = null, val batch: BatchOutcome? = null)
+
+/** [failed] nennt auch, was nach einem Verbindungsabbruch gar nicht erst versucht wurde. */
+data class BatchOutcome(val done: Int, val failed: List<String>, val failure: ApiFailure?)
 
 /** Die Verbindung zum gerade gewählten Server samt Rechten und laufenden Aktionen. */
 class ServerConnection(
@@ -47,6 +55,9 @@ class ServerConnection(
     val api: UnraidApi = if (server.isDemo) DemoUnraidApi() else GraphQlUnraidApi(server, networkGeneration),
     passwords: PasswordStore = PasswordStore.None,
     val terminal: TerminalAccess = DemoTerminalAccess(isViewOnly),
+    /** Merkt sich über den Neustart der App hinaus, wann der Server zuletzt nach Updates gesucht hat. */
+    private val onUpdatesChecked: suspend (Instant) -> Unit = {},
+    private val arrayCheckInterval: Duration = 3.seconds,
 ) {
     /** Verwaltung über die Weboberfläche, mit eigener Anmeldung als root. */
     val web: WebAdmin = if (api is GraphQlUnraidApi) WebSession(api::http, passwords, isViewOnly) else DemoWebAdmin(isViewOnly)
@@ -85,21 +96,66 @@ class ServerConnection(
         throw if (apiFailure is ApiFailure.NoStats) ApiFailure.NoStats(signInHelps) else apiFailure
     }
 
+    /** Startet mehrere Container-Aktionen nacheinander. Jeder Container gilt als beschäftigt, bis er dran war. */
+    private suspend fun runBatch(batch: ServerAction.ContainerBatch): BatchOutcome {
+        // Woran schon eine andere Aktion arbeitet, bleibt außen vor.
+        val before = runningTargets.getAndUpdate { it + batch.containers.map(ServerAction::target) }
+        val (busy, mine) = batch.containers.partition { it.target in before }
+        val waiting = mine.toMutableList()
+        val failed = busy.map { it.name }.toMutableList()
+        var firstFailure: ApiFailure? = null
+        try {
+            while (waiting.isNotEmpty()) {
+                val next = waiting.first()
+                val failure = attempt { api.run(next) }.failureOrNull()
+                waiting.removeAt(0)
+                runningTargets.update { it - next.target }
+                if (failure == null) continue
+                failed += next.name
+                if (firstFailure == null) firstFailure = failure
+                // Ohne sichere Verbindung nicht weitermachen: Was ankam, wäre bei jedem weiteren unklar.
+                if (failure !is ApiFailure.ServerError) break
+            }
+        } finally {
+            runningTargets.update { it - waiting.map(ServerAction::target).toSet() }
+        }
+        failed += waiting.map { it.name }
+        return BatchOutcome(batch.containers.size - failed.size, failed, firstFailure)
+    }
+
+    /** Ein falsches Passwort meldet Unraid nicht als Fehler, das Array bleibt nur stehen. */
+    private suspend fun startEncryptedArray(action: ServerAction.StartArray) {
+        api.run(action)
+        repeat(ARRAY_CHECKS) {
+            delay(arrayCheckInterval)
+            // Fällt die Nachfrage aus, bleibt der angenommene Start stehen, und die Anzeige zeigt den echten Zustand.
+            val state = attempt { api.storage() }.getOrNull()?.state ?: return
+            if (state != ArrayState.STOPPED) return
+        }
+        throw ApiFailure.ArrayStillStopped()
+    }
+
     /** Startet eine Aktion unabhängig vom sichtbaren Bildschirm. Läuft das Ziel schon, passiert nichts. */
     fun run(action: ServerAction) {
         if (action.target in runningTargets.getAndUpdate { it + action.target }) return
         scope.launch {
             var updates: Int? = null
+            var batch: BatchOutcome? = null
             val failure = try {
                 if (isViewOnly() || (action !is ServerAction.PowerAction && permissionState.value?.allows(action) != true)) throw ApiFailure.MissingPermission()
                 when {
-                    action == ServerAction.CheckForUpdates -> updates = checkForUpdates()
+                    action == ServerAction.CheckForUpdates -> {
+                        updates = checkForUpdates()
+                        attempt { onUpdatesChecked(Instant.now()) }
+                    }
+                    action is ServerAction.ContainerBatch -> batch = runBatch(action)
+                    action is ServerAction.StartArray && action.password != null -> startEncryptedArray(action)
                     server.isDemo -> api.run(action)
                     action == ServerAction.RestartServer -> web.reboot()
                     action == ServerAction.ShutDownServer -> web.shutDown()
                     else -> api.run(action)
                 }
-                null
+                batch?.failure
             } catch (e: ApiFailure) {
                 e
             } catch (e: CancellationException) {
@@ -109,7 +165,7 @@ class ServerConnection(
             } finally {
                 runningTargets.update { it - action.target }
             }
-            resultFlow.emit(ActionResult(action, failure, updates))
+            resultFlow.emit(ActionResult(action, failure, updates, batch))
         }
     }
 
@@ -145,5 +201,9 @@ class ServerConnection(
         running.first { it.isEmpty() }
         (web as? WebSession)?.close()
         (api as? GraphQlUnraidApi)?.close()
+    }
+
+    private companion object {
+        const val ARRAY_CHECKS = 5
     }
 }

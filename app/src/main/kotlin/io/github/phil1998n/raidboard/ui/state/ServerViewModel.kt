@@ -11,6 +11,7 @@ import io.github.phil1998n.raidboard.data.ActionResult
 import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.data.api.withRates
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.follow
 import io.github.phil1998n.raidboard.data.poll
@@ -20,6 +21,7 @@ import io.github.phil1998n.raidboard.domain.*
 import java.time.Duration.between
 import java.time.Instant
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -51,6 +53,12 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         // Nach einer Anmeldung als root sofort neu versuchen, dann gibt es den Ersatzweg.
         else connection.web.signedIn.flatMapLatest { follow(ContainerStatsMap(), stream = connection::containerStats, add = ContainerStatsMap::plus) }
     }.state(Section())
+    private val parityHistory = section(5.minutes) { it.api.parityHistory() }
+    private var lastTraffic: Pair<ServerConnection, List<NetworkInterface>>? = null
+    val network = section(10.seconds) { connection ->
+        connection.api.network().withRates(lastTraffic?.takeIf { it.first === connection }?.second).also { lastTraffic = connection to it }
+    }
+    private val ups = section(30.seconds) { it.api.ups() }
     private val vms = section(10.seconds) { it.api.virtualMachines() }
     private val unreadList = section(30.seconds) { it.api.notifications(archived = false) }
     private val archiveList = section(60.seconds) { it.api.notifications(archived = true) }
@@ -74,9 +82,13 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     val overview = combine(system, temperatures, storage, containers, vms) { system, temperatures, storage, containers, vms ->
         OverviewUiState(system, temperatures, storage, containers, vms)
     }.combine(access) { state, access -> state.copy(access = access) }
-        .combine(powerSupported) { state, supported -> state.copy(powerSupported = supported) }.state(OverviewUiState())
+        .combine(powerSupported) { state, supported -> state.copy(powerSupported = supported) }
+        .combine(network) { state, network -> state.copy(network = network) }
+        .combine(ups) { state, ups -> state.copy(ups = ups) }.state(OverviewUiState())
     val storageScreen = combine(storage, shares, access, ::StorageUiState).state(StorageUiState())
-    val docker = combine(containers, containerStats, access, ::DockerUiState).state(DockerUiState())
+    val parityScreen = combine(parityHistory, storage) { history, storage -> ParityUiState(history, storage.data?.parity) }.state(ParityUiState())
+    private val updatesCheckedAt = app.map { data -> data?.activeServer?.let { data.updatesCheckedAt[it.id] } }
+    val docker = combine(containers, containerStats, access, updatesCheckedAt, ::DockerUiState).state(DockerUiState())
     val vmScreen = combine(vms, access, ::VmsUiState).state(VmsUiState())
     val notifications = combine(unreadList, archiveList, access, ::NotificationsUiState).state(NotificationsUiState())
 
@@ -127,9 +139,18 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         if (!action.needsConfirmation) return connection.run(action)
         // Neustart und Herunterfahren beenden dasselbe wie der Array-Stopp.
         val stopsArray = action == ServerAction.StopArray || action is ServerAction.PowerAction
-        val question = Confirmation(action, connection.server.id, connection.server.name, checking = stopsArray)
+        val startsArray = action is ServerAction.StartArray
+        val question = Confirmation(action, connection.server.id, connection.server.name, checking = stopsArray || startsArray)
         pendingConnection = connection
         pending.value = question
+        if (startsArray) viewModelScope.launch {
+            val encrypted = attempt { connection.api.storage() }.getOrNull()?.allDisks?.any { it.isEncrypted } == true
+            val address = (connection.api as? GraphQlUnraidApi)?.answeredBy
+            pending.update { current ->
+                if (current !== question) current
+                else question.copy(checking = false, encryptedDisks = encrypted, unencryptedConnection = address?.isEncrypted == false)
+            }
+        }
         if (stopsArray) viewModelScope.launch {
             val containers = attempt { connection.api.containers() }.getOrNull()
             val vms = attempt { connection.api.virtualMachines() }.getOrNull()
@@ -146,12 +167,17 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun confirm() {
+    /** [arrayPassword] geht nur an den Start des Arrays und wird nirgends aufgehoben. */
+    fun confirm(arrayPassword: String? = null) {
         val question = pending.value ?: return
         val connection = pendingConnection
         dismissConfirmation()
         if (question.checking || connection == null || connection !== container.connection.value) return
-        connection.run(question.action)
+        val action = question.action
+        connection.run(
+            if (action is ServerAction.StartArray && !arrayPassword.isNullOrEmpty()) ServerAction.StartArray(arrayPassword, question.unencryptedConnection)
+            else action,
+        )
     }
 
     fun dismissConfirmation() {

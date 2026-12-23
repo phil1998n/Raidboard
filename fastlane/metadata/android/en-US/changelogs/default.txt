@@ -1,8 +1,7 @@
-First test version of Raidboard.
+New in 1.1:
 
-• Array, disks, shares, containers and VMs at a glance
-• Restart, shut down and use your server over SSH
-• Widget with status and temperatures
-• English, German and Spanish
-
-Please test the connection to your server above all, and report anything that does not work. No server? Use the built-in demo.
+• Phone notifications for warnings, alerts and outages
+• Start, stop or update several containers at once
+• Network, UPS and parity history
+• Start an encrypted array
+• See that the search for updates is running and when it last ran

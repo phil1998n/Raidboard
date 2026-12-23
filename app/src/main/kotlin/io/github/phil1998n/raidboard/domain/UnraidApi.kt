@@ -15,6 +15,14 @@ interface UnraidApi {
     /** `null`, wenn die API-Version das nicht kann, ohne Platten aufzuwecken. */
     suspend fun temperatures(): List<TemperatureReading>?
     suspend fun storage(): StorageStatus
+    /** Neueste Prüfung zuerst. */
+    suspend fun parityHistory(): List<ParityRun>
+
+    /** Nur Anschlüsse des Servers selbst, nicht die von Containern und VMs. */
+    suspend fun network(): List<NetworkInterface>
+
+    /** `null`, wenn keine USV eingerichtet ist oder der Schlüssel sie nicht lesen darf. */
+    suspend fun ups(): UpsStatus?
     suspend fun shares(): List<Share>
     suspend fun containers(): List<Container>
     suspend fun containerLogs(id: String, lines: Int): List<LogLine>
@@ -24,5 +32,7 @@ interface UnraidApi {
     suspend fun virtualMachines(): List<VirtualMachine>
     suspend fun unreadCounts(): NotificationCounts
     suspend fun notifications(archived: Boolean): List<ServerNotification>
+    /** Ungelesene Warnungen und Alarme. */
+    suspend fun alerts(): List<ServerNotification>
     suspend fun run(action: ServerAction)
 }

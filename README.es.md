@@ -22,10 +22,10 @@ Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible 
 
 ## Qué puede hacer
 
-- **Resumen:** estado del servidor, espacio libre, CPU, memoria y temperaturas, también como widget en la pantalla de inicio
+- **Resumen:** estado del servidor, espacio libre, CPU, memoria, temperaturas, red y SAI. Lo más importante también como widget en la pantalla de inicio
 - **Discos:** array, pools, recursos compartidos y cada disco con su uso, temperatura y errores de lectura. Iniciar y
   detener el array, comprobar la paridad
-- **Contenedores y VM:** iniciar, detener y reiniciar, actualizar contenedores, leer registros, abrir interfaces web
+- **Contenedores y VM:** iniciar, detener y reiniciar, también varios contenedores a la vez, actualizar contenedores, leer registros, abrir interfaces web
 - **Gestión:** editar recursos compartidos, reiniciar o apagar el servidor, terminal SSH, y ajustes, plugins y
   aplicaciones a través de la propia interfaz web de Unraid dentro de la app
 - **Avisos:** leer y archivar las advertencias de Unraid

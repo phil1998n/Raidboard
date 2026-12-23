@@ -27,6 +27,10 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     /** Die Verbindung steht, aber es kommt kein Messwert. */
     @Volatile var silentStats = false
     var arrayState = "STARTED"
+    /** Mit Passwort sind die Platten verschlüsselt, und nur dieses startet das Array. */
+    var arrayPassword: String? = null
+    /** Einträge der Abfrage `Alerts`, siehe [notification]. */
+    @Volatile var alerts = emptyList<String>()
     var roles = """["VIEWER"]"""
     var permissions = "[]"
 
@@ -44,6 +48,10 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
                 if (name == "SetArrayState") {
                     val wanted = body.getValue("variables").jsonObject.getValue("state").jsonPrimitive.content
                     arrayState = if (wanted == "STOP") "STOPPED" else "STARTED"
+                }
+                if (name == "StartEncryptedArray") {
+                    // Ein falsches Passwort meldet auch das echte Unraid nicht.
+                    if (body.getValue("variables").jsonObject.getValue("password").jsonPrimitive.content == arrayPassword) arrayState = "STARTED"
                 }
                 return defaults(name)?.let(::data) ?: error("no default for $name", "INTERNAL_SERVER_ERROR")
             }
@@ -65,7 +73,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
         "Temperatures" -> """{"metrics":{"id":"m","temperature":{"id":"t","sensors":[{"id":"s","name":"CPU","type":"CPU_PACKAGE","current":{"value":104,"unit":"FAHRENHEIT","status":"NORMAL"}}]}}}"""
         "Array" -> """{"array":{"id":"a","state":"$arrayState","capacity":{"kilobytes":{"free":"1000","used":"3000","total":"4000"}},
             "parities":[${disk("parity", 0, "PARITY")}],
-            "disks":[${disk("disk1", 1, "DATA")},${disk("disk2", 2, "DATA", temp = "null", spinning = false)},${disk("", 3, "DATA", status = "DISK_NP")}],
+            "disks":[${disk("disk1", 1, "DATA", fsType = if (arrayPassword == null) "xfs" else "luks:xfs")},${disk("disk2", 2, "DATA", temp = "null", spinning = false)},${disk("", 3, "DATA", status = "DISK_NP")}],
             "caches":[],"parityCheckStatus":{"date":null,"duration":null,"speed":"0","status":"RUNNING","errors":null,"progress":41,"correcting":false,"paused":false,"running":true}}}"""
         "Shares" -> """{"shares":[{"id":"s1","name":"media","free":1000,"used":3000,"size":0,"cache":true,"comment":"Filme"}]}"""
         "TemperatureLimits" -> """{"display":{"id":"d","hot":45,"max":55}}"""
@@ -73,6 +81,17 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
             {"id":"c1","names":["/web"],"image":"nginx","state":"RUNNING","status":"Up","autoStart":true,"iconUrl":null,"webUiUrl":"javascript:alert(1)","isUpdateAvailable":true,"ports":[{"ip":"0.0.0.0","privatePort":80,"publicPort":8080,"type":"TCP"}]},
             {"id":"c2","names":["/Alpha"],"image":"db","state":"EXITED","status":"Exited","autoStart":false,"iconUrl":null,"webUiUrl":null,"isUpdateAvailable":null,"ports":[]}]}}"""
         "VirtualMachines" -> """{"vms":{"id":"v","domains":[{"id":"vm1","name":"HA","state":"RUNNING"}]}}"""
+        "StartEncryptedArray" -> """{"array":{"setState":{"id":"a","state":"$arrayState"}}}"""
+        "ParityHistory" -> """{"parityHistory":[
+            {"date":"2026-12-01T03:00:00.000Z","duration":50400,"speed":"138.9 MB/s","status":"COMPLETED","errors":0},
+            {"date":"2026-11-01T03:00:00.000Z","duration":3600,"speed":"150000000","status":"CANCELLED","errors":2},
+            {"date":null,"duration":0,"speed":"0","status":"COMPLETED","errors":0}]}"""
+        "Network" -> """{"info":{"id":"i","networkInterfaces":[{"id":"e","name":"eth0","speed":2500,"ipAddress":""},{"id":"b","name":"br0","speed":-1,"ipAddress":"192.168.1.10"}]},
+            "metrics":{"id":"m","network":[${traffic("eth0")},${traffic("br0")},${traffic("vethab12")},${traffic("docker0")}]}}"""
+        "Ups" -> """{"upsDevices":[]}"""
+        "Alerts" -> """{"notifications":{"id":"n","alerts":[],"warnings":[${alerts.joinToString()}]}}"""
+        "ContainerStart" -> """{"docker":{"start":{"id":"c2"}}}"""
+        "ContainerStop" -> """{"docker":{"stop":{"id":"c1"}}}"""
         "SetArrayState" -> """{"array":{"setState":{"id":"a","state":"$arrayState"}}}"""
         "CheckForUpdates" -> """{"refreshDockerDigests":true}"""
         "ContainerRestart" -> """{"docker":{"restart":{"id":"c1"}}}"""
@@ -110,7 +129,13 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
         fun json(body: String, status: Int = 200) =
             MockResponse.Builder().code(status).addHeader("Content-Type", "application/json").body(body).build()
 
-        fun disk(name: String, idx: Int, type: String, status: String = "DISK_OK", temp: String = "35", spinning: Boolean = true) =
-            """{"__typename":"ArrayDisk","id":"$name$idx","idx":$idx,"name":"$name","device":"sd$idx","size":"4000","status":"$status","rotational":true,"temp":$temp,"numErrors":0,"fsSize":4000,"fsFree":1000,"fsUsed":3000,"type":"$type","fsType":"xfs","comment":"","color":"GREEN_ON","isSpinning":$spinning}"""
+        fun notification(id: String, at: String, subject: String = "Disk 3 is hot", importance: String = "WARNING") =
+            """{"__typename":"Notification","id":"$id","title":"Temperature","subject":"$subject","description":"49 C","importance":"$importance","type":"UNREAD","timestamp":"$at"}"""
+
+        private fun traffic(name: String) =
+            """{"id":"$name","name":"$name","operstate":"up","bytesReceived":"5000","bytesSent":"1000","lastUpdated":"2026-12-23T10:00:00.000Z"}"""
+
+        fun disk(name: String, idx: Int, type: String, status: String = "DISK_OK", temp: String = "35", spinning: Boolean = true, fsType: String = "xfs") =
+            """{"__typename":"ArrayDisk","id":"$name$idx","idx":$idx,"name":"$name","device":"sd$idx","size":"4000","status":"$status","rotational":true,"temp":$temp,"numErrors":0,"fsSize":4000,"fsFree":1000,"fsUsed":3000,"type":"$type","fsType":"$fsType","comment":"","color":"GREEN_ON","isSpinning":$spinning}"""
     }
 }

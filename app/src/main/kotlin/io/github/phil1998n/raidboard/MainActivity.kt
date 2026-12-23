@@ -4,6 +4,7 @@
 
 package io.github.phil1998n.raidboard
 
+import android.Manifest
 import android.app.KeyguardManager
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
@@ -13,9 +14,11 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.material3.Surface
@@ -25,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
@@ -33,6 +37,7 @@ import io.github.phil1998n.raidboard.ui.navigation.Platform
 import io.github.phil1998n.raidboard.ui.navigation.RaidboardApp
 import io.github.phil1998n.raidboard.ui.screens.lock.LockScreen
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
+import io.github.phil1998n.raidboard.watch.Watcher
 import io.github.phil1998n.raidboard.widget.ServerWidget
 
 /** Beim Drehen bleibt die App entsperrt, nach einem Neustart des Prozesses nicht. */
@@ -134,6 +139,26 @@ class MainActivity : FragmentActivity(), Platform {
 
     override fun addWidget() {
         AppWidgetManager.getInstance(this)?.requestPinAppWidget(ComponentName(this, ServerWidget::class.java), null, null)
+    }
+
+    override val watcher: Watcher get() = (application as RaidboardApplication).watcher
+
+    // Vor Android 13 gibt es die Berechtigung nicht, dann antwortet Android sofort mit „erlaubt“.
+    private var onNotificationsAnswered: () -> Unit = {}
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { onNotificationsAnswered() }
+
+    override val notificationsAllowed: Boolean get() = NotificationManagerCompat.from(this).areNotificationsEnabled()
+
+    override fun askForNotifications(onAnswered: () -> Unit) {
+        if (notificationsAllowed || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return onAnswered()
+        onNotificationsAnswered = onAnswered
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    override fun openNotificationSettings() = try {
+        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+    } catch (_: ActivityNotFoundException) {
+        // Manche Geräte haben diese Seite nicht.
     }
 
     override val lockAvailable: Boolean

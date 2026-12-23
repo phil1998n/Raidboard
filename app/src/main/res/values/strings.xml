@@ -324,4 +324,26 @@
     <string name="http_advice">It is safer to turn on SSL/TLS in Unraid under Settings, Management Access, and then use the https address.</string>
     <string name="http_accept">Connect anyway</string>
     <string name="privacy_url">https://github.com/phil1998n/Raidboard/blob/main/PRIVACY.md</string>
+    <string name="updates_checked_at">Last checked: %1$s</string>
+    <string name="update_short">Update</string>
+    <string name="select_several">Select several</string>
+    <string name="select_hint">Tap containers, then choose an action below</string>
+    <string name="select_end">End selection</string>
+    <plurals name="selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="confirm_batch_restart">
+        <item quantity="one">Restart %d container?</item>
+        <item quantity="other">Restart %d containers?</item>
+    </plurals>
+    <plurals name="confirm_batch_update">
+        <item quantity="one">Update %d container?</item>
+        <item quantity="other">Update %d containers?</item>
+    </plurals>
+    <plurals name="confirm_batch_stop">
+        <item quantity="one">Stop %d container?</item>
+        <item quantity="other">Stop %d containers?</item>
+    </plurals>
+    <string name="batch_done">%1$d of %2$d done. Not done: %3$s.</string>
 </resources>
