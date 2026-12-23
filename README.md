@@ -7,13 +7,42 @@ English · [Deutsch](README.de.md) · [Español](README.es.md)
 Android app for Unraid® servers: storage, shares, Docker containers, virtual machines, settings, terminal and notifications.
 Free, open source, no account, no tracking. The app speaks English, German and Spanish.
 
-> Early development, tested so far with Unraid 7.4.1. Raidboard is an independent project and is not
-> made or endorsed by Lime Technology, Inc. Unraid® is a registered trademark of Lime Technology, Inc.
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
+
+<p>
+<img src="docs/screenshots/en/overview.webp" width="24%" alt="Overview">
+<img src="docs/screenshots/en/storage.webp" width="24%" alt="Storage">
+<img src="docs/screenshots/en/containers.webp" width="24%" alt="Containers">
+<img src="docs/screenshots/en/manage.webp" width="24%" alt="Manage">
+</p>
+
+## What it does
+
+- **Overview:** server status, free space, CPU, memory and temperatures, also as a home screen widget
+- **Storage:** array, pools, shares and every disk with usage, temperature and read errors. Start and stop the array, check parity
+- **Containers and VMs:** start, stop and restart, update containers, read logs, open web interfaces
+- **Manage:** edit shares, restart or shut down the server, SSH terminal, and settings, plugins and apps through Unraid's
+  own web interface inside the app
+- **Notifications:** read and archive Unraid's warnings
+- **Safety:** confirmations that name the server, view-only mode, app lock with fingerprint, face or screen lock
+- **Several servers**, and a demo server with made-up data for trying it out
+
+**Tested:** Raidboard runs on a real phone with a real server (Unraid 7.4.1). Saving shares, the SSH terminal, Unraid's web
+interface inside the app, stopping the array, restart and shutdown have so far been tested against simulated servers only.
+
+Raidboard is an independent project and is not made or endorsed by Lime Technology, Inc. Unraid® is a registered trademark
+of Lime Technology, Inc.
 
 ## Requirements
 
 - Android 8 or newer
 - Unraid 7.2 or newer (the official GraphQL API is built in from there)
+
+## Installation
+
+Download the APK from the [releases](https://github.com/phil1998n/Raidboard/releases) and open it on your phone. A
+Google Play version is in preparation. The two are signed with different keys: to switch, uninstall the app first and set
+up your servers again.
 
 ## How it connects
 
@@ -32,6 +61,15 @@ the WebGUI, which creates a separate API key for the app, or paste a key yoursel
 - For access away from home use Tailscale or WireGuard. Do not expose your server to the internet.
 - Sleeping disks stay asleep: the app only uses queries that do not spin them up.
 
+## Built with
+
+- [Kotlin](https://kotlinlang.org), [Jetpack Compose](https://developer.android.com/compose) and Material 3 for the interface
+- [Apollo Kotlin](https://github.com/apollographql/apollo-kotlin) for the official Unraid GraphQL API,
+  [OkHttp](https://square.github.io/okhttp/) for the connections
+- [JSch](https://github.com/mwiede/jsch) for SSH, [ConnectBot termlib](https://github.com/connectbot/termlib) for the terminal
+- Android Keystore for API keys, passwords and the SSH key
+- Tests with JUnit, Robolectric, MockWebServer and Apache MINA SSHD, on every pull request also on emulators with Android 8 and 16
+
 ## Building
 
 JDK 21 and the Android SDK are required.
@@ -46,7 +84,7 @@ JDK 21 and the Android SDK are required.
 | Package | Content |
 | --- | --- |
 | `domain` | Models, actions, permissions, error types, `UnraidApi` |
-| `data` | API access, certificates, WebGUI approval, storage, polling, demo server |
+| `data` | API access, web interface sign-in, SSH, certificates, WebGUI approval, storage, polling, demo server |
 | `ui.state` | ViewModels and screen states |
 | `ui.screens` | Stateless screens |
 | `ui.components`, `ui.theme` | Shared building blocks and theme |
@@ -62,12 +100,14 @@ JDK 21 and the Android SDK are required.
 
 License texts are in `licenses/` and in the app under Settings, Licenses.
 
+## Support
+
+Raidboard is free and has no ads. If you like it, you can buy me a coffee on **[Ko-fi](https://ko-fi.com/phil1998n)**.
+It is voluntary and unlocks nothing: every feature is free.
+
 ## Credits
 
 Idea and development: **Philipp Niebler** ([phil1998n](https://github.com/phil1998n))
-
-If you like Raidboard, you can support its development on [Ko-fi](https://ko-fi.com/phil1998n). It is voluntary
-and unlocks nothing: every feature is free.
 
 ## License
 

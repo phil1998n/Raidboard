@@ -8,13 +8,45 @@ App de Android para servidores Unraid®: almacenamiento, recursos compartidos, c
 ajustes, terminal y avisos.
 Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible en español, inglés y alemán.
 
-> En fase inicial de desarrollo, probada hasta ahora con Unraid 7.4.1. Raidboard es un proyecto independiente. No lo
-> desarrolla ni lo respalda Lime Technology, Inc. Unraid® es una marca registrada de Lime Technology, Inc.
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-apoyar-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
+
+<p>
+<img src="docs/screenshots/es/overview.webp" width="24%" alt="Resumen">
+<img src="docs/screenshots/es/storage.webp" width="24%" alt="Discos">
+<img src="docs/screenshots/es/containers.webp" width="24%" alt="Contenedores">
+<img src="docs/screenshots/es/manage.webp" width="24%" alt="Gestión">
+</p>
+
+## Qué puede hacer
+
+- **Resumen:** estado del servidor, espacio libre, CPU, memoria y temperaturas, también como widget en la pantalla de inicio
+- **Discos:** array, pools, recursos compartidos y cada disco con su uso, temperatura y errores de lectura. Iniciar y
+  detener el array, comprobar la paridad
+- **Contenedores y VM:** iniciar, detener y reiniciar, actualizar contenedores, leer registros, abrir interfaces web
+- **Gestión:** editar recursos compartidos, reiniciar o apagar el servidor, terminal SSH, y ajustes, plugins y
+  aplicaciones a través de la propia interfaz web de Unraid dentro de la app
+- **Avisos:** leer y archivar las advertencias de Unraid
+- **Seguridad:** confirmaciones que indican el servidor, modo «Solo ver» y bloqueo de la app con huella, rostro o bloqueo de
+  pantalla
+- **Varios servidores** y un servidor de demostración con datos inventados para probar
+
+**Probado:** Raidboard funciona en un teléfono real con un servidor real (Unraid 7.4.1). Guardar recursos compartidos, el
+terminal SSH, la interfaz web de Unraid dentro de la app, detener el array, reiniciar y apagar solo se han probado hasta
+ahora con servidores simulados.
+
+Raidboard es un proyecto independiente. No lo desarrolla ni lo respalda Lime Technology, Inc. Unraid® es una marca
+registrada de Lime Technology, Inc.
 
 ## Requisitos
 
 - Android 8 o posterior
 - Unraid 7.2 o posterior (a partir de esa versión incluye la API GraphQL oficial)
+
+## Instalación
+
+Descarga el APK desde las [versiones publicadas](https://github.com/phil1998n/Raidboard/releases) y ábrelo en tu teléfono.
+Se está preparando una versión para Google Play. Las dos están firmadas con claves distintas: para cambiar de una a otra,
+desinstala primero la app y vuelve a configurar tus servidores.
 
 ## Cómo se conecta
 
@@ -35,6 +67,16 @@ en la WebGUI, que crea una clave de API propia para la app, o pegar tú mismo un
 
 Más información en la [política de privacidad](PRIVACY.md#política-de-privacidad-de-raidboard) y en
 [SECURITY.md](SECURITY.md) (en inglés).
+
+## Tecnología utilizada
+
+- [Kotlin](https://kotlinlang.org), [Jetpack Compose](https://developer.android.com/compose) y Material 3 para la interfaz
+- [Apollo Kotlin](https://github.com/apollographql/apollo-kotlin) para la API GraphQL oficial de Unraid,
+  [OkHttp](https://square.github.io/okhttp/) para las conexiones
+- [JSch](https://github.com/mwiede/jsch) para SSH, [ConnectBot termlib](https://github.com/connectbot/termlib) para el terminal
+- Android Keystore para las claves de API, las contraseñas y la clave SSH
+- Pruebas con JUnit, Robolectric, MockWebServer y Apache MINA SSHD, en cada pull request también en
+  emuladores con Android 8 y 16
 
 ## Compilar
 
@@ -57,12 +99,14 @@ La estructura del código se explica en la [versión en inglés](README.md#struc
 
 Los textos de las licencias están en `licenses/` y en la app, en Ajustes, Licencias.
 
+## Apoyar el proyecto
+
+Raidboard es gratuito y no tiene publicidad. Si te gusta, puedes invitarme a un café en
+**[Ko-fi](https://ko-fi.com/phil1998n)**. Es voluntario y no desbloquea nada: todas las funciones son gratuitas.
+
 ## Créditos
 
 Idea y desarrollo: **Philipp Niebler** ([phil1998n](https://github.com/phil1998n))
-
-Si te gusta Raidboard, puedes apoyar su desarrollo en [Ko-fi](https://ko-fi.com/phil1998n). Es voluntario y no
-desbloquea nada: todas las funciones son gratuitas.
 
 ## Licencia
 
