@@ -33,7 +33,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     init {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                if (request.headers["Upgrade"] != null) return statsSocket()
+                if (request.headers["Upgrade"] != null) return if (request.url.encodedPath == "/graphql") statsSocket() else web.channel(request)
                 if (request.url.encodedPath != "/graphql") return web.answer(request)
                 keysSeen += request.headers["x-api-key"]
                 val body = Json.parseToJsonElement(request.body!!.utf8()).jsonObject

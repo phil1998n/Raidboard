@@ -47,7 +47,8 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     private val containers = section(10.seconds) { it.api.containers() }
     private val containerStats: StateFlow<Section<ContainerStatsMap>> = container.connection.flatMapLatest { connection ->
         if (connection == null) flowOf(Section())
-        else follow(ContainerStatsMap(), stream = connection.api::containerStats, add = ContainerStatsMap::plus)
+        // Nach einer Anmeldung als root sofort neu versuchen, dann gibt es den Ersatzweg.
+        else connection.web.signedIn.flatMapLatest { follow(ContainerStatsMap(), stream = connection::containerStats, add = ContainerStatsMap::plus) }
     }.state(Section())
     private val vms = section(10.seconds) { it.api.virtualMachines() }
     private val unreadList = section(30.seconds) { it.api.notifications(archived = false) }

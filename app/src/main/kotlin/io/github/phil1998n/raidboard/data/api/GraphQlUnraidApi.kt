@@ -59,7 +59,7 @@ class GraphQlUnraidApi(
     /** Zählt bei jedem Netzwechsel hoch. Danach kann unter derselben Adresse ein anderes Gerät stehen. */
     private val networkGeneration: () -> Int = { 0 },
     /** Unraid meldet sonst zweimal je Sekunde. */
-    private val statsTimeout: Duration = 15.seconds,
+    private val statsTimeout: Duration = 10.seconds,
 ) : UnraidApi {
     private class Endpoint(val http: ServerHttpClient, val queries: ApolloClient, val actions: ApolloClient) {
         val checking = Mutex()

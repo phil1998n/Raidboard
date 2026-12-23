@@ -11,6 +11,7 @@ import io.github.phil1998n.raidboard.data.web.DemoWebAdmin
 import io.github.phil1998n.raidboard.data.web.PasswordStore
 import io.github.phil1998n.raidboard.data.web.WebSession
 import io.github.phil1998n.raidboard.domain.ApiFailure
+import io.github.phil1998n.raidboard.domain.ContainerStats
 import io.github.phil1998n.raidboard.domain.Permissions
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
@@ -20,12 +21,15 @@ import io.github.phil1998n.raidboard.domain.WebAdmin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
@@ -57,6 +61,27 @@ class ServerConnection(
 
     suspend fun refreshPermissions() {
         permissionState.value = api.permissions()
+    }
+
+    /** Die API blieb zuletzt stumm. Dann nicht bei jedem Öffnen wieder erst auf sie warten. */
+    @Volatile private var statsFromWeb = false
+
+    /** Auslastung der Container von der API oder, wenn die nichts schickt, aus der Weboberfläche. */
+    fun containerStats(): Flow<Pair<String, ContainerStats>> {
+        if (server.isDemo) return api.containerStats()
+        if (statsFromWeb) return webStats(ApiFailure.NoStats())
+        return api.containerStats().catch { failure ->
+            if (failure !is ApiFailure) throw failure
+            statsFromWeb = failure is ApiFailure.NoStats
+            emitAll(webStats(failure))
+        }
+    }
+
+    private fun webStats(apiFailure: ApiFailure) = web.containerStats().catch { failure ->
+        if (failure !is ApiFailure) throw failure
+        statsFromWeb = false
+        val signInHelps = failure is ApiFailure.SignInRequired || failure is ApiFailure.PasswordRejected
+        throw if (apiFailure is ApiFailure.NoStats) ApiFailure.NoStats(signInHelps) else apiFailure
     }
 
     /** Startet eine Aktion unabhängig vom sichtbaren Bildschirm. Läuft das Ziel schon, passiert nichts. */

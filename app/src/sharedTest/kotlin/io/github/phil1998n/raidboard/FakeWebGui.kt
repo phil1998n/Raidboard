@@ -10,6 +10,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.JsonPrimitive
 import mockwebserver3.MockResponse
 import mockwebserver3.RecordedRequest
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 
 /**
  * Weboberfläche des nachgestellten Servers. Verhält sich wie .login.php, local_prepend.php, ShareData.php und
@@ -27,6 +30,7 @@ class FakeWebGui {
     val exports = ConcurrentHashMap<String, Map<String, String>>()
     @Volatile var failedSignIns = 0
     @Volatile var session: String? = null
+    @Volatile var measuring = false
     @Volatile var ignoresChanges = false
     /** Ersetzt die Antwort auf eine Änderung, etwa durch einen Verbindungsabbruch. */
     @Volatile var changeAnswer: (() -> MockResponse)? = null
@@ -51,11 +55,23 @@ class FakeWebGui {
         if ("Mozilla" in request.headers["User-Agent"].orEmpty()) pagesInWebView += path
         val name = request.url.queryParameter("name").orEmpty()
         return when (path) {
+            "/Docker" -> html("").also { measuring = true }
             "/logout" -> redirect("/login").also { session = null }
             "/webGui/include/ShareData.php" -> FakeUnraid.json(json(shares[name]))
             "/webGui/include/ProtocolData.php" -> FakeUnraid.json(json(exports[name]))
             else -> html("<h1>Unraid $path</h1><script>var csrf_token = \"$token\";</script>")
         }
+    }
+
+    /** Kanal der Docker-Seite. Zuerst kommt die gespeicherte alte Nachricht, frische erst, wenn die Seite geladen wurde. */
+    fun channel(request: RecordedRequest): MockResponse {
+        if (session == null || request.headers["Cookie"] != "unraid_test=$session" || request.url.encodedPath != "/sub/dockerload") return redirect("/login")
+        return MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                webSocket.send("c1;99.00%;9GiB / 10GiB\n")
+                if (measuring) webSocket.send("Error response from daemon\nc1;12.50%;1.5GiB / 6GiB\n")
+            }
+        }).build()
     }
 
     private fun signIn(fields: Map<String, String>): MockResponse {

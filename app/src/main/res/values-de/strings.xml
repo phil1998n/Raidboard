@@ -57,6 +57,7 @@
     <string name="fail_unsupported">Die API-Version auf dem Server unterstützt das nicht.</string>
     <string name="fail_rate_limited">Zu viele Anfragen. Der Server macht kurz Pause.</string>
     <string name="fail_no_stats">Unraid sendet keine Auslastungswerte. Vermutlich hängt der API-Dienst. Meist hilft „unraid-api restart“ im Unraid-Terminal.</string>
+    <string name="fail_no_stats_sign_in">Die API von Unraid sendet keine Auslastungswerte. Nach der Anmeldung als root holt Raidboard sie aus der Weboberfläche.</string>
     <string name="fail_outcome_unknown">Die Verbindung ist abgerissen. Die Aktion wurde vielleicht trotzdem ausgeführt, prüfe den Status.</string>
     <string name="fail_app">Das ist ein Fehler in Raidboard, dein Server ist nicht schuld. Melde ihn bitte mit diesem Text: %1$s</string>
     <string name="fail_server">Der Server meldet einen Fehler: %1$s</string>

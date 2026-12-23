@@ -7,6 +7,7 @@ package io.github.phil1998n.raidboard.data.web
 import io.github.phil1998n.raidboard.domain.Allocation
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.BrowserSession
+import io.github.phil1998n.raidboard.domain.ContainerStats
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.ShareExport
@@ -15,6 +16,7 @@ import io.github.phil1998n.raidboard.domain.WebAdmin
 import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** Verwaltung des Demo-Servers. Ändert nur Werte im Speicher. */
 class DemoWebAdmin(private val isViewOnly: () -> Boolean = { false }) : WebAdmin {
@@ -57,6 +59,7 @@ class DemoWebAdmin(private val isViewOnly: () -> Boolean = { false }) : WebAdmin
 
     /** Hinter der Demo steht keine Weboberfläche. */
     override suspend fun browserSession(): BrowserSession = throw ApiFailure.Unsupported("demo")
+    override fun containerStats() = emptyFlow<Pair<String, ContainerStats>>()
     override suspend fun download(url: String, target: OutputStream) = throw ApiFailure.Unsupported("demo")
 
     private fun control() {

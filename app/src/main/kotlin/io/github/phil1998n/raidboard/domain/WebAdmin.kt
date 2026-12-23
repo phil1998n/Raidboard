@@ -5,6 +5,7 @@
 package io.github.phil1998n.raidboard.domain
 
 import java.io.OutputStream
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -46,6 +47,12 @@ interface WebAdmin {
 
     /** Angemeldete Sitzung für die eingebettete Weboberfläche. */
     suspend fun browserSession(): BrowserSession
+
+    /**
+     * Auslastung der laufenden Container, wie sie die Docker-Seite zeigt. Ersatz für den Datenstrom der API.
+     * Wirft [ApiFailure.NoStats], wenn keine Werte kommen.
+     */
+    fun containerStats(): Flow<Pair<String, ContainerStats>>
 
     /** Lädt eine Datei des Servers mit der angemeldeten Sitzung, etwa die Diagnose. */
     suspend fun download(url: String, target: OutputStream)

@@ -4,12 +4,14 @@
 
 package io.github.phil1998n.raidboard.data.web
 
+import io.github.phil1998n.raidboard.data.api.parseMemoryUsage
 import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerUrl
 import io.github.phil1998n.raidboard.data.net.failureForStatus
 import io.github.phil1998n.raidboard.data.net.toFailure
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.BrowserSession
+import io.github.phil1998n.raidboard.domain.ContainerStats
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.ShareExport
 import io.github.phil1998n.raidboard.domain.ShareSettings
@@ -17,12 +19,26 @@ import io.github.phil1998n.raidboard.domain.WebAdmin
 import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.timeout
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -35,6 +51,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 
 /** Wo ein gemerktes root-Passwort liegt. */
 interface PasswordStore {
@@ -55,6 +73,7 @@ class WebSession(
     private val connect: suspend () -> ServerHttpClient,
     private val passwords: PasswordStore = PasswordStore.None,
     private val isViewOnly: () -> Boolean = { false },
+    private val statsTimeout: Duration = 20.seconds,
 ) : WebAdmin {
     private class Page(val status: Int, val body: String)
 
@@ -121,6 +140,37 @@ class WebSession(
         } catch (e: IOException) {
             throw http.toFailure(e, false)
         }
+    }
+
+    @OptIn(FlowPreview::class)
+    override fun containerStats(): Flow<Pair<String, ContainerStats>> = flow {
+        requireControl()
+        val http = signedInHttp()
+        // Erst der Abruf der Docker-Seite startet auf dem Server die Messung. Sie endet von selbst, wenn niemand mehr zuhört.
+        get(http, "${http.address.url}/Docker".toHttpUrl())
+        // Die erste Nachricht ist die zuletzt gespeicherte und kann Stunden alt sein.
+        emitAll(messages(http, "dockerload").drop(1))
+    }.timeout(statsTimeout).catch { throw if (it is TimeoutCancellationException) ApiFailure.NoStats() else it }
+        .transform { message -> message.lineSequence().mapNotNull(::parseDockerLoad).forEach { emit(it) } }
+        .flowOn(Dispatchers.IO)
+
+    /** Nachrichten eines Kanals, über den die Weboberfläche ihre Seiten aktuell hält. */
+    private fun messages(http: ServerHttpClient, channel: String): Flow<String> = callbackFlow {
+        val request = Request.Builder().url("${http.address.url}/sub/$channel").header("Cookie", cookies[http.address.url].orEmpty()).build()
+        val socket = http.queries.newWebSocket(request, object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                trySend(text)
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                close(ApiFailure.Unreachable())
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                close((t as? IOException)?.let { http.toFailure(it, isAction = false) } ?: ApiFailure.Unreachable())
+            }
+        })
+        awaitClose { socket.cancel() }
     }
 
     override suspend fun reboot() = power("reboot")
@@ -269,4 +319,13 @@ class WebSession(
         const val CONFIRM_ATTEMPTS = 6
         val TOKEN = Regex("""csrf_token\s*=\s*["']([0-9A-Za-z]+)["']""")
     }
+}
+
+/** Eine Zeile wie `0123456789ab;7.50%;1.5GiB / 62.7GiB`. `null` bei allem anderen, etwa einer Fehlermeldung von Docker. */
+internal fun parseDockerLoad(line: String): Pair<String, ContainerStats>? {
+    val (id, cpu, memory) = line.trim().split(';').takeIf { it.size == 3 } ?: return null
+    val percent = cpu.removeSuffix("%").toDoubleOrNull() ?: return null
+    val used = parseMemoryUsage(memory.substringBefore('/')) ?: return null
+    val limit = parseMemoryUsage(memory.substringAfter('/', ""))?.takeIf { it > 0 }
+    return id to ContainerStats(percent, used, if (limit == null) 0.0 else used * 100.0 / limit)
 }

@@ -181,6 +181,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                                 onLog = { nav.navigate(LogRoute(route.id, route.name)) },
                                 onTerminal = { kind -> nav.navigate(TerminalRoute(kind, route.name)) },
                                 onEdit = { nav.navigate(WebUiRoute(AdminPages.containerPath(route.name), route.name)) },
+                                onSignIn = { settingUpAccess = true },
                                 onBack = onBack,
                                 onRetry = viewModel::refresh,
                             ),

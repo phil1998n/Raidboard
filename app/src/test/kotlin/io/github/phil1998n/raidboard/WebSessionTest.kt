@@ -5,6 +5,7 @@
 package io.github.phil1998n.raidboard
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.net.sha256
 import io.github.phil1998n.raidboard.data.web.PasswordStore
@@ -13,7 +14,10 @@ import io.github.phil1998n.raidboard.data.web.toForm
 import io.github.phil1998n.raidboard.data.web.toShareSettings
 import io.github.phil1998n.raidboard.domain.*
 import io.github.phil1998n.raidboard.domain.ShareSettings.Secondary
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.SocketEffect
 import okhttp3.tls.HandshakeCertificates
@@ -209,5 +213,23 @@ class WebSessionTest {
             val form = read.toForm(isNew = false)
             assertEquals(stored, Triple(form["shareUseCache"], form["shareCachePool"], form["shareCachePool2"]))
         }
+    }
+
+    @Test fun usageComesFromTheWebInterfaceWhenTheApiIsSilent() = runBlocking {
+        unraid.silentStats = true
+        val server = Server("s", "Tower", ServerAddress(unraid.url, certificate.certificate.sha256()), apiKey = "secret-key")
+        val api = GraphQlUnraidApi(server, statsTimeout = 500.milliseconds)
+        val connection = ServerConnection(server, this, { viewOnly }, api = api)
+        suspend fun failure() = runCatching { connection.containerStats().first() }.exceptionOrNull() as ApiFailure.NoStats
+        assertTrue(failure().signInHelps)
+
+        connection.web.signIn(web.password, remember = false)
+        repeat(2) {
+            // Weder der alte gespeicherte Wert noch die Fehlerzeile von Docker darf auftauchen.
+            assertEquals("c1" to ContainerStats(12.5, 1_610_612_736, 25.0), withTimeout(10_000) { connection.containerStats().first() })
+        }
+        viewOnly = true
+        assertFalse(failure().signInHelps)
+        api.close()
     }
 }

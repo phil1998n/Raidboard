@@ -219,6 +219,7 @@ class ContainerActions(
     val onLog: () -> Unit,
     val onTerminal: (TerminalTarget.Kind) -> Unit,
     val onEdit: () -> Unit,
+    val onSignIn: () -> Unit,
     val onBack: () -> Unit,
     val onRetry: () -> Unit,
 )
@@ -274,7 +275,7 @@ private fun ContainerDetails(container: Container, state: ContainerUiState, acti
         }
         ControlButton(R.drawable.ic_terminal_window, stringResource(R.string.log), true, Modifier.weight(1f), actions.onLog)
     }
-    if (container.state == ContainerState.RUNNING) UsageCard(container, state.stats)
+    if (container.state == ContainerState.RUNNING) UsageCard(container, state.stats, actions.onSignIn)
     if (container.webUiUrl != null && container.state == ContainerState.RUNNING) {
         PillButton(stringResource(R.string.open_webui), { actions.onOpenWebUi(container.webUiUrl) }, icon = R.drawable.ic_globe)
     }
@@ -320,7 +321,7 @@ private fun ControlButton(icon: Int, label: String, enabled: Boolean, modifier: 
 }
 
 @Composable
-private fun UsageCard(container: Container, section: Section<ContainerStatsMap>) {
+private fun UsageCard(container: Container, section: Section<ContainerStatsMap>, onSignIn: () -> Unit) {
     val stats = section.data?.get(container)
     // Die Werte treffen Container für Container ein.
     val unknown = if (section.failure == null) "…" else stringResource(R.string.unknown)
@@ -333,6 +334,9 @@ private fun UsageCard(container: Container, section: Section<ContainerStatsMap>)
         }
         if (section.isStale) Muted(stringResource(R.string.stale_since, timeText(section.updatedAt)), color = Raid.colors.warning)
         section.failure?.let { Muted(it.text(LocalContext.current)) }
+        if ((section.failure as? ApiFailure.NoStats)?.signInHelps == true) {
+            PillButton(stringResource(R.string.sign_in), onSignIn, Modifier.padding(top = 12.dp), icon = R.drawable.ic_key)
+        }
     }
 }
 

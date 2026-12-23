@@ -31,7 +31,8 @@ fun CreditsScreen(onProject: () -> Unit, onLicenses: () -> Unit, onBack: () -> U
                 Muted(stringResource(R.string.credits_role))
                 Text(stringResource(R.string.credits_author), style = MaterialTheme.typography.headlineMedium)
             }
-            LinkRow(R.drawable.ic_code, R.string.credits_project, R.string.credits_project_text, R.drawable.ic_arrow_square_out, onProject)
+            PillButton(stringResource(R.string.credits_project), onProject, icon = R.drawable.ic_arrow_square_out)
+            Muted(stringResource(R.string.credits_project_text))
         }
     }
     block("license") {
