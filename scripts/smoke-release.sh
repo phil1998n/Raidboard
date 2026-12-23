@@ -80,7 +80,9 @@ wait_for "=\"App lock"
 adb shell input swipe 540 1800 540 500 300
 tap "Home screen widget"
 # "Add automatically" oder "Add to home screen", aber nicht "Add address for away" aus der App.
-tap "[Aa][Dd][Dd] [AaTt][UuOo]"
+wait_for "=\"[Aa][Dd][Dd] [AaTt][UuOo]"
+# Auf Android 8 heißt die Überschrift "Add to Home screen", und erst darunter steht der Knopf "ADD AUTOMATICALLY".
+if grep -q '="[Aa][Dd][Dd] [Aa][Uu]' "$dump"; then tap "[Aa][Dd][Dd] [Aa][Uu]"; else tap "[Aa][Dd][Dd] [Tt][Oo]"; fi
 sleep 2
 show_texts "Nach dem Hinzufügen"
 # Darf der Startbildschirm Widgets nicht selbst einbinden, fragt Android noch einmal nach.
