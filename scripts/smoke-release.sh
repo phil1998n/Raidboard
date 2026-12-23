@@ -20,6 +20,11 @@ wait_for() {
   return 1
 }
 
+# Stürzt die App beim Start ab, kehrt "am start -W" auf Android 8 nie zurück. Den Absturz meldet dann wait_for.
+start_app() {
+  timeout 60 adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity" || true
+}
+
 # Tippt auf das erste Element, dessen Text, Beschreibung oder Klasse so beginnt.
 tap() {
   wait_for "=\"$1"
@@ -42,7 +47,7 @@ adb logcat -c || true
 adb shell settings put global hide_error_dialogs 1
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb install -r "$apk"
-adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity"
+start_app
 wait_for "Try the demo"
 tap "Try the demo"
 wait_for "Demo-Tower"
@@ -55,7 +60,7 @@ adb exec-out screencap -p >smoke-terminal.png
 
 # Die Auswahl muss einen Neustart überleben, das prüft auch die gespeicherte Datei.
 adb shell am force-stop "$package"
-adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity"
+start_app
 wait_for "Demo-Tower"
 
 port_file=$(mktemp -u)
@@ -69,7 +74,7 @@ done
 [ -s "$port_file" ] || { tail -40 smoke-server.log >&2; exit 1; }
 
 adb shell pm clear "$package"
-adb shell am start -W -n "$package/io.github.phil1998n.raidboard.MainActivity"
+start_app
 tap "Connect server"
 tap "android.widget.EditText"
 read -r api_port ssh_port <"$port_file"
