@@ -11,8 +11,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.data.net.sha256
 import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.web.DemoWebAdmin
+import io.github.phil1998n.raidboard.data.web.PasswordStore
+import io.github.phil1998n.raidboard.data.web.WebSession
 import io.github.phil1998n.raidboard.data.web.toShareExport
 import io.github.phil1998n.raidboard.data.web.toShareSettings
 import io.github.phil1998n.raidboard.domain.Server
@@ -22,9 +26,12 @@ import io.github.phil1998n.raidboard.ui.state.AwayLimit
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -103,6 +110,21 @@ class AdminSecurityTest {
         away.left(); time += 5_000; away.returned()
         advanceUntilIdle()
         assertEquals(2, ended)
+    }
+
+    /** Die Auslastung verbindet sich von selbst immer neu. Jede Anmeldung während der Sperre zählt bei Unraid wieder. */
+    @Test fun aBlockedSignInIsNotRepeatedByItself() = FakeUnraid().use { unraid ->
+        val certificate = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+        unraid.server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
+        unraid.server.start()
+        unraid.web.failedSignIns = 3
+        val api = GraphQlUnraidApi(Server("s", "Tower", ServerAddress(unraid.url, certificate.certificate.sha256()), apiKey = "secret-key"))
+        val session = WebSession(api::http, object : PasswordStore {
+            override suspend fun read() = "rootpass"
+            override suspend fun write(password: String?) = Unit
+        })
+        runBlocking { repeat(3) { runCatching { session.containerStats().first() } } }
+        assertEquals(1, unraid.web.signIns.size)
     }
 
     /** Das Blatt hat ein eigenes Fenster. Dort muss die Sperre für Bildschirmfotos ankommen. */
