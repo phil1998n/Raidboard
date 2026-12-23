@@ -7,10 +7,17 @@ package io.github.phil1998n.raidboard.data.web
 import io.github.phil1998n.raidboard.domain.SmartAttribute
 import io.github.phil1998n.raidboard.domain.SmartReport
 
-private val ROW = Regex("<tr([^>]*)>(.*?)</tr>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-private val CELL = Regex("<td[^>]*>(.*?)</td>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-private val TAG = Regex("<[^>]*>")
+/** Mehr liefert kein Laufwerk. */
+private const val MAX_PAGE = 200_000
+private val TAG = Regex("<[^<>]*>")
 private val SPACE = Regex("\\s+")
+
+/** Zerlegt am Anfang jedes Elements in Attribute und Inhalt. Anders als eine Suche bis zum Ende bleibt das auch bei kaputten Seiten schnell. */
+private fun elements(html: String, tag: String): List<Pair<String, String>> = html.take(MAX_PAGE).split("<$tag", ignoreCase = true).drop(1)
+    .filter { '>' in it }
+    .map { it.substringBefore('>') to it.substringAfter('>').substringBefore("</$tag>") }
+
+private fun cells(row: String) = elements(row, "td").map { it.second }
 
 private fun plain(html: String) = html.replace(TAG, "").replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
     .replace(SPACE, " ").trim().take(200)
@@ -20,7 +27,7 @@ private fun plain(html: String) = html.replace(TAG, "").replace("&nbsp;", " ").r
  * Wert. [identity] nennt Modell und Gesamturteil. Texte sind bis auf das Urteil immer englisch, das Urteil trägt eine Farbe.
  */
 internal fun parseSmart(attributes: String, identity: String): SmartReport {
-    val rows = ROW.findAll(identity).map { row -> CELL.findAll(row.groupValues[2]).map { it.groupValues[1] }.toList() }.filter { it.size == 2 }.toList()
+    val rows = elements(identity, "tr").map { cells(it.second) }.filter { it.size == 2 }
     fun field(vararg names: String) = rows.firstOrNull { (title, _) -> names.any { plain(title).trimEnd(':').equals(it, ignoreCase = true) } }
         ?.let { (_, value) -> plain(value).ifEmpty { null } }
     val verdict = rows.firstOrNull { (title, _) -> plain(title).startsWith("SMART", ignoreCase = true) && "health" in title.lowercase() }?.get(1)
@@ -34,12 +41,12 @@ internal fun parseSmart(attributes: String, identity: String): SmartReport {
         model = field("Device model", "Model number", "Product"),
         serial = field("Serial number"),
         firmware = field("Firmware version", "Revision"),
-        attributes = ROW.findAll(attributes).mapNotNull { attribute(it.groupValues[1], it.groupValues[2]) }.toList(),
+        attributes = elements(attributes, "tr").mapNotNull { (row, content) -> attribute(row, content) },
     )
 }
 
 private fun attribute(row: String, content: String): SmartAttribute? {
-    val cells = CELL.findAll(content).map { plain(it.groupValues[1]) }.toList()
+    val cells = cells(content).map(::plain)
     val level = when {
         "alert" in row -> SmartAttribute.Level.CRITICAL
         "warn" in row -> SmartAttribute.Level.WARNING
@@ -56,8 +63,8 @@ private fun attribute(row: String, content: String): SmartAttribute? {
     }
 }
 
-private val MOVER_BUTTON = Regex("<input\\b[^>]*\\bname=[\"']cmdStartMover[\"'][^>]*>", RegexOption.IGNORE_CASE)
+private val MOVER_BUTTON = Regex("<input\\b[^<>]*\\bname=[\"']cmdStartMover[\"'][^<>]*>", RegexOption.IGNORE_CASE)
 
 /** Unraid sperrt den Knopf auf der Seite zum Mover, solange er läuft. `null`, wenn es ihn nicht gibt. */
 internal fun parseMoverRunning(page: String): Boolean? =
-    MOVER_BUTTON.find(page)?.value?.let { Regex("\\bdisabled\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+    MOVER_BUTTON.find(page.take(MAX_PAGE * 5))?.value?.let { Regex("\\bdisabled\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) }

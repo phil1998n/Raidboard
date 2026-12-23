@@ -103,7 +103,9 @@ class DrivesAndWakeTest {
         assertEquals("/webGui/include/SmartInfo.php" to mapOf("cmd" to "attributes", "port" to "sdb", "name" to "disk1"), web.changes.first())
         assertEquals(listOf(true, "WDC WD40EFRX", "WD-1 & 2"), listOf(report.passed, report.model, report.serial))
         assertEquals(SmartAttribute(5, "Reallocated sector ct", "8", 100, 100, 10, SmartAttribute.Level.WARNING), report.attributes.first())
+        web.changes.clear()
         assertTrue(connection.web.smart("disk2", "sdc").isEmpty)
+        assertEquals("nach dem Modell fragt die App dann nicht", listOf("attributes"), web.changes.map { it.second["cmd"] })
         assertEquals(setOf("disk2"), web.asleep)
     }
 
@@ -113,6 +115,14 @@ class DrivesAndWakeTest {
         assertNull(nvme.passed)
         assertEquals(false, parseSmart("", "<tr><td>SMART overall-health:</td><td><span class='red-text'>FAILED</span></td></tr>").passed)
         assertNull(parseMoverRunning("<html>Seite ohne Mover</html>"))
+    }
+
+    @Test(timeout = 20_000) fun brokenPagesDoNotStallTheApp() {
+        listOf("<tr>", "<tr><td>", "<", "<input ", "<input name=").forEach {
+            assertTrue(parseSmart(it.repeat(50_000), it.repeat(50_000)).isEmpty)
+            assertNull(parseMoverRunning(it.repeat(50_000)))
+        }
+        parseSmart("<tr>" + "<td>".repeat(50_000) + "</tr>", "<tr><td>" + "<".repeat(50_000) + "</td></tr>")
     }
 
     @Test fun acceptsOnlyRealCardAddresses() {

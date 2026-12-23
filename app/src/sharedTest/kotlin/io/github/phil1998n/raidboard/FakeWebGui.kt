@@ -132,9 +132,9 @@ class FakeWebGui {
         return html("")
     }
 
-    /** Zeilen wie aus SmartInfo.php. Schläft die Platte, bleibt nur der Hinweis übrig. */
+    /** Zeilen wie aus SmartInfo.php. Bei schlafenden Platten fehlen die Werte, das Modell nennt Unraid trotzdem. */
     private fun smart(fields: Map<String, String>): MockResponse {
-        if (fields["name"] in asleep) return html("<tr><td colspan='10' style='text-align:center;padding-top:12px'>Attributes not available</td></tr>")
+        if (fields["name"] in asleep && fields["cmd"] == "attributes") return html("<tr><td colspan='10' style='text-align:center;padding-top:12px'>Attributes not available</td></tr>")
         return html(
             if (fields["cmd"] == "attributes") {
                 "<tr class='warn'><td>5</td><td>Reallocated sector ct</td><td>0x0033</td><td>100</td><td>100</td><td>010</td><td>Pre-fail</td><td>Always</td><td>Never</td><td>8</td></tr>" +

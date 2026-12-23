@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.timeout
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -187,7 +188,8 @@ class WebSession(
     override suspend fun moverRunning(): Boolean? {
         requireControl()
         val http = signedInHttp()
-        return parseMoverRunning(get(http, "${http.address.url}/Settings/MoverSettings".toHttpUrl()))
+        val page = get(http, "${http.address.url}/Settings/MoverSettings".toHttpUrl())
+        return withContext(Dispatchers.Default) { parseMoverRunning(page) }
     }
 
     override suspend fun startMover() {
@@ -208,7 +210,12 @@ class WebSession(
         suspend fun table(command: String) = post(
             "/webGui/include/SmartInfo.php", mapOf("cmd" to command, "port" to device, "name" to disk), isAction = false,
         )
-        return parseSmart(table("attributes"), table("identify"))
+        val attributes = table("attributes")
+        val report = withContext(Dispatchers.Default) { parseSmart(attributes, "") }
+        // Nur die Frage nach den Werten lässt schlafende Platten sicher in Ruhe. Die nach dem Modell stellt Unraid auch dann.
+        if (report.attributes.isEmpty()) return report
+        val identity = table("identify")
+        return withContext(Dispatchers.Default) { parseSmart(attributes, identity) }
     }
 
     override suspend fun nutUps(): UpsStatus? {
