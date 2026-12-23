@@ -31,8 +31,7 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 - **Mehrere Server** und ein Demo-Server mit erfundenen Daten zum Ausprobieren
 
 **Getestet:** Raidboard läuft auf einem echten Handy mit einem echten Server (Unraid 7.4.1). Freigaben speichern,
-SSH-Terminal, Unraids Weboberfläche in der App, Array-Stopp, Neustart und Herunterfahren sind bisher nur an nachgestellten
-Servern getestet.
+Array-Stopp, Neustart und Herunterfahren sind bisher nur an nachgestellten Servern getestet.
 
 Raidboard ist ein unabhängiges Projekt und stammt nicht von Lime Technology, Inc. Unraid® ist eine eingetragene Marke von
 Lime Technology, Inc.
