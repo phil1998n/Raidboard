@@ -10,6 +10,8 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-unterstützen-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
 
+<a href="https://youtu.be/1T7Qy0u0-P0"><img src="docs/screenshots/de/video.webp" width="97%" alt="Raidboard-Video auf YouTube ansehen"></a>
+
 <p>
 <img src="docs/screenshots/de/overview.webp" width="19%" alt="Übersicht">
 <img src="docs/screenshots/de/storage.webp" width="19%" alt="Speicher">
