@@ -291,6 +291,7 @@ private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavControl
             onCheckCertificate = onCheckCertificate,
             onSetUpAccess = onSetUpAccess,
             onAction = viewModel::request,
+            onTerminal = { nav.navigate(TerminalRoute()) { launchSingleTop = true } },
         ),
     )
 }

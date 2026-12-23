@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="control_server">Control %1$s</string>
+    <string name="open_terminal">Open terminal on %1$s</string>
     <string name="action_running">Action in progress</string>
     <string name="power_unsupported">Unraid does not let apps restart or shut down the server with an API key.</string>
     <string name="power_set_up">Set up admin access</string>

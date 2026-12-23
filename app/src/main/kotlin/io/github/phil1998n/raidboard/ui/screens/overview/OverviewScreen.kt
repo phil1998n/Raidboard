@@ -59,6 +59,7 @@ class OverviewActions(
     val onCheckCertificate: (ApiFailure) -> Unit,
     val onAction: (ServerAction) -> Unit,
     val onSetUpAccess: (() -> Unit)? = null,
+    val onTerminal: () -> Unit,
 )
 
 @Composable
@@ -202,6 +203,11 @@ private fun ServerCard(server: ServerSummary, index: Int, height: Dp, state: Ove
             Modifier.fillMaxWidth().height(250.dp).background(
                 Brush.verticalGradient(0f to Color(0x00140905), .62f to Color(0xE6140905), 1f to Color(0xE6140905)),
             ),
+        )
+        // Auch ohne Antwort der API sichtbar: Dann hilft das Terminal am meisten.
+        if (server.active && !state.access.viewOnly) RoundButton(
+            R.drawable.ic_terminal_window, stringResource(R.string.open_terminal, server.name), actions.onTerminal,
+            Modifier.align(Alignment.TopStart).padding(16.dp), container = Color.White, content = Ink, size = 56.dp,
         )
         if (server.active && storage.data != null && !storage.isStale) ServerMenu(
             server.name, storage.data, state.access, state.powerSupported, actions.onAction, actions.onSetUpAccess,

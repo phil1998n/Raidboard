@@ -160,6 +160,7 @@ class AppFlowTest {
         compose.onNodeWithText("Array stoppen").assertDoesNotExist()
         compose.onNodeWithText("Herunterfahren").assertDoesNotExist()
         compose.onNode(isPopup()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
+        compose.onNodeWithContentDescription("Terminal von Demo-Tower öffnen").assertDoesNotExist()
         openTab("Speicher")
         waitFor("Nur ansehen")
         compose.onNodeWithContentDescription("Array verwalten").assertDoesNotExist()
