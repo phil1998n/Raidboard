@@ -21,8 +21,9 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 
 ## What it does
 
-- **Overview:** server status, free space, CPU, memory, temperatures, network and UPS. The most important values also as a home screen widget
-- **Storage:** array, pools, shares and every disk with usage, temperature and read errors. Start and stop the array, check parity
+- **Overview:** server status, free space, CPU, memory, temperatures, network and UPS (apcupsd or the NUT plugin). The most important values also as a home screen widget
+- **Storage:** array, pools, shares and every disk with usage, temperature and read errors. Start and stop the array, also an encrypted one,
+  check parity and see past checks
 - **Containers and VMs:** start, stop and restart, several containers at once, update containers, read logs, open web interfaces
 - **Manage:** edit shares, restart or shut down the server, SSH terminal, and settings, plugins and apps through Unraid's
   own web interface inside the app
@@ -31,7 +32,7 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 - **Several servers**, and a demo server with made-up data for trying it out
 
 **Tested:** Raidboard runs on a real phone with a real server (Unraid 7.4.1), including saving shares, stopping the array,
-restart and shutdown.
+restart and shutdown. Starting an encrypted array has only been tested with simulated servers so far.
 
 Raidboard is an independent project and is not made or endorsed by Lime Technology, Inc. Unraid® is a registered trademark
 of Lime Technology, Inc.
@@ -69,7 +70,7 @@ the WebGUI, which creates a separate API key for the app, or paste a key yoursel
   same network can then read the key. After every network change the app first checks without the key that an Unraid
   API answers, but a device that imitates one can still obtain the key. Prefer HTTPS.
 - The API cannot edit shares, change settings or restart the server. For that you can sign in with the root password, which
-  is only remembered over HTTPS and if you want it. The terminal uses SSH with a confirmed host key.
+  is only remembered over HTTPS and if you want it. A UPS on the NUT plugin needs this sign-in too. The terminal uses SSH with a confirmed host key.
 - For access away from home use Tailscale or WireGuard. Do not expose your server to the internet.
 - Sleeping disks stay asleep: the app only uses queries that do not spin them up.
 

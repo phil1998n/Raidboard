@@ -184,7 +184,7 @@ class WebSession(
     override suspend fun nutUps(): UpsStatus? {
         requireControl()
         val http = signedInHttp()
-        // Die Datei, die das Plugin sonst zum Herunterladen anbietet: alle Werte als Text, ohne Seriennummer.
+        // Die Datei, die das Plugin sonst zum Herunterladen anbietet: alle Werte als Text.
         return parseNut(get(http, "${http.address.url}/plugins/nut-dw/include/nut_status.php?diagsave=true".toHttpUrl()))
     }
 

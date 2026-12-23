@@ -2,6 +2,6 @@ Novedades de la 1.1:
 
 • Notificaciones en el móvil para avisos, alertas y caídas
 • Inicia, detén o actualiza varios contenedores a la vez
-• Red, SAI e historial de paridad
+• Red, SAI (también con el plugin NUT) e historial de paridad
 • Inicia un array cifrado
 • Se ve que la búsqueda de actualizaciones está en marcha y cuándo fue la última

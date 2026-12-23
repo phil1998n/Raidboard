@@ -22,9 +22,9 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 
 ## Was die App kann
 
-- **Übersicht:** Zustand des Servers, freier Platz, CPU, Arbeitsspeicher, Temperaturen, Netzwerk und USV. Das Wichtigste auch als Widget für den Startbildschirm
+- **Übersicht:** Zustand des Servers, freier Platz, CPU, Arbeitsspeicher, Temperaturen, Netzwerk und USV (apcupsd oder NUT-Plugin). Das Wichtigste auch als Widget für den Startbildschirm
 - **Speicher:** Array, Pools, Freigaben und jede Platte mit Belegung, Temperatur und Lesefehlern. Array starten und
-  stoppen, Parität prüfen
+  stoppen, auch verschlüsselt, Parität prüfen und frühere Prüfungen ansehen
 - **Container und VMs:** starten, stoppen und neu starten, auch mehrere Container auf einmal, Container aktualisieren, Logs lesen, Weboberflächen öffnen
 - **Verwaltung:** Freigaben bearbeiten, Server neu starten oder herunterfahren, SSH-Terminal, dazu Einstellungen, Plugins
   und Apps über Unraids eigene Weboberfläche in der App
@@ -33,7 +33,7 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 - **Mehrere Server** und ein Demo-Server mit erfundenen Daten zum Ausprobieren
 
 **Getestet:** Raidboard läuft auf einem echten Handy mit einem echten Server (Unraid 7.4.1), auch Freigaben speichern,
-Array-Stopp, Neustart und Herunterfahren.
+Array-Stopp, Neustart und Herunterfahren. Das Starten eines verschlüsselten Arrays ist bisher nur an nachgestellten Servern getestet.
 
 Raidboard ist ein unabhängiges Projekt und stammt nicht von Lime Technology, Inc. Unraid® ist eine eingetragene Marke von
 Lime Technology, Inc.
@@ -72,7 +72,7 @@ WebGUI frei, dann entsteht ein eigener API-Schlüssel für die App, oder du füg
   Wer im selben Netz ist, kann den Schlüssel dann mitlesen. Nach jedem Netzwechsel prüft die App erst ohne Schlüssel,
   ob eine Unraid-API antwortet. Ein Gerät, das eine nachahmt, kann den Schlüssel trotzdem bekommen. Nimm lieber HTTPS.
 - Freigaben bearbeiten, Einstellungen ändern und neu starten kann die API nicht. Dafür meldest du dich mit dem
-  Root-Passwort an. Gemerkt wird es nur über HTTPS und nur, wenn du willst. Das Terminal nutzt SSH mit bestätigtem Serverschlüssel.
+  Root-Passwort an. Gemerkt wird es nur über HTTPS und nur, wenn du willst. Auch eine USV am NUT-Plugin braucht diese Anmeldung. Das Terminal nutzt SSH mit bestätigtem Serverschlüssel.
 - Für unterwegs eignen sich Tailscale oder WireGuard. Stell deinen Server nicht offen ins Internet.
 - Schlafende Platten schlafen weiter: Die App nutzt nur Abfragen, die sie nicht aufwecken.
 

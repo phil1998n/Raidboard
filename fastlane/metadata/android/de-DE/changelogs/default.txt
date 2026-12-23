@@ -2,6 +2,6 @@ Neu in 1.1:
 
 • Benachrichtigungen aufs Handy bei Warnungen, Alarmen und Ausfällen
 • Mehrere Container auf einmal starten, stoppen oder aktualisieren
-• Netzwerk, USV und Paritätsverlauf
+• Netzwerk, USV (auch am NUT-Plugin) und Paritätsverlauf
 • Verschlüsseltes Array starten
 • Sichtbar, dass die Suche nach Updates läuft, und wann zuletzt gesucht wurde

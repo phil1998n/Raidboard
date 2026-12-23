@@ -2,6 +2,6 @@ New in 1.1:
 
 • Phone notifications for warnings, alerts and outages
 • Start, stop or update several containers at once
-• Network, UPS and parity history
+• Network, UPS (also through the NUT plugin) and parity history
 • Start an encrypted array
 • See that the search for updates is running and when it last ran
