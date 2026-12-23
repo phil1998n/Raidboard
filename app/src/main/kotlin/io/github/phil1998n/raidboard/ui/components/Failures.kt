@@ -33,6 +33,8 @@ fun ApiFailure.text(context: Context): String = when (this) {
     is ApiFailure.ChangedMeanwhile -> context.getString(R.string.fail_changed_meanwhile)
     is ApiFailure.ArrayStillStopped -> context.getString(R.string.fail_array_still_stopped)
     is ApiFailure.NotApplied -> context.getString(R.string.fail_not_applied)
+    is ApiFailure.DiskStillAwake -> context.getString(R.string.fail_disk_awake)
+    is ApiFailure.MoverUnavailable -> context.getString(R.string.fail_mover)
     is ApiFailure.AppError -> context.getString(R.string.fail_app, detail.take(200))
     is ApiFailure.ServerError -> context.getString(R.string.fail_server, detail.take(200))
 }

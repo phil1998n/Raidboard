@@ -6,11 +6,14 @@ package io.github.phil1998n.raidboard.ui.state
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.failureOrNull
 import io.github.phil1998n.raidboard.domain.*
 import java.io.OutputStream
+import java.time.Instant
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -168,4 +171,24 @@ class WebUiViewModel(private val connection: ServerConnection, private val netwo
     }
 
     suspend fun download(url: String, target: OutputStream): ApiFailure? = attempt { connection.web.download(url, target) }.failureOrNull()
+}
+
+/** SMART-Werte eines Laufwerks. Sie ändern sich langsam, deshalb wird nur beim Öffnen und auf Wunsch gelesen. */
+class SmartViewModel(private val connection: ServerConnection, private val disk: String, private val device: String) : ViewModel() {
+    private val stateFlow = MutableStateFlow(Section<SmartReport>())
+    val report: StateFlow<Section<SmartReport>> = stateFlow.asStateFlow()
+    private var job: Job? = null
+
+    init {
+        load()
+    }
+
+    fun load() {
+        job?.cancel()
+        stateFlow.update { it.copy(refreshing = true, failure = null) }
+        job = viewModelScope.launch {
+            val result = attempt { connection.web.smart(disk, device) }
+            stateFlow.update { old -> result.fold({ Section(it, Instant.now()) }, { old.copy(failure = it as ApiFailure, refreshing = false) }) }
+        }
+    }
 }

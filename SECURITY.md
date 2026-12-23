@@ -20,7 +20,7 @@ If you managed the server with the app, also do this on the server:
 
 - `http` only works with private addresses and after you agree. The API key still travels unencrypted: anyone on the same network can read it, and a device that
   imitates an Unraid server at the same address can obtain it. Use HTTPS, or Tailscale or WireGuard when away from home.
-- Managing shares, settings and power needs the root password, because the API does not offer these functions. Root can
+- Managing shares, settings, power, mover, disk standby and SMART values needs the root password, because the API does not offer these functions. Root can
   do everything on the server. "View only" in the settings turns these areas off.
 - Over `http`, the root password and the sign-in cookie can be read on the network. The app asks before each such
   sign-in and never remembers the password in that case. SSH is always encrypted.

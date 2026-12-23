@@ -98,6 +98,7 @@ type InfoNetworkInterface {
   """Mbit/s"""
   speed: Int
   ipAddress: String
+  macAddress: String
 }
 
 type InfoCpu { id: PrefixedID! brand: String }

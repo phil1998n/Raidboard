@@ -1,9 +1,8 @@
-New in 1.1:
+New in 1.2:
 
-• Phone notifications for warnings, alerts and outages
-• Start, stop or update several containers at once
-• Network, UPS (also through the NUT plugin) and parity history
-• Start an encrypted array
-• See that the search for updates is running and when it last ran
-• Light or dark theme and your own overview layout
-• Last values right when you open the app
+• Full container log: search it, filter warnings and errors, save it as a file
+• Console right inside the container
+• Start the mover
+• Put disks to sleep and wake them
+• SMART values with explanations
+• Turn on your server over the home network (Wake-on-LAN)

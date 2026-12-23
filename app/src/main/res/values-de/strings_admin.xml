@@ -162,7 +162,7 @@
     <string name="terminal_ended">Sitzung beendet</string>
     <string name="terminal_reconnect">Neu verbinden</string>
     <string name="terminal_paste">Einfügen</string>
-    <string name="container_shell">Shell</string>
+    <string name="container_shell">Konsole</string>
     <string name="container_edit">Bearbeiten</string>
     <string name="container_live_log">Ganzes Log</string>
     <string name="owner_confirm_text">Bestätige kurz, dass du es bist, bevor du den Server als root verwaltest.</string>

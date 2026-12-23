@@ -125,6 +125,47 @@ class AdminFlowTest {
         waitFor("Der Demo-Server hat keine Weboberfläche")
     }
 
+    @Test fun theDemoStartsTheMoverAndPutsDisksToSleep() {
+        open(demo = true)
+        compose.onNodeWithContentDescription("Speicher").performClick()
+        tap("Pools")
+        tap("Mover starten")
+        waitFor("Mover jetzt starten?")
+        compose.onAllNodes(hasText("Mover starten") and hasClickAction()).onLast().performClick()
+        waitFor("Läuft gerade")
+        tap("Array")
+        compose.onNodeWithContentDescription("Array verwalten").performClick()
+        waitFor("Alle Platten aufwecken")
+        tap("Alle Platten schlafen legen")
+        waitFor("schläft")
+    }
+
+    @Test fun showsSmartValuesInPlainWords() {
+        open(demo = true)
+        compose.onNodeWithContentDescription("Übersicht").performClick()
+        compose.onNodeWithContentDescription("Speicher").performClick()
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Disk 3", substring = true), 10_000)
+        compose.onNode(hasContentDescription("Disk 3", substring = true)).performClick()
+        compose.onAllNodes(hasText("Disk 3, ", substring = true) and hasClickAction()).onFirst().performClick()
+        tap("SMART-Werte")
+        waitFor("Ersetzte Sektoren")
+        waitFor("Einzelne Werte fallen auf")
+    }
+
+    @Test fun searchesAndFiltersTheFullLog() {
+        open(demo = true)
+        compose.onNodeWithContentDescription("Container").performClick()
+        tap("jellyfin")
+        tap("Ganzes Log")
+        waitFor("40 Zeilen")
+        tap("Warnungen und Fehler")
+        waitFor("3 Zeilen")
+        compose.onNodeWithContentDescription("Im Log suchen").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("UPSTREAM")
+        waitFor("1 Zeile")
+        waitFor("did not answer")
+    }
+
     @Test fun hidesAnOpenTerminalAgainAfterALongBreak() {
         NoPlatform.ownerConfirmed = true
         open(demo = false)

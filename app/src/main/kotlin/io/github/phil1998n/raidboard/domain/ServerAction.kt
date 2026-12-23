@@ -11,12 +11,17 @@ enum class Area {
 
     /** Neustart und Herunterfahren. Läuft über die Anmeldung als root, der API-Schlüssel sagt darüber nichts aus. */
     POWER,
+
+    /** Mover und Plattenschlaf, ebenfalls nur mit der Anmeldung als root. */
+    DRIVES;
+
+    val needsRoot: Boolean get() = this == POWER || this == DRIVES
 }
 
 /** Was der API-Schlüssel darf. Unbekanntes gilt als nicht erlaubt. */
 @Serializable
 data class Permissions(val canUpdate: Set<Area>) {
-    fun allows(action: ServerAction): Boolean = action.area == Area.POWER || action.area in canUpdate
+    fun allows(action: ServerAction): Boolean = action.area.needsRoot || action.area in canUpdate
 
     companion object {
         val NONE = Permissions(emptySet())
@@ -65,6 +70,26 @@ sealed interface ServerAction {
 
     data object RestartServer : PowerAction
     data object ShutDownServer : PowerAction
+
+    /** Verschiebt sofort zwischen Pools und Array, was sonst zur eingestellten Zeit dran wäre. */
+    data object StartMover : ServerAction {
+        override val area = Area.DRIVES
+        override val target = "mover"
+        override val needsConfirmation = true
+    }
+
+    /** Legt eine Platte schlafen oder weckt sie. [name] ist Unraids Name wie `disk1`. */
+    data class SpinDisk(val name: String, val up: Boolean) : ServerAction {
+        override val area get() = Area.DRIVES
+        override val target get() = "disk:$name"
+        override val needsConfirmation get() = false
+    }
+
+    data class SpinAllDisks(val up: Boolean) : ServerAction {
+        override val area get() = Area.DRIVES
+        override val target get() = "disks"
+        override val needsConfirmation get() = false
+    }
 
     data class ContainerAction(val id: String, val name: String, val kind: Kind) : ServerAction {
         enum class Kind { START, STOP, RESTART, PAUSE, RESUME, UPDATE }

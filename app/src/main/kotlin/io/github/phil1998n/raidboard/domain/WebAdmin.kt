@@ -39,6 +39,18 @@ interface WebAdmin {
     /** Sucht nach Updates für Container, so wie der Knopf auf der Docker-Seite. */
     suspend fun checkForUpdates()
 
+    /** Wirft [ApiFailure.MoverUnavailable], wenn Unraid den Knopf dafür gerade sperrt. */
+    suspend fun startMover()
+
+    /** `null`, wenn der Server das nicht verrät. */
+    suspend fun moverRunning(): Boolean?
+
+    /** [disk] ist Unraids Name wie `disk1`, `null` meint alle Laufwerke. */
+    suspend fun spin(disk: String?, up: Boolean)
+
+    /** Weckt schlafende Platten nicht auf. Dann ist der Bericht leer. */
+    suspend fun smart(disk: String, device: String): SmartReport
+
     suspend fun share(name: String): ShareSettings
 
     /** [original] ist der gelesene Stand, `null` legt eine neue Freigabe an. */

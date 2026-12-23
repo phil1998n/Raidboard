@@ -40,6 +40,7 @@ import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.data.store.NavigationArea
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.domain.TerminalTarget
 import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.admin.AdminPages
 import io.github.phil1998n.raidboard.ui.screens.admin.SignInSheet
@@ -222,7 +223,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 page<StorageRoute> {
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
-                    StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it }, { nav.navigate(ShareRoute(it.name)) }, { nav.navigate(ParityHistoryRoute) })
+                    StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it }, { nav.navigate(ShareRoute(it.name)) }, { nav.navigate(ParityHistoryRoute) }, { settingUpAccess = true })
                 }
                 page<ParityHistoryRoute> {
                     val state by viewModel.parityScreen.collectAsStateWithLifecycle()
@@ -234,7 +235,10 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 page<DiskRoute> { backStack ->
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
-                    DiskScreen(state, backStack.toRoute<DiskRoute>().id, back(nav), viewModel::refresh, { certificateFailure = it })
+                    DiskScreen(
+                        state, backStack.toRoute<DiskRoute>().id, back(nav), viewModel::refresh, { certificateFailure = it }, viewModel::request,
+                        onSmart = { nav.navigate(SmartRoute(it.id)) }, onSetUpAccess = { settingUpAccess = true },
+                    )
                 }
                 page<DockerRoute> {
                     val state by viewModel.docker.collectAsStateWithLifecycle()
@@ -280,7 +284,11 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                     val flow = remember(route.id) { viewModel.containerDetail(route.id) }
                     val state by flow.collectAsStateWithLifecycle(null)
                     val onBack = back(nav)
-                    state?.let { LogScreen(it, route.name, onBack, viewModel::refresh) }
+                    val onFullLog = { nav.navigate(TerminalRoute(TerminalTarget.Kind.CONTAINER_LOG, route.name)) }
+                    state?.let {
+                        val possible = !it.access.viewOnly && TerminalTarget.CONTAINER_NAME.matches(route.name)
+                        LogScreen(it, route.name, onBack, viewModel::refresh, onFullLog.takeIf { possible })
+                    }
                 }
                 page<SettingsRoute> {
                     SettingsScreen(
@@ -293,6 +301,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                             onAddRemote = { nav.navigate(AddServerRoute(it.id)) },
                             onRemoveRemote = viewModel::removeRemoteAddress,
                             onRemove = { viewModel.remove(it.id) },
+                            onWake = { server, addresses -> viewModel.setWake(server.id, addresses) },
                             onLanguage = platform::setLanguage,
                             onTheme = platform::setTheme,
                             onOverview = { nav.navigate(OverviewEditRoute) },
@@ -404,6 +413,7 @@ private fun Overview(
             onAction = viewModel::request,
             onTerminal = { nav.navigate(TerminalRoute()) { launchSingleTop = true } },
             onNetwork = { nav.navigate(NetworkRoute) },
+            onWake = viewModel::wake,
         ),
     )
 }

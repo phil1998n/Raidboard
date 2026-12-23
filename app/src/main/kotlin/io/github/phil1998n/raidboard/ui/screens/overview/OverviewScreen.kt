@@ -41,6 +41,7 @@ import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.storage.ParityCard
 import io.github.phil1998n.raidboard.ui.state.OverviewUiState
 import io.github.phil1998n.raidboard.ui.state.ServerSummary
+import io.github.phil1998n.raidboard.ui.state.WakeState
 import io.github.phil1998n.raidboard.ui.theme.Danger
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
@@ -64,6 +65,7 @@ class OverviewActions(
     val onSetUpAccess: (() -> Unit)? = null,
     val onTerminal: () -> Unit,
     val onNetwork: () -> Unit,
+    val onWake: () -> Unit,
 )
 
 /** Was die Übersicht in welcher Reihenfolge zeigt. */
@@ -99,6 +101,7 @@ fun OverviewScreen(
         if (state.system.failure != null) block("failure") {
             SectionContent(state.system, actions.onRetry, actions.onCheckCertificate) {}
         }
+        if (state.wake != WakeState.UNAVAILABLE) block("wake") { WakeCard(server.name, state.wake, actions.onWake) }
         layout.order.forEach { area ->
             if (area !in layout.hidden) area(area, server, servers, state, layout.hiddenAreas, actions)
             // Was Aufmerksamkeit braucht, steht hier auch dann, wenn der Teil sonst ausgeblendet ist.
@@ -168,6 +171,22 @@ private fun LazyListScope.attention(state: OverviewUiState, statusHidden: Boolea
     if (state.storage.failure != null && state.system.failure == null) block("storageFailure") {
         SectionContent(state.storage, actions.onRetry) {}
     }
+}
+
+@Composable
+private fun WakeCard(serverName: String, wake: WakeState, onWake: () -> Unit) = RaidCard(gap = 20.dp) {
+    val busy = wake == WakeState.SENDING || wake == WakeState.WAITING
+    IconRow(
+        stringResource(if (busy) R.string.wake_waiting else R.string.wake_title),
+        when (wake) {
+            WakeState.SENDING, WakeState.WAITING -> stringResource(R.string.wake_waiting_text)
+            WakeState.NO_HOME_NETWORK -> stringResource(R.string.wake_no_home_network)
+            WakeState.NO_ANSWER -> stringResource(R.string.wake_no_answer, serverName)
+            WakeState.READY, WakeState.UNAVAILABLE -> stringResource(R.string.wake_text)
+        },
+        leading = { IconDisc(R.drawable.ic_power) },
+    )
+    PillButton(stringResource(R.string.wake, serverName), onWake, icon = R.drawable.ic_power, busy = busy)
 }
 
 /** Der älteste Stand unter den Werten, die jeder Server liefert. */

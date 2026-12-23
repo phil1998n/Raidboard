@@ -5,17 +5,19 @@ ALMACENAMIENTO
 • Uso, temperatura y errores de lectura de cada disco
 • Iniciar y detener el array, también si está cifrado
 • Comprobar la paridad y ver las comprobaciones anteriores
+• Iniciar el mover, suspender discos, valores SMART explicados
 • Los discos en reposo siguen en reposo
 
 CONTENEDORES Y VM
 • Iniciar, detener, reiniciar y pausar
 • Si quieres, varios contenedores a la vez
 • Actualizar los contenedores uno a uno o todos a la vez
-• Leer los registros y abrir la interfaz web de un contenedor
+• Buscar en los registros y guardarlos, consola en el contenedor
+• Abrir la interfaz web de un contenedor
 
 GESTIONA TU SERVIDOR
 • Red y SAI a la vista, también con el plugin NUT
-• Reiniciar o apagar el servidor
+• Reiniciar, apagar o encender el servidor en casa (Wake-on-LAN)
 • Crear y editar recursos compartidos
 • Terminal por SSH, con la clave del servidor verificada
 • Ajustes, plugins y apps con la interfaz web de tu servidor, sin salir de la app

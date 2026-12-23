@@ -1,9 +1,8 @@
-Neu in 1.1:
+Neu in 1.2:
 
-• Benachrichtigungen aufs Handy bei Warnungen, Alarmen und Ausfällen
-• Mehrere Container auf einmal starten, stoppen oder aktualisieren
-• Netzwerk, USV (auch am NUT-Plugin) und Paritätsverlauf
-• Verschlüsseltes Array starten
-• Sichtbar, dass die Suche nach Updates läuft, und wann zuletzt gesucht wurde
-• Helles oder dunkles Design und Übersicht nach Wunsch
-• Letzte Werte sofort beim Öffnen
+• Ganzes Container-Log: durchsuchen, nach Warnungen und Fehlern filtern, als Datei speichern
+• Konsole direkt im Container
+• Mover starten
+• Platten schlafen legen und aufwecken
+• SMART-Werte mit Erklärung
+• Server im Heimnetz einschalten (Wake-on-LAN)

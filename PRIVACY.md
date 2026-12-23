@@ -14,14 +14,15 @@ from other servers. The developer receives no data.**
 | --- | --- | --- |
 | Server addresses, server names and confirmed certificate fingerprints | Connecting to your server | In the app's private storage on your phone |
 | API key of each server | Signing in to the Unraid API | On your phone, encrypted with a key from the Android Keystore |
-| Root password, only if you turn on "Remember password" (offered over HTTPS only) | Signing in to Unraid again for shares, settings, power actions and, if the API cannot do it, container usage and the search for container updates, and the values of a UPS connected through the NUT plugin | On your phone, encrypted with a key from the Android Keystore |
+| Root password, only if you turn on "Remember password" (offered over HTTPS only) | Signing in to Unraid again for shares, settings, power actions, mover, disk standby and SMART values and, if the API cannot do it, container usage and the search for container updates, and the values of a UPS connected through the NUT plugin | On your phone, encrypted with a key from the Android Keystore |
 | Root password you type for signing in or for SSH | Signing in once | In memory only, not saved |
 | Sign-in cookie of Unraid | Staying signed in while the app runs | In memory. While a page of the web interface is open, also in Android's web component. Deleted on closing, or at the next start if Android ended the app in between |
 | SSH port, public host key of the server and whether a key is set up | Terminal over SSH | In the app's private storage on your phone |
 | SSH key of this phone, only if you set it up | Signing in to the terminal without a password | Private part in the Android Keystore, which never releases it. Public part on your server |
 | Terminal input and output, files you upload or download in the web interface | Carrying out what you do there | Not saved by the app. A download goes where you choose |
 | Settings such as app lock and view-only mode, and for each server the time of the last search for container updates | Running the app | In the app's private storage on your phone |
-| Container logs and notifications of your server | Showing them to you | In memory only, not saved |
+| Container logs, SMART values and notifications of your server | Showing them to you | In memory only. A log you save goes where you choose |
+| Hardware (MAC) addresses of the server's network cards, reported by the server or typed by you | Turning the server on over your home network (Wake-on-LAN) | In the app's private storage on your phone |
 | Last values of each server: status, disks including serial numbers, shares, containers, virtual machines, network, UPS and what the API key may do, with the time | Showing something right after opening the app, until your server has answered | Encrypted in the app's private storage on your phone, with a key from the Android Keystore. Replaced by newer values, deleted when you remove the server |
 | Last values for the home screen widget, only if you add one: array state, free space, parity check progress, sensor and disk temperatures, disk errors, sensor and disk names such as "disk1", time | Showing the widget between two refreshes | In the app's private storage on your phone, without addresses, keys, serial numbers or models |
 | Salted hash of your home network's addresses (router, address range, DNS), only with a widget | Recognizing the network before the widget uses unencrypted `http` in the background | In the app's private storage on your phone |
@@ -35,6 +36,8 @@ App lock uses the Android system dialog. The app never receives your fingerprint
 - Your own server receives the requests of the app together with the API key and, for managing it,
   your sign-in or SSH key. If you use an unencrypted `http`
   address, others on the same network can read this traffic.
+- When you turn on a server over the network, the app sends its hardware (MAC) address to all devices in the Wi-Fi or wired
+  network your phone is in. Wake-on-LAN works only that way. Nothing else is in that signal, and it is sent only when you tap the button.
 - When you approve access, open a container's web interface or follow a link to another website, your browser opens the
   page. The browser's own privacy policy applies there.
 - Under "Manage", the app shows pages of your Unraid server's web interface. Some of them, especially the app store and
@@ -98,14 +101,15 @@ können zusätzlich Bilder von anderen Servern laden. Der Entwickler bekommt kei
 | --- | --- | --- |
 | Adressen und Namen der Server, Fingerabdrücke bestätigter Zertifikate | Verbindung zu deinem Server | Im geschützten Speicher der App auf deinem Handy |
 | API-Schlüssel je Server | Anmeldung an der Unraid-API | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
-| Root-Passwort, nur wenn du „Passwort merken“ einschaltest (nur über HTTPS möglich) | Erneute Anmeldung an Unraid für Freigaben, Einstellungen, Neustart, Herunterfahren und, falls die API es nicht kann, die Auslastung der Container und die Suche nach Container-Updates, dazu die Werte einer USV am NUT-Plugin | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
+| Root-Passwort, nur wenn du „Passwort merken“ einschaltest (nur über HTTPS möglich) | Erneute Anmeldung an Unraid für Freigaben, Einstellungen, Neustart, Herunterfahren, Mover, Plattenschlaf und SMART-Werte und, falls die API es nicht kann, die Auslastung der Container und die Suche nach Container-Updates, dazu die Werte einer USV am NUT-Plugin | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
 | Root-Passwort, das du zum Anmelden oder für SSH eintippst | Einmalige Anmeldung | Nur im Arbeitsspeicher, wird nicht gespeichert |
 | Anmelde-Cookie von Unraid | Angemeldet bleiben, solange die App läuft | Im Arbeitsspeicher. Solange eine Seite der Weboberfläche offen ist, auch in der Webansicht von Android. Gelöscht beim Schließen, oder beim nächsten Start, falls Android die App vorher beendet hat |
 | SSH-Port, öffentlicher Schlüssel des Servers und ob ein Schlüssel eingerichtet ist | Terminal über SSH | Im geschützten Speicher der App auf deinem Handy |
 | SSH-Schlüssel dieses Handys, nur wenn du ihn einrichtest | Anmeldung am Terminal ohne Passwort | Privater Teil im Android Keystore, der ihn nie herausgibt. Öffentlicher Teil auf deinem Server |
 | Ein- und Ausgaben im Terminal, Dateien, die du in der Weboberfläche hoch- oder herunterlädst | Ausführen, was du dort tust | Die App speichert sie nicht. Ein Download landet dort, wo du es auswählst |
 | Einstellungen wie App-Sperre und „Nur ansehen“, dazu je Server der Zeitpunkt der letzten Suche nach Container-Updates | Betrieb der App | Im geschützten Speicher der App auf deinem Handy |
-| Container-Protokolle und Meldungen deines Servers | Anzeige für dich | Nur im Arbeitsspeicher, wird nicht gespeichert |
+| Container-Protokolle, SMART-Werte und Meldungen deines Servers | Anzeige für dich | Nur im Arbeitsspeicher. Ein Protokoll, das du speicherst, landet dort, wo du es auswählst |
+| Hardware-Adressen (MAC) der Netzwerkkarten des Servers, vom Server gemeldet oder von dir eingetragen | Einschalten des Servers über dein Heimnetz (Wake-on-LAN) | Im geschützten Speicher der App auf deinem Handy |
 | Letzte Werte jedes Servers: Zustand, Platten samt Seriennummern, Freigaben, Container, virtuelle Maschinen, Netzwerk, USV und was der API-Schlüssel darf, mit Uhrzeit | Anzeige direkt nach dem Öffnen der App, bis dein Server geantwortet hat | Verschlüsselt im geschützten Speicher der App auf deinem Handy, mit einem Schlüssel aus dem Android Keystore. Neuere Werte ersetzen sie, mit dem Entfernen des Servers werden sie gelöscht |
 | Letzte Werte für das Widget auf dem Startbildschirm, nur wenn du eins anlegst: Zustand des Arrays, freier Platz, Fortschritt der Paritätsprüfung, Temperaturen von Sensoren und Platten, Plattenfehler, Namen von Sensoren und Platten wie „disk1“, Uhrzeit | Anzeige des Widgets zwischen zwei Abfragen | Im geschützten Speicher der App auf deinem Handy, ohne Adressen, Schlüssel, Seriennummern und Modelle |
 | Gesalzener Hash der Adressen deines Heimnetzes (Router, Adressbereich, DNS), nur mit Widget | Erkennen des Netzes, bevor das Widget im Hintergrund unverschlüsseltes `http` nutzt | Im geschützten Speicher der App auf deinem Handy |
@@ -119,6 +123,8 @@ Die App-Sperre nutzt den Systemdialog von Android. Fingerabdruck, Gesichtsdaten 
 - Dein eigener Server erhält die Anfragen der App zusammen mit dem API-Schlüssel und, zum Verwalten,
   mit deiner Anmeldung oder dem SSH-Schlüssel. Nutzt du eine unverschlüsselte
   `http`-Adresse, können andere im selben Netz diese Daten mitlesen.
+- Schaltest du einen Server übers Netz ein, schickt die App seine Hardware-Adresse (MAC) an alle Geräte in dem WLAN oder
+  LAN, in dem dein Handy gerade ist. Anders funktioniert Wake-on-LAN nicht. Mehr steht in dem Signal nicht, und es geht nur auf deinen Tipp hin raus.
 - Wenn du den Zugriff freigibst, die Weboberfläche eines Containers öffnest oder einem Link zu einer anderen Website
   folgst, zeigt dein Browser die Seite an. Dort gilt die Datenschutzerklärung des Browsers.
 - Unter „Verwaltung“ zeigt die App Seiten der Weboberfläche deines Unraid-Servers. Manche davon, vor allem App Store und
@@ -186,14 +192,15 @@ cargar además imágenes de otros servidores. El desarrollador no recibe ningún
 | --- | --- | --- |
 | Direcciones y nombres de los servidores, huellas de los certificados confirmados | Conectar con tu servidor | En el almacenamiento privado de la app en tu teléfono |
 | Clave de API de cada servidor | Iniciar sesión en la API de Unraid | En tu teléfono, cifrada con una clave de Android Keystore |
-| Contraseña de root, solo si activas «Recordar contraseña» (solo posible con HTTPS) | Volver a iniciar sesión en Unraid para recursos compartidos, ajustes, reinicio, apagado y, si la API no puede hacerlo, el uso de los contenedores y la búsqueda de sus actualizaciones, además de los valores de un SAI conectado mediante el plugin NUT | En tu teléfono, cifrada con una clave de Android Keystore |
+| Contraseña de root, solo si activas «Recordar contraseña» (solo posible con HTTPS) | Volver a iniciar sesión en Unraid para recursos compartidos, ajustes, reinicio, apagado, mover, reposo de los discos y valores SMART y, si la API no puede hacerlo, el uso de los contenedores y la búsqueda de sus actualizaciones, además de los valores de un SAI conectado mediante el plugin NUT | En tu teléfono, cifrada con una clave de Android Keystore |
 | Contraseña de root que escribes para iniciar sesión o para SSH | Iniciar sesión una vez | Solo en la memoria, no se guarda |
 | Cookie de sesión de Unraid | Mantener la sesión mientras la app está en marcha | En la memoria. Mientras hay una página de la interfaz web abierta, también en el componente web de Android. Se borra al cerrarla, o en el siguiente inicio si Android cerró antes la app |
 | Puerto SSH, clave pública del servidor y si hay una clave configurada | Terminal por SSH | En el almacenamiento privado de la app en tu teléfono |
 | Clave SSH de este teléfono, solo si la configuras | Entrar en el terminal sin contraseña | La parte privada en Android Keystore, que nunca la entrega. La parte pública en tu servidor |
 | Entrada y salida del terminal, archivos que subes o descargas en la interfaz web | Ejecutar lo que haces allí | La app no los guarda. Una descarga se guarda donde tú elijas |
 | Ajustes como el bloqueo de la app y «Solo ver», y por servidor la hora de la última búsqueda de actualizaciones de contenedores | Funcionamiento de la app | En el almacenamiento privado de la app en tu teléfono |
-| Registros de contenedores y avisos de tu servidor | Mostrártelos | Solo en la memoria, no se guardan |
+| Registros de contenedores, valores SMART y avisos de tu servidor | Mostrártelos | Solo en la memoria. Un registro que guardes va a donde tú elijas |
+| Direcciones de hardware (MAC) de las tarjetas de red del servidor, indicadas por el servidor o por ti | Encender el servidor por tu red de casa (Wake-on-LAN) | En el almacenamiento privado de la app en tu teléfono |
 | Últimos valores de cada servidor: estado, discos con números de serie, recursos compartidos, contenedores, máquinas virtuales, red, SAI y lo que permite la clave de API, con la hora | Mostrarte algo nada más abrir la app, hasta que responda tu servidor | Cifrados en el almacenamiento privado de la app en tu teléfono, con una clave de Android Keystore. Los valores nuevos los sustituyen y se borran al quitar el servidor |
 | Últimos valores para el widget de la pantalla de inicio, solo si añades uno: estado del array, espacio libre, progreso de la comprobación de paridad, temperaturas de sensores y discos, errores de disco, nombres de sensores y discos como «disk1», hora | Mostrar el widget entre dos consultas | En el almacenamiento privado de la app en tu teléfono, sin direcciones, claves, números de serie ni modelos |
 | Hash con sal de las direcciones de tu red doméstica (router, rango de direcciones, DNS), solo con un widget | Reconocer la red antes de que el widget use `http` sin cifrar en segundo plano | En el almacenamiento privado de la app en tu teléfono |
@@ -207,6 +214,8 @@ El bloqueo de la app usa el diálogo del sistema Android. La app nunca recibe tu
 - Tu propio servidor recibe las solicitudes de la app junto con la clave de API y, para administrarlo, tu
   sesión o la clave SSH. Si usas una dirección `http` sin cifrar,
   otras personas en la misma red pueden leer estos datos.
+- Cuando enciendes un servidor por la red, la app envía su dirección de hardware (MAC) a todos los dispositivos de la red
+  wifi o por cable en la que está tu teléfono. Wake-on-LAN solo funciona así. La señal no contiene nada más y solo se envía cuando tocas el botón.
 - Cuando autorizas el acceso, abres la interfaz web de un contenedor o sigues un enlace a otro sitio web, la página se
   abre en tu navegador. Allí se aplica la política de privacidad del navegador.
 - En «Gestión», la app muestra páginas de la interfaz web de tu servidor Unraid. Algunas, sobre todo la tienda de

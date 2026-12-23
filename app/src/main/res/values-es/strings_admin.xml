@@ -162,7 +162,7 @@
     <string name="terminal_ended">Sesión finalizada</string>
     <string name="terminal_reconnect">Volver a conectar</string>
     <string name="terminal_paste">Pegar</string>
-    <string name="container_shell">Shell</string>
+    <string name="container_shell">Consola</string>
     <string name="container_edit">Editar</string>
     <string name="container_live_log">Registro completo</string>
     <string name="owner_confirm_text">Confirma que eres tú antes de administrar el servidor como root.</string>

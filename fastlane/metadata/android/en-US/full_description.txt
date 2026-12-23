@@ -5,17 +5,19 @@ STORAGE
 • Usage, temperature and read errors of every disk
 • Start and stop the array, also an encrypted one
 • Run a parity check and see past checks
+• Start the mover, put disks to sleep, SMART values explained
 • Sleeping disks stay asleep
 
 CONTAINERS AND VMS
 • Start, stop, restart and pause
 • Several containers at once if you like
 • Update containers one by one or all at once
-• Read logs and open a container's web interface
+• Search and save logs, console inside the container
+• Open a container's web interface
 
 MANAGE YOUR SERVER
 • Keep an eye on network and UPS, also through the NUT plugin
-• Restart or shut down the server
+• Restart the server, shut it down or turn it on at home (Wake-on-LAN)
 • Create and edit shares
 • Terminal over SSH, with the server's key verified
 • Settings, plugins and apps through your server's web interface, right in the app

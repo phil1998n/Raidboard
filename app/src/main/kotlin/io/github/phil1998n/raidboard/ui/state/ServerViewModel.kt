@@ -26,6 +26,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -62,7 +63,10 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
     private val parityHistory = section(5.minutes) { it.api.parityHistory() }
     private var lastTraffic: Pair<ServerConnection, List<NetworkInterface>>? = null
     val network = section(10.seconds, Part.NETWORK) { connection ->
-        connection.api.network().withRates(lastTraffic?.takeIf { it.first === connection }?.second).also { lastTraffic = connection to it }
+        connection.api.network().withRates(lastTraffic?.takeIf { it.first === connection }?.second).also { networks ->
+            lastTraffic = connection to networks
+            attempt { container.store.learnWake(connection.server.id, wakeAddresses(networks)) }
+        }
     }
     private val ups = section(30.seconds, Part.UPS) { it.ups() }
     private val vms = section(10.seconds, Part.VMS) { it.api.virtualMachines() }
@@ -78,11 +82,29 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
         ::Access,
     ).state(currentAccess())
 
-    /** Neustart und Herunterfahren brauchen die Anmeldung als root, jetzt offen oder mit gemerktem Passwort. */
+    /** Neustart, Herunterfahren, Mover und Plattenschlaf brauchen die Anmeldung als root, jetzt offen oder mit gemerktem Passwort. */
     private val powerSupported = container.connection.flatMapLatest { connection ->
         connection?.web?.signedIn?.combine(app) { signedIn, data ->
             signedIn || data?.rememberedPasswords?.contains(connection.server.id) == true
         } ?: flowOf(false)
+    }.distinctUntilChanged()
+
+    /** Ohne Verwaltungszugang fragt niemand danach, sonst käme bei jedem Öffnen eine abgelehnte Anmeldung heraus. */
+    private val moverRunning: StateFlow<Section<Boolean?>> = combine(container.connection, powerSupported, app) { connection, supported, data ->
+        connection?.takeIf { supported && data?.viewOnly == false }
+    }.distinctUntilChanged().flatMapLatest { connection ->
+        if (connection == null) flowOf(Section()) else poll(30.seconds, refresh, now = now) { connection.web.moverRunning() }
+    }.state(Section())
+
+    private val waking = MutableStateFlow<Pair<String, WakeState>?>(null)
+    private var wakeJob: Job? = null
+    private val wakeState = combine(system, app, waking) { system, data, waking ->
+        val id = data?.activeServer?.id
+        when {
+            data == null || data.viewOnly || !system.failure.mayBeOff || data.wake[id]?.addresses.isNullOrEmpty() -> WakeState.UNAVAILABLE
+            waking?.first == id -> waking?.second ?: WakeState.READY
+            else -> WakeState.READY
+        }
     }
 
     val overview = combine(system, temperatures, storage, containers, vms) { system, temperatures, storage, containers, vms ->
@@ -91,8 +113,11 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
         .combine(powerSupported) { state, supported -> state.copy(powerSupported = supported) }
         .combine(network) { state, network -> state.copy(network = network) }
         .combine(ups) { state, ups -> state.copy(ups = ups) }
+        .combine(wakeState) { state, wake -> state.copy(wake = wake) }
         .state(OverviewUiState(system.value, temperatures.value, storage.value, containers.value, vms.value, currentAccess().on(storage.value), false, network.value, ups.value))
-    val storageScreen = combine(storage, shares, access) { storage, shares, access -> StorageUiState(storage, shares, access.on(storage)) }
+    val storageScreen = combine(storage, shares, access, powerSupported, moverRunning) { storage, shares, access, rootReady, mover ->
+        StorageUiState(storage, shares, access.on(storage), rootReady, mover)
+    }
         .state(StorageUiState(storage.value, shares.value, currentAccess().on(storage.value)))
     val parityScreen = combine(parityHistory, storage) { history, storage -> ParityUiState(history, storage.data?.parity) }.state(ParityUiState())
     private val updatesCheckedAt = app.map { data -> data?.activeServer?.let { data.updatesCheckedAt[it.id] } }
@@ -132,7 +157,7 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
 
     /** Worauf sich Aktionen in [area] stützen. */
     private fun sectionOf(area: Area): StateFlow<Section<*>> = when (area) {
-        Area.ARRAY, Area.POWER -> storage
+        Area.ARRAY, Area.POWER, Area.DRIVES -> storage
         Area.DOCKER -> containers
         Area.VMS -> vms
         Area.NOTIFICATIONS -> unreadList
@@ -209,6 +234,32 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
         pending.value = null
         pendingConnection = null
     }
+
+    /** Weckt den gewählten Server und fragt danach öfter nach, bis er antwortet. */
+    fun wake() {
+        val data = app.value?.takeUnless { it.viewOnly } ?: return
+        val id = data.activeServer?.id ?: return
+        val addresses = data.wake[id]?.addresses?.takeIf { it.isNotEmpty() } ?: return
+        wakeJob?.cancel()
+        waking.value = id to WakeState.SENDING
+        wakeJob = viewModelScope.launch {
+            val sent = attempt { container.waker.wake(addresses) }.getOrDefault(false)
+            waking.value = id to if (sent) WakeState.WAITING else WakeState.NO_HOME_NETWORK
+            if (!sent) return@launch
+            repeat(WAKE_CHECKS) {
+                delay(WAKE_PAUSE)
+                if (app.value?.activeServer?.id != id || system.value.run { data != null && isConfirmed }) {
+                    waking.value = null
+                    return@launch
+                }
+                refresh.tryEmit(Unit)
+            }
+            waking.value = id to WakeState.NO_ANSWER
+        }
+    }
+
+    /** Eine leere Liste schaltet das Wecken für diesen Server ab. */
+    fun setWake(serverId: String, addresses: List<MacAddress>) = edit { container.store.setWake(serverId, WakeSettings(addresses, manual = true)) }
 
     fun activate(serverId: String?) = edit { container.store.activate(serverId) }
     fun remove(serverId: String) = edit { container.removeServer(serverId) }
@@ -289,8 +340,14 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
         }
     }
 
+    /** Ein ausgeschalteter Server antwortet gar nicht. Bei jedem anderen Fehler läuft er. */
+    private val ApiFailure?.mayBeOff get() = this is ApiFailure.Unreachable || this is ApiFailure.Timeout
+
     private companion object {
         const val STOP_AFTER_MILLIS = 5_000L
         const val LOG_LINES = 300
+        /** Fünf Minuten. Server mit vielen Platten brauchen so lange zum Starten. */
+        const val WAKE_CHECKS = 60
+        val WAKE_PAUSE = 5.seconds
     }
 }

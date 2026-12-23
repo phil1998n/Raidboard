@@ -96,7 +96,7 @@ query ParityHistory {
 }
 
 query Network {
-  info { id networkInterfaces { id name speed ipAddress } }
+  info { id networkInterfaces { id name speed ipAddress macAddress } }
   metrics { id network { id name operstate bytesReceived bytesSent lastUpdated } }
 }
 

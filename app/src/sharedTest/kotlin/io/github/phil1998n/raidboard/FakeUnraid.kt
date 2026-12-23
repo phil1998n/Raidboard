@@ -20,6 +20,7 @@ import okhttp3.WebSocketListener
 class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     val server = MockWebServer()
     val web = FakeWebGui()
+    @Volatile var parityRunning = true
     val operations = CopyOnWriteArrayList<String>()
     val keysSeen = CopyOnWriteArrayList<String?>()
     val answers = mutableMapOf<String, () -> MockResponse>()
@@ -73,8 +74,8 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
         "Temperatures" -> """{"metrics":{"id":"m","temperature":{"id":"t","sensors":[{"id":"s","name":"CPU","type":"CPU_PACKAGE","current":{"value":104,"unit":"FAHRENHEIT","status":"NORMAL"}}]}}}"""
         "Array" -> """{"array":{"id":"a","state":"$arrayState","capacity":{"kilobytes":{"free":"1000","used":"3000","total":"4000"}},
             "parities":[${disk("parity", 0, "PARITY")}],
-            "disks":[${disk("disk1", 1, "DATA", fsType = if (arrayPassword == null) "xfs" else "luks:xfs")},${disk("disk2", 2, "DATA", temp = "null", spinning = false)},${disk("", 3, "DATA", status = "DISK_NP")}],
-            "caches":[],"parityCheckStatus":{"date":null,"duration":null,"speed":"0","status":"RUNNING","errors":null,"progress":41,"correcting":false,"paused":false,"running":true}}}"""
+            "disks":[${disk("disk1", 1, "DATA", spinning = "disk1" !in web.asleep, fsType = if (arrayPassword == null) "xfs" else "luks:xfs")},${disk("disk2", 2, "DATA", temp = "null", spinning = "disk2" !in web.asleep)},${disk("", 3, "DATA", status = "DISK_NP")}],
+            "caches":[],"parityCheckStatus":{"date":null,"duration":null,"speed":"0","status":"${if (parityRunning) "RUNNING" else "COMPLETED"}","errors":null,"progress":41,"correcting":false,"paused":false,"running":$parityRunning}}}"""
         "Shares" -> """{"shares":[{"id":"s1","name":"media","free":1000,"used":3000,"size":0,"cache":true,"comment":"Filme"}]}"""
         "TemperatureLimits" -> """{"display":{"id":"d","hot":45,"max":55}}"""
         "Containers" -> """{"docker":{"id":"d","containers":[
@@ -86,7 +87,7 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
             {"date":"2026-12-01T03:00:00.000Z","duration":50400,"speed":"138.9 MB/s","status":"COMPLETED","errors":0},
             {"date":"2026-11-01T03:00:00.000Z","duration":3600,"speed":"150000000","status":"CANCELLED","errors":2},
             {"date":null,"duration":0,"speed":"0","status":"COMPLETED","errors":0}]}"""
-        "Network" -> """{"info":{"id":"i","networkInterfaces":[{"id":"e","name":"eth0","speed":2500,"ipAddress":""},{"id":"b","name":"br0","speed":-1,"ipAddress":"192.168.1.10"}]},
+        "Network" -> """{"info":{"id":"i","networkInterfaces":[{"id":"e","name":"eth0","macAddress":"1C:2D:3E:4F:5A:6B","speed":2500,"ipAddress":""},{"id":"b","name":"br0","macAddress":"1c:2d:3e:4f:5a:6b","speed":-1,"ipAddress":"192.168.1.10"}]},
             "metrics":{"id":"m","network":[${traffic("eth0")},${traffic("br0")},${traffic("vethab12")},${traffic("docker0")}]}}"""
         "Plugins" -> """{"installedUnraidPlugins":["dynamix.unraid.net.plg"${if (web.nut == null) "" else ",\"nut-dw.plg\""}]}"""
         "Ups" -> """{"upsDevices":[]}"""

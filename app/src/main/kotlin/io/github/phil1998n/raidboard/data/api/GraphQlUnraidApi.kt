@@ -358,7 +358,7 @@ class GraphQlUnraidApi(
     private fun ServerAction.toMutation(): Mutation<*> = when (this) {
         is ServerAction.StartArray -> password?.let(::StartEncryptedArrayMutation) ?: SetArrayStateMutation(ArrayStateInputState.START)
         ServerAction.StopArray -> SetArrayStateMutation(ArrayStateInputState.STOP)
-        is ServerAction.PowerAction, is ServerAction.ContainerBatch -> throw ApiFailure.Unsupported()
+        is ServerAction.PowerAction, is ServerAction.ContainerBatch, ServerAction.StartMover, is ServerAction.SpinDisk, is ServerAction.SpinAllDisks -> throw ApiFailure.Unsupported()
         is ServerAction.StartParityCheck -> ParityStartMutation(correct)
         ServerAction.PauseParityCheck -> ParityPauseMutation()
         ServerAction.ResumeParityCheck -> ParityResumeMutation()

@@ -162,7 +162,7 @@
     <string name="terminal_ended">Session ended</string>
     <string name="terminal_reconnect">Connect again</string>
     <string name="terminal_paste">Paste</string>
-    <string name="container_shell">Shell</string>
+    <string name="container_shell">Console</string>
     <string name="container_edit">Edit</string>
     <string name="container_live_log">Full log</string>
     <string name="owner_confirm_text">Confirm that it is you before you manage the server as root.</string>

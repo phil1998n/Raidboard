@@ -15,6 +15,7 @@ import io.github.phil1998n.raidboard.domain.ContainerStats
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.ShareExport
 import io.github.phil1998n.raidboard.domain.ShareSettings
+import io.github.phil1998n.raidboard.domain.SmartReport
 import io.github.phil1998n.raidboard.domain.UpsStatus
 import io.github.phil1998n.raidboard.domain.WebAdmin
 import java.io.IOException
@@ -179,7 +180,36 @@ class WebSession(
     override suspend fun reboot() = power("reboot")
     override suspend fun shutDown() = power("shutdown")
 
-    override suspend fun checkForUpdates() = post("/plugins/dynamix.docker.manager/include/DockerUpdate.php", emptyMap())
+    override suspend fun checkForUpdates() {
+        post("/plugins/dynamix.docker.manager/include/DockerUpdate.php", emptyMap())
+    }
+
+    override suspend fun moverRunning(): Boolean? {
+        requireControl()
+        val http = signedInHttp()
+        return parseMoverRunning(get(http, "${http.address.url}/Settings/MoverSettings".toHttpUrl()))
+    }
+
+    override suspend fun startMover() {
+        if (moverRunning() != false) throw ApiFailure.MoverUnavailable()
+        post("/update.htm", mapOf("cmdStartMover" to "Move"))
+    }
+
+    override suspend fun spin(disk: String?, up: Boolean) {
+        val action = if (up) "up" else "down"
+        // So ruft es die Hauptseite auf. Ohne Namen steht die Richtung im Feld für das Gerät.
+        post(
+            "/webGui/include/ToggleState.php",
+            if (disk == null) mapOf("device" to action) else mapOf("device" to "Device", "name" to disk, "action" to action),
+        )
+    }
+
+    override suspend fun smart(disk: String, device: String): SmartReport {
+        suspend fun table(command: String) = post(
+            "/webGui/include/SmartInfo.php", mapOf("cmd" to command, "port" to device, "name" to disk), isAction = false,
+        )
+        return parseSmart(table("attributes"), table("identify"))
+    }
 
     override suspend fun nutUps(): UpsStatus? {
         requireControl()
@@ -229,16 +259,17 @@ class WebSession(
     }
 
     /** Schickt eine Änderung genau einmal. Der Schutzschlüssel wird vorher frisch gelesen und prüft zugleich die Sitzung. */
-    private suspend fun post(path: String, fields: Map<String, String>) {
+    private suspend fun post(path: String, fields: Map<String, String>, isAction: Boolean = true): String {
         requireControl()
         val http = signedInHttp()
         val token = token(http)
         val form = FormBody.Builder().apply { fields.forEach { (key, value) -> add(key, value) } }.add("csrf_token", token).build()
         val page = http.send(
             Request.Builder().url("${http.address.url}$path").header("Cookie", cookies[http.address.url].orEmpty()).post(form).build(),
-            isAction = true,
+            isAction,
         )
         if (page.status != 200) throw failureForStatus(page.status) ?: ApiFailure.ServerError("HTTP ${page.status}")
+        return page.body
     }
 
     private fun requireControl() {

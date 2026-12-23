@@ -11,6 +11,7 @@ import io.github.phil1998n.raidboard.data.web.DemoWebAdmin
 import io.github.phil1998n.raidboard.data.web.PasswordStore
 import io.github.phil1998n.raidboard.data.web.WebSession
 import io.github.phil1998n.raidboard.domain.ApiFailure
+import io.github.phil1998n.raidboard.domain.Area
 import io.github.phil1998n.raidboard.domain.ArrayState
 import io.github.phil1998n.raidboard.domain.ContainerStats
 import io.github.phil1998n.raidboard.domain.Permissions
@@ -59,6 +60,7 @@ class ServerConnection(
     /** Merkt sich über den Neustart der App hinaus, wann der Server zuletzt nach Updates gesucht hat. */
     private val onUpdatesChecked: suspend (Instant) -> Unit = {},
     private val arrayCheckInterval: Duration = 3.seconds,
+    private val spinCheckInterval: Duration = 2.seconds,
 ) {
     /** Verwaltung über die Weboberfläche, mit eigener Anmeldung als root. */
     val web: WebAdmin = if (api is GraphQlUnraidApi) WebSession(api::http, passwords, isViewOnly) else DemoWebAdmin(isViewOnly)
@@ -163,6 +165,29 @@ class ServerConnection(
         throw ApiFailure.ArrayStillStopped()
     }
 
+    /** Unraid bietet das alles nur bei laufendem Array an und nicht, solange die Parität arbeitet. */
+    private suspend fun runOnDrives(action: ServerAction) {
+        val storage = api.storage()
+        if (storage.state != ArrayState.STARTED || storage.parity.isActive) {
+            throw if (action == ServerAction.StartMover) ApiFailure.MoverUnavailable() else ApiFailure.NotApplied()
+        }
+        when (action) {
+            ServerAction.StartMover -> web.startMover()
+            is ServerAction.SpinAllDisks -> web.spin(null, action.up)
+            is ServerAction.SpinDisk -> {
+                web.spin(action.name, action.up)
+                repeat(SPIN_CHECKS) {
+                    delay(spinCheckInterval)
+                    // Fällt die Nachfrage aus oder nennt der Server keinen Zustand, zeigt ihn die nächste Abfrage.
+                    val spinning = attempt { api.storage() }.getOrNull()?.allDisks?.firstOrNull { it.name == action.name }?.spinning ?: return
+                    if (spinning == action.up) return
+                }
+                throw if (action.up) ApiFailure.NotApplied() else ApiFailure.DiskStillAwake()
+            }
+            else -> throw ApiFailure.Unsupported()
+        }
+    }
+
     /** Startet eine Aktion unabhängig vom sichtbaren Bildschirm. Läuft das Ziel schon, passiert nichts. */
     fun run(action: ServerAction) {
         if (action.target in runningTargets.getAndUpdate { it + action.target }) return
@@ -170,7 +195,7 @@ class ServerConnection(
             var updates: Int? = null
             var batch: BatchOutcome? = null
             val failure = try {
-                if (isViewOnly() || (action !is ServerAction.PowerAction && permissionState.value?.allows(action) != true)) throw ApiFailure.MissingPermission()
+                if (isViewOnly() || (!action.area.needsRoot && permissionState.value?.allows(action) != true)) throw ApiFailure.MissingPermission()
                 when {
                     action == ServerAction.CheckForUpdates -> {
                         updates = checkForUpdates()
@@ -178,7 +203,11 @@ class ServerConnection(
                     }
                     action is ServerAction.ContainerBatch -> batch = runBatch(action)
                     action is ServerAction.StartArray && action.password != null -> startEncryptedArray(action)
-                    server.isDemo -> api.run(action)
+                    server.isDemo -> {
+                        api.run(action)
+                        if (action == ServerAction.StartMover) web.startMover()
+                    }
+                    action.area == Area.DRIVES -> runOnDrives(action)
                     action == ServerAction.RestartServer -> web.reboot()
                     action == ServerAction.ShutDownServer -> web.shutDown()
                     else -> api.run(action)
@@ -233,6 +262,8 @@ class ServerConnection(
 
     private companion object {
         const val ARRAY_CHECKS = 5
+        /** Eine Festplatte braucht zum Anlaufen oft zehn Sekunden. */
+        const val SPIN_CHECKS = 8
         const val NUT_PLUGIN = "nut-dw.plg"
     }
 }

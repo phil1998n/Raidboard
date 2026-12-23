@@ -24,9 +24,9 @@ Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible 
 
 - **Resumen:** estado del servidor, espacio libre, CPU, memoria, temperaturas, red y SAI (apcupsd o el plugin NUT). Lo más importante también como widget en la pantalla de inicio
 - **Discos:** array, pools, recursos compartidos y cada disco con su uso, temperatura y errores de lectura. Iniciar y
-  detener el array, también si está cifrado, comprobar la paridad y ver las comprobaciones anteriores
-- **Contenedores y VM:** iniciar, detener y reiniciar, también varios contenedores a la vez, actualizar contenedores, leer registros, abrir interfaces web
-- **Gestión:** editar recursos compartidos, reiniciar o apagar el servidor, terminal SSH, y ajustes, plugins y
+  detener el array, también si está cifrado, comprobar la paridad y ver las comprobaciones anteriores, iniciar el mover, suspender discos, leer valores SMART
+- **Contenedores y VM:** iniciar, detener y reiniciar, también varios contenedores a la vez, actualizar contenedores, buscar en los registros completos y guardarlos, consola dentro del contenedor, abrir interfaces web
+- **Gestión:** editar recursos compartidos, reiniciar, apagar o encender el servidor por la red de casa (Wake-on-LAN), terminal SSH, y ajustes, plugins y
   aplicaciones a través de la propia interfaz web de Unraid dentro de la app
 - **Avisos:** leer y archivar las advertencias de Unraid, y si quieres, también como notificaciones en el móvil
 - **Seguridad:** confirmaciones que indican el servidor, modo «Solo ver» y bloqueo de la app con huella, rostro o bloqueo de
@@ -35,7 +35,8 @@ Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible 
 - **Varios servidores** y un servidor de demostración con datos inventados para probar
 
 **Probado:** Raidboard funciona en un teléfono real con un servidor real (Unraid 7.4.1), también al guardar recursos
-compartidos, detener el array, reiniciar y apagar. Iniciar un array cifrado solo se ha probado hasta ahora con servidores simulados.
+compartidos, detener el array, reiniciar y apagar. Iniciar un array cifrado, el mover, el reposo de los discos
+y Wake-on-LAN solo se han probado hasta ahora con servidores simulados.
 
 Raidboard es un proyecto independiente. No lo desarrolla ni lo respalda Lime Technology, Inc. Unraid® es una marca
 registrada de Lime Technology, Inc.
@@ -75,7 +76,7 @@ en la WebGUI, que crea una clave de API propia para la app, o pegar tú mismo un
 - La API no permite editar recursos compartidos, cambiar ajustes ni reiniciar el servidor. Para eso puedes iniciar sesión
   con la contraseña de root, que solo se recuerda con HTTPS y si tú quieres. Un SAI conectado al plugin NUT también necesita este inicio de sesión. El terminal usa SSH con una clave de servidor confirmada.
 - Para acceder fuera de casa, usa Tailscale o WireGuard. No expongas tu servidor a internet.
-- Los discos en reposo siguen en reposo: la app solo usa consultas que no los activan.
+- Los discos en reposo siguen en reposo: la app solo usa consultas que no los activan. Tú decides cuándo despertar un disco.
 
 Más información en la [política de privacidad](PRIVACY.md#política-de-privacidad-de-raidboard) y en
 [SECURITY.md](SECURITY.md) (en inglés).

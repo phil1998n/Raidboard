@@ -12,7 +12,9 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.phil1998n.raidboard.data.ServerConnection
+import io.github.phil1998n.raidboard.data.net.LocalWaker
 import io.github.phil1998n.raidboard.data.net.ServerProbe
+import io.github.phil1998n.raidboard.data.net.Waker
 import io.github.phil1998n.raidboard.data.ssh.DemoTerminalAccess
 import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
 import io.github.phil1998n.raidboard.data.ssh.SshAccess
@@ -54,6 +56,8 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
     val store = AppStore(File(directory, "servers.json"), cipher)
     val lastSeen = LastSeen(File(directory, "last-seen"), cipher)
     val probe = ServerProbe()
+    /** Ohne Android gibt es kein Netz, in das ein Paket gehen könnte. */
+    var waker = Waker { false }
     val connection: StateFlow<ServerConnection?> = current.asStateFlow()
 
     init {
@@ -132,7 +136,9 @@ class RaidboardApplication : Application() {
         super.onCreate()
         deleteWebViewData(dataDir, cacheDir)
         container = AppContainer(noBackupFilesDir, KeystoreCipher())
-        container.watchNetwork(getSystemService(ConnectivityManager::class.java))
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        container.watchNetwork(connectivity)
+        container.waker = LocalWaker(connectivity)
         widgets = Widgets(this, container, WidgetStore(File(noBackupFilesDir, "widgets.json")))
         widgets.watch()
         watcher = Watcher(this, container, WatchStore(File(noBackupFilesDir, "watch.json")))

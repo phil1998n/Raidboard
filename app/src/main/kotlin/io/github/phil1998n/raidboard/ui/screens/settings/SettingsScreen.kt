@@ -22,9 +22,12 @@ import io.github.phil1998n.raidboard.AppTheme
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.store.AppData
 import io.github.phil1998n.raidboard.data.store.NavigationArea
+import io.github.phil1998n.raidboard.domain.MacAddress
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.ui.components.*
+import io.github.phil1998n.raidboard.ui.screens.setup.InputField
+import androidx.compose.ui.text.input.KeyboardType
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
 import io.github.phil1998n.raidboard.ui.theme.Raid
@@ -37,6 +40,7 @@ class SettingsActions(
     val onAddRemote: (Server) -> Unit,
     val onRemoveRemote: (Server) -> Unit,
     val onRemove: (Server) -> Unit,
+    val onWake: (Server, List<MacAddress>) -> Unit,
     val onLanguage: (AppLanguage) -> Unit,
     val onTheme: (AppTheme) -> Unit,
     val onOverview: () -> Unit,
@@ -63,10 +67,11 @@ fun SettingsScreen(
     var choosingTheme by remember { mutableStateOf(false) }
     var choosingAreas by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Server?>(null) }
+    var waking by remember { mutableStateOf<Server?>(null) }
     ScreenList(modifier) {
         block("header") { SubpageHeader(stringResource(R.string.settings), actions.onBack) }
         block("serversTitle") { SectionTitle(stringResource(R.string.servers), Modifier.padding(top = 8.dp)) }
-        data.servers.forEach { server -> block(server.id) { ServerCard(server, actions) { removing = server } } }
+        data.servers.forEach { server -> block(server.id) { ServerCard(server, actions, data.wake[server.id]?.addresses.orEmpty().isNotEmpty(), { waking = server }) { removing = server } } }
         block("add") {
             if (data.servers.isEmpty()) Muted(stringResource(R.string.no_servers), Modifier.padding(bottom = 12.dp))
             PillButton(stringResource(R.string.welcome_add), actions.onAdd, icon = R.drawable.ic_plus)
@@ -160,6 +165,7 @@ fun SettingsScreen(
     if (choosingLanguage) LanguageSheet(language, actions.onLanguage) { choosingLanguage = false }
     if (choosingTheme) ThemeSheet(theme, actions.onTheme) { choosingTheme = false }
     if (choosingAreas) NavigationSheet(data.hiddenAreas, actions.onAreaVisible) { choosingAreas = false }
+    waking?.let { server -> WakeSheet(server.name, data.wake[server.id]?.addresses.orEmpty(), { actions.onWake(server, it) }) { waking = null } }
     removing?.let { server ->
         ConfirmSheet(
             stringResource(R.string.remove_server_title, server.name), stringResource(R.string.remove_server_text) +
@@ -189,10 +195,16 @@ private fun NavigationSheet(hidden: Set<NavigationArea>, onVisible: (NavigationA
 }
 
 @Composable
-private fun ServerCard(server: Server, actions: SettingsActions, onRemove: () -> Unit) = RaidCard(Modifier.fillMaxWidth()) {
+private fun ServerCard(server: Server, actions: SettingsActions, canWake: Boolean, onWake: () -> Unit, onRemove: () -> Unit) = RaidCard(Modifier.fillMaxWidth()) {
     Text(server.name, style = MaterialTheme.typography.titleLarge)
     AddressRow(R.drawable.ic_house, R.string.address_home, server.local)
     server.remote?.let { AddressRow(R.drawable.ic_globe, R.string.address_away, it) }
+    IconRow(
+        stringResource(R.string.wake_setting), stringResource(if (canWake) R.string.wake_setting_on else R.string.wake_setting_off),
+        Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onWake),
+        leading = { IconDisc(R.drawable.ic_power) },
+        trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (server.remote == null) {
             SoftButton(stringResource(R.string.add_remote), { actions.onAddRemote(server) }, Modifier.fillMaxWidth(), R.drawable.ic_plus)
@@ -200,6 +212,26 @@ private fun ServerCard(server: Server, actions: SettingsActions, onRemove: () ->
             SoftButton(stringResource(R.string.remove_remote), { actions.onRemoveRemote(server) }, Modifier.fillMaxWidth(), R.drawable.ic_x)
         }
         SoftButton(stringResource(R.string.remove_server), onRemove, Modifier.fillMaxWidth(), R.drawable.ic_trash, content = Raid.colors.bad)
+    }
+}
+
+/** Meist trägt sich die Adresse von selbst ein, sobald der Server einmal verbunden war. */
+@Composable
+private fun WakeSheet(serverName: String, known: List<MacAddress>, onSave: (List<MacAddress>) -> Unit, onDismiss: () -> Unit) = FloatingSheet(onDismiss) { close ->
+    var text by remember { mutableStateOf(known.joinToString(", ")) }
+    val entered = text.split(',', ';', ' ', '\n').filter(String::isNotBlank)
+    val addresses = entered.mapNotNull(MacAddress::parse).distinct()
+    val valid = addresses.size == entered.size
+    val save = { if (valid) close { onDismiss(); if (addresses != known) onSave(addresses) } }
+    SheetTitle(stringResource(R.string.wake_setting), stringResource(R.string.wake_setting_text, serverName))
+    InputField(
+        text, { text = it.take(200) }, stringResource(R.string.wake_address), KeyboardType.Ascii, save,
+        error = if (valid) null else stringResource(R.string.wake_address_invalid), container = Raid.colors.soft,
+    )
+    Muted(stringResource(R.string.wake_setting_help))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        PillButton(stringResource(R.string.save), save, icon = R.drawable.ic_check, enabled = valid)
+        QuietButton(stringResource(R.string.cancel), { close(onDismiss) })
     }
 }
 

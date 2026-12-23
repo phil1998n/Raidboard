@@ -7,9 +7,11 @@ package io.github.phil1998n.raidboard.data.store
 import android.util.AtomicFile
 import io.github.phil1998n.raidboard.data.ssh.SshSettingsStore
 import io.github.phil1998n.raidboard.data.web.PasswordStore
+import io.github.phil1998n.raidboard.domain.MacAddress
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.SshSettings
+import io.github.phil1998n.raidboard.domain.WakeSettings
 import java.io.File
 import java.io.FileNotFoundException
 import java.time.Instant
@@ -60,6 +62,8 @@ data class AppData(
     val ssh: Map<String, SshSettings> = emptyMap(),
     /** Letzte erfolgreiche Suche nach Container-Updates je Server, von diesem Handy aus. */
     val updatesCheckedAt: Map<String, Instant> = emptyMap(),
+    /** Womit sich ein ausgeschalteter Server wecken lässt. */
+    val wake: Map<String, WakeSettings> = emptyMap(),
 ) {
     val activeServer: Server?
         get() = if (activeServerId == Server.DEMO_ID) Server.demo()
@@ -73,6 +77,9 @@ private data class StoredAddress(val url: String, val pin: String? = null)
 private data class StoredSsh(val port: Int, val hostKey: String? = null, val keyInstalled: Boolean = false)
 
 @Serializable
+private data class StoredWake(val addresses: List<String> = emptyList(), val manual: Boolean = false)
+
+@Serializable
 private data class StoredServer(
     val id: String,
     val name: String,
@@ -82,6 +89,7 @@ private data class StoredServer(
     @SerialName("password") val encryptedPassword: String? = null,
     val ssh: StoredSsh? = null,
     val updatesChecked: Long? = null,
+    val wake: StoredWake? = null,
 )
 
 @Serializable
@@ -133,7 +141,7 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         // An ein neues Ziel ginge das gemerkte Passwort sonst ohne Rückfrage.
         val trusted = listOfNotNull(previous?.local, previous?.remote)
         val password = previous?.encryptedPassword?.takeIf { listOfNotNull(server.local, server.remote).all { it.store() in trusted } }
-        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, password, previous?.ssh, previous?.updatesChecked)
+        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, password, previous?.ssh, previous?.updatesChecked, previous?.wake)
         val index = old.servers.indexOfFirst { it.id == server.id }
         old.copy(
             servers = if (index < 0) old.servers + entry else old.servers.toMutableList().also { it[index] = entry },
@@ -181,6 +189,17 @@ class AppStore(file: File, private val cipher: SecretCipher) {
 
     suspend fun setUpdatesChecked(serverId: String, at: Instant) = update { old ->
         old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(updatesChecked = at.toEpochMilli()) else it })
+    }
+
+    suspend fun setWake(serverId: String, wake: WakeSettings) = update { old ->
+        val stored = StoredWake(wake.addresses.map { it.toString() }, wake.manual)
+        old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(wake = stored) else it })
+    }
+
+    /** Merkt sich, was der laufende Server meldet, denn ausgeschaltet kann er es nicht mehr sagen. */
+    suspend fun learnWake(serverId: String, addresses: List<MacAddress>) {
+        val known = state.value?.takeIf { data -> data.servers.any { it.id == serverId } }?.wake?.get(serverId) ?: return
+        if (addresses.isNotEmpty() && !known.manual && known.addresses != addresses) setWake(serverId, WakeSettings(addresses))
     }
 
     suspend fun activate(id: String?) = update { it.copy(active = id) }
@@ -241,6 +260,9 @@ class AppStore(file: File, private val cipher: SecretCipher) {
             server.id to (server.ssh?.let { SshSettings(it.port, it.hostKey, it.keyInstalled) } ?: SshSettings())
         },
         updatesCheckedAt = servers.mapNotNull { server -> server.updatesChecked?.let { server.id to Instant.ofEpochMilli(it) } }.toMap(),
+        wake = servers.associate { server ->
+            server.id to (server.wake?.let { WakeSettings(it.addresses.mapNotNull(MacAddress::parse), it.manual) } ?: WakeSettings())
+        },
         rememberedPasswords = servers.filter { it.encryptedPassword != null }.map { it.id }.toSet(),
     )
 }

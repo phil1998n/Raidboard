@@ -1,9 +1,8 @@
-Novedades de la 1.1:
+Novedades de la 1.2:
 
-• Notificaciones en el móvil para avisos, alertas y caídas
-• Inicia, detén o actualiza varios contenedores a la vez
-• Red, SAI (también con el plugin NUT) e historial de paridad
-• Inicia un array cifrado
-• Se ve que la búsqueda de actualizaciones está en marcha y cuándo fue la última
-• Tema claro u oscuro y resumen a tu medida
-• Los últimos valores nada más abrir la app
+• Registro completo del contenedor: busca, filtra avisos y errores, guárdalo como archivo
+• Consola dentro del contenedor
+• Inicia el mover
+• Suspende y despierta discos
+• Valores SMART con explicación
+• Enciende el servidor por la red de casa (Wake-on-LAN)
