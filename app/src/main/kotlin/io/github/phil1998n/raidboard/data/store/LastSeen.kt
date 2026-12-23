@@ -99,7 +99,7 @@ class LastSeen(file: File, private val cipher: SecretCipher) {
         withContext(Dispatchers.IO) {
             val wanted = snapshots.filterKeys { it in serverIds }
             if (wanted.isEmpty()) return@withContext file.delete()
-            runCatching {
+            try {
                 val content = cipher.encrypt(json.encodeToString(wanted)).toByteArray()
                 val stream = file.startWrite()
                 try {
@@ -109,8 +109,10 @@ class LastSeen(file: File, private val cipher: SecretCipher) {
                     file.failWrite(stream)
                     throw e
                 }
+            } catch (_: Exception) {
+                // Lieber nichts Gemerktes als eine alte Datei, in der noch ein entfernter Server steht.
+                file.delete()
             }
-            Unit
         }
     }
 }

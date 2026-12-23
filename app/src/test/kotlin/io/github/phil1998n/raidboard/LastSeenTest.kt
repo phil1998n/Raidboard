@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.data.store.LastSeen
 import io.github.phil1998n.raidboard.data.store.Part
+import io.github.phil1998n.raidboard.data.store.SecretCipher
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
@@ -177,6 +178,21 @@ class LastSeenTest {
         container.removeServer("1")
         assertFalse(file.exists())
         assertNull(container.lastSeen.section("1", Part.STORAGE).data)
+    }
+
+    @Test fun aFailedSaveLeavesNoRemovedServerBehind() = runBlocking {
+        var broken = false
+        val cipher = object : SecretCipher {
+            override fun encrypt(plain: String) = if (broken) error("Keystore") else ReversingCipher.encrypt(plain)
+            override fun decrypt(encrypted: String) = ReversingCipher.decrypt(encrypted)
+        }
+        val seen = LastSeen(file, cipher).apply { load() }
+        for (id in listOf("1", "2")) seen.keep(id, Part.SHARES, Section(emptyList<Share>(), Instant.now()))
+        seen.save(setOf("1", "2"))
+        assertTrue(file.exists())
+        broken = true
+        seen.save(setOf("2"))
+        assertFalse(file.exists())
     }
 
     @Test fun theDemoIsNeverSavedAndABrokenFileIsIgnored() = runBlocking {
