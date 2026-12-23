@@ -1,8 +1,13 @@
 Novedades de la 1.2:
 
-• Registro completo del contenedor: busca, filtra avisos y errores, guárdalo como archivo
-• Consola dentro del contenedor
-• Inicia el mover
-• Suspende y despierta discos
-• Valores SMART con explicación
-• Enciende el servidor por la red de casa (Wake-on-LAN)
+• Busca y guarda el registro completo del contenedor, consola incluida
+• Inicia el mover, suspende discos, valores SMART
+• Enciende el servidor en casa (Wake-on-LAN)
+
+Con el plugin de Raidboard, opcional, en Unraid:
+• Mensajes instantáneos cifrados
+• Historial de semanas
+• Acciones programadas
+• Tarjeta gráfica, ventiladores y ZFS
+• SMART de discos en reposo, actualizaciones de plugins
+• Encuentra el servidor en la red

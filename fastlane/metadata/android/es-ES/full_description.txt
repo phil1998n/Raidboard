@@ -30,6 +30,14 @@ AVISOS
 • Leer y archivar los avisos de Unraid
 • Si quieres, notificaciones de avisos, alertas y caídas, con una comprobación cada 15 minutos aproximadamente
 
+CON EL PLUGIN DE RAIDBOARD, OPCIONAL
+• Mensajes instantáneos, cifrados para tu móvil
+• Historial de días y semanas
+• Acciones programadas para contenedores y servidor
+• Tarjeta gráfica, ventiladores y ZFS en el resumen
+• Últimos valores SMART también de discos en reposo
+• Ver actualizaciones de plugins y encontrar el servidor en la red de casa
+
 SEGURIDAD
 • Las acciones delicadas piden confirmación; para detener el array hay que deslizar
 • «Solo ver» oculta todo lo que modifica el servidor
@@ -37,7 +45,7 @@ SEGURIDAD
 • Las credenciales se guardan cifradas en tu móvil
 
 PRIVACIDAD
-Raidboard solo se conecta a los servidores que tú añades. Si abres la interfaz web de Unraid, sus páginas pueden cargar imágenes de otros servidores como en un navegador, por ejemplo en apps y plugins. Sin cuenta, sin anuncios, sin rastreo. El código fuente es abierto, con licencia GPL 3.0.
+Raidboard solo se conecta a los servidores que tú añades. Si conectas el móvil para recibir mensajes instantáneos, Google los entrega cifrados. Si abres la interfaz web de Unraid, sus páginas pueden cargar imágenes de otros servidores como en un navegador, por ejemplo en apps y plugins. Sin cuenta, sin anuncios, sin rastreo. El código fuente es abierto, con licencia GPL 3.0.
 
 REQUISITOS
 • Unraid 7.2 o posterior

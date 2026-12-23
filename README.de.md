@@ -29,14 +29,17 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 - **Verwaltung:** Freigaben bearbeiten, Server neu starten, herunterfahren oder im Heimnetz einschalten (Wake-on-LAN), SSH-Terminal, dazu Einstellungen, Plugins
   und Apps über Unraids eigene Weboberfläche in der App
 - **Meldungen:** Warnungen von Unraid lesen und archivieren, auf Wunsch auch als Benachrichtigung aufs Handy
+- **Mit dem freiwilligen [Raidboard-Plugin](https://github.com/phil1998n/Raidboard_plugin) auf deinem Server:** verschlüsselte Sofortmeldungen, Verlauf über Wochen,
+  geplante Aktionen, Werte für Grafikkarte, Lüfter und ZFS, SMART-Werte ohne Platten zu wecken, verfügbare Plugin-Updates, Server im Heimnetz finden.
+  Alles andere geht auch ohne
 - **Sicherheit:** Rückfragen, die den Server nennen, „Nur ansehen“ und App-Sperre mit Fingerabdruck, Gesicht oder Displaysperre
 - **Nach deinem Geschmack:** hell, dunkel oder wie im System, Bereiche der Übersicht umsortieren oder ausblenden,
   untere Leiste anpassen
 - **Mehrere Server** und ein Demo-Server mit erfundenen Daten zum Ausprobieren
 
 **Getestet:** Raidboard läuft auf einem echten Handy mit einem echten Server (Unraid 7.4.1), auch Freigaben speichern,
-Array-Stopp, Neustart und Herunterfahren. Das Starten eines verschlüsselten Arrays, Mover, Plattenschlaf und Wake-on-LAN
-sind bisher nur an nachgestellten Servern getestet.
+Array-Stopp, Neustart, Herunterfahren, Mover, Plattenschlaf, SMART-Werte und Wake-on-LAN. Das Starten eines
+verschlüsselten Arrays und die Funktionen des Plugins sind bisher nur an nachgestellten Servern getestet.
 
 Raidboard ist ein unabhängiges Projekt und stammt nicht von Lime Technology, Inc. Unraid® ist eine eingetragene Marke von
 Lime Technology, Inc.
@@ -77,6 +80,7 @@ WebGUI frei, dann entsteht ein eigener API-Schlüssel für die App, oder du füg
 - Freigaben bearbeiten, Einstellungen ändern und neu starten kann die API nicht. Dafür meldest du dich mit dem
   Root-Passwort an. Gemerkt wird es nur über HTTPS und nur, wenn du willst. Auch eine USV am NUT-Plugin braucht diese Anmeldung. Das Terminal nutzt SSH mit bestätigtem Serverschlüssel.
 - Für unterwegs eignen sich Tailscale oder WireGuard. Stell deinen Server nicht offen ins Internet.
+- Sofortmeldungen sind aus, bis du das Handy verbindest. Dein Server verschlüsselt sie für dieses Handy, Google stellt sie nur zu.
 - Schlafende Platten schlafen weiter: Die App nutzt nur Abfragen, die sie nicht aufwecken. Wecken kannst du eine Platte selbst.
 
 Mehr dazu in der [Datenschutzerklärung](PRIVACY.md#datenschutzerklärung-für-raidboard) und in [SECURITY.md](SECURITY.md)

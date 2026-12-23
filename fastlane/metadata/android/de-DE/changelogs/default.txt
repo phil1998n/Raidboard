@@ -1,8 +1,13 @@
 Neu in 1.2:
 
-• Ganzes Container-Log: durchsuchen, nach Warnungen und Fehlern filtern, als Datei speichern
-• Konsole direkt im Container
-• Mover starten
-• Platten schlafen legen und aufwecken
-• SMART-Werte mit Erklärung
+• Ganzes Container-Log durchsuchen und speichern, Konsole im Container
+• Mover starten, Platten schlafen legen, SMART-Werte
 • Server im Heimnetz einschalten (Wake-on-LAN)
+
+Mit dem freiwilligen Raidboard-Plugin in Unraid:
+• Verschlüsselte Sofortmeldungen
+• Verlauf über Wochen
+• Geplante Aktionen
+• Grafikkarte, Lüfter und ZFS
+• SMART-Werte schlafender Platten, Plugin-Updates
+• Server im Heimnetz finden

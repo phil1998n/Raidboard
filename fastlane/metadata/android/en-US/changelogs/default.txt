@@ -1,8 +1,13 @@
 New in 1.2:
 
-• Full container log: search it, filter warnings and errors, save it as a file
-• Console right inside the container
-• Start the mover
-• Put disks to sleep and wake them
-• SMART values with explanations
-• Turn on your server over the home network (Wake-on-LAN)
+• Search and save the full container log, console inside the container
+• Start the mover, put disks to sleep, SMART values
+• Turn on your server at home (Wake-on-LAN)
+
+With the optional Raidboard plugin in Unraid:
+• Encrypted instant messages
+• History over weeks
+• Planned actions
+• Graphics card, fans and ZFS
+• SMART values of sleeping disks, plugin updates
+• Find the server in your home network
