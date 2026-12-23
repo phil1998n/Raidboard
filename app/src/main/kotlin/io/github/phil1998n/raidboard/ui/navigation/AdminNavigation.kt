@@ -14,7 +14,6 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import io.github.phil1998n.raidboard.AppContainer
 import io.github.phil1998n.raidboard.R
@@ -52,26 +51,26 @@ class AdminContext(
 /** Alles, wofür der API-Schlüssel nicht reicht. */
 fun NavGraphBuilder.adminScreens(context: AdminContext) {
     val nav = context.nav
-    composable<AdminRoute> { Admin(context) }
-    composable<AdminSharesRoute> {
+    page<AdminRoute> { Admin(context) }
+    page<AdminSharesRoute> {
         val state by context.viewModel.storageScreen.collectAsStateWithLifecycle()
         SharesScreen(
             state.shares, { nav.navigate(ShareRoute(it.name)) }, { nav.navigate(ShareRoute()) }, leave(nav), context.viewModel::refresh, context.onCheckCertificate,
         )
     }
-    composable<AdminSettingsRoute> { PageListScreen(R.string.server_settings, AdminPages.settings, openPage(nav), leave(nav)) }
-    composable<AdminToolsRoute> { PageListScreen(R.string.tools, AdminPages.tools, openPage(nav), leave(nav)) }
-    composable<ShareRoute> { backStack ->
+    page<AdminSettingsRoute> { PageListScreen(R.string.server_settings, AdminPages.settings, openPage(nav), leave(nav)) }
+    page<AdminToolsRoute> { PageListScreen(R.string.tools, AdminPages.tools, openPage(nav), leave(nav)) }
+    page<ShareRoute> { backStack ->
         val name = backStack.toRoute<ShareRoute>().name
         ForConnection(context) { connection -> ShareEditor(context, connection, name) }
     }
-    composable<TerminalRoute> { backStack ->
+    page<TerminalRoute> { backStack ->
         val route = backStack.toRoute<TerminalRoute>()
         ForConnection(context) { connection ->
             OwnerOnly(context, connection) { TerminalPage(context, connection, TerminalTarget(route.kind, route.container)) }
         }
     }
-    composable<WebUiRoute> { backStack ->
+    page<WebUiRoute> { backStack ->
         val route = backStack.toRoute<WebUiRoute>()
         ForConnection(context) { connection -> OwnerOnly(context, connection) { WebUi(context, connection, route) } }
     }
