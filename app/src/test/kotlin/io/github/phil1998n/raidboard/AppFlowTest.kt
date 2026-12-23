@@ -160,6 +160,7 @@ class AppFlowTest {
         compose.onNodeWithText("Array stoppen").assertDoesNotExist()
         compose.onNodeWithText("Herunterfahren").assertDoesNotExist()
         compose.onNode(isPopup()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
+        compose.onNodeWithContentDescription("Terminal von Demo-Tower öffnen").assertDoesNotExist()
         openTab("Speicher")
         waitFor("Nur ansehen")
         compose.onNodeWithContentDescription("Array verwalten").assertDoesNotExist()
@@ -172,6 +173,28 @@ class AppFlowTest {
         openTab("Container")
         waitFor("Updates bereit")
         compose.onNodeWithText("Alle aktualisieren").assertDoesNotExist()
+    }
+
+    @Test fun hiddenVmsLeaveTheBarButStayReachable() {
+        open()
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Einstellungen"), 10_000)
+        compose.onNodeWithContentDescription("Einstellungen").performClick()
+        waitFor("Untere Leiste")
+        compose.onNodeWithText("Untere Leiste").performScrollTo().performClick()
+        waitFor("Virtuelle Maschinen")
+        compose.onNodeWithText("Virtuelle Maschinen").performClick()
+        compose.onNodeWithText("Fertig").performClick()
+        compose.waitUntilDoesNotExist(hasText("Virtuelle Maschinen"), 10_000)
+        compose.onNodeWithContentDescription("Zurück").performClick()
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Speicher"), 10_000)
+        compose.onNodeWithContentDescription("VMs").assertDoesNotExist()
+        // Die Demo hat VMs, deshalb führt die Karte weiter dorthin. Solange steht der Bereich auch in der Leiste.
+        waitFor("1 von 2 laufen")
+        compose.onNodeWithText("1 von 2 laufen").performClick()
+        waitFor("Home Assistant")
+        openTab("Speicher")
+        compose.waitUntilAtLeastOneExists(hasText("Speicher"), 10_000)
+        compose.onNodeWithContentDescription("VMs").assertDoesNotExist()
     }
 
     @Test fun aDiskOpensWithItsTemperatureLimits() {

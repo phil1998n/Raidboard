@@ -22,12 +22,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.phil1998n.raidboard.data.store.NavigationArea
 import io.github.phil1998n.raidboard.ui.components.RaidIcon
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
 import io.github.phil1998n.raidboard.ui.theme.Raid
 
-class Tab(val route: Any, val label: Int, val icon: Int)
+/** [area] ist `null`, wenn sich der Bereich nicht ausblenden lässt. */
+class Tab(val route: Any, val label: Int, val icon: Int, val area: NavigationArea? = null)
 
 /** Platz, den die Navigation über der Systemleiste braucht. */
 val NavigationSpace = 84.dp

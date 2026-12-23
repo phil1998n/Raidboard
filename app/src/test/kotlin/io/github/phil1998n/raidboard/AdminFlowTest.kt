@@ -138,6 +138,20 @@ class AdminFlowTest {
         waitFor("Über SSH anmelden")
     }
 
+    @Test fun theOverviewOpensTheTerminalBehindTheScreenLock() {
+        NoPlatform.ownerConfirmed = false
+        open(demo = false)
+        runBlocking { container.connection.value!!.terminal.confirmHostKey("ecdsa-sha2-nistp256 AAAA") }
+        compose.onNodeWithContentDescription("Übersicht").performClick()
+        val button = hasContentDescription("Terminal von Tower öffnen")
+        compose.waitUntilAtLeastOneExists(button, 10_000)
+        compose.onNode(button).performClick()
+        waitFor("Bestätige kurz")
+        compose.onNodeWithText("Über SSH anmelden").assertDoesNotExist()
+        NoPlatform.ownerConfirmed = true
+        waitFor("Über SSH anmelden")
+    }
+
     @Test fun viewOnlyOffersNothing() {
         open(demo = true)
         waitFor("Alles auf Demo-Tower")

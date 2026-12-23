@@ -5,8 +5,9 @@
 package io.github.phil1998n.raidboard.ui.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -20,11 +21,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
@@ -33,6 +34,7 @@ import io.github.phil1998n.raidboard.AppLanguage
 import io.github.phil1998n.raidboard.BuildConfig
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.Section
+import io.github.phil1998n.raidboard.data.store.NavigationArea
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.ui.components.*
@@ -79,11 +81,14 @@ import kotlinx.serialization.Serializable
 
 private val tabs = listOf(
     Tab(OverviewRoute, R.string.nav_overview, R.drawable.ic_house),
-    Tab(StorageRoute, R.string.nav_storage, R.drawable.ic_hard_drives),
-    Tab(DockerRoute, R.string.nav_docker, R.drawable.ic_cube),
-    Tab(VmsRoute, R.string.nav_vms, R.drawable.ic_desktop),
-    Tab(AdminRoute, R.string.nav_admin, R.drawable.ic_sliders_horizontal),
+    Tab(StorageRoute, R.string.nav_storage, R.drawable.ic_hard_drives, NavigationArea.STORAGE),
+    Tab(DockerRoute, R.string.nav_docker, R.drawable.ic_cube, NavigationArea.DOCKER),
+    Tab(VmsRoute, R.string.nav_vms, R.drawable.ic_desktop, NavigationArea.VMS),
+    Tab(AdminRoute, R.string.nav_admin, R.drawable.ic_sliders_horizontal, NavigationArea.ADMIN),
 )
+
+private val NavBackStackEntry.isTab get() = tabs.any { destination.hasRoute(it.route::class) }
+private val AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs get() = initialState.isTab && targetState.isTab
 
 /** Was nur die Activity kann. */
 interface Platform {
@@ -138,36 +143,42 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
         ) {
             NavHost(
                 nav, startDestination = OverviewRoute,
-                enterTransition = { fadeIn() }, exitTransition = { fadeOut() },
+                enterTransition = { if (betweenTabs) Transitions.switchIn else Transitions.openIn },
+                exitTransition = { if (betweenTabs) Transitions.switchOut else Transitions.openOut },
+                popEnterTransition = { if (betweenTabs) Transitions.switchIn else Transitions.backIn },
+                popExitTransition = { if (betweenTabs) Transitions.switchOut else Transitions.backOut },
+                // Ohne diese beiden verkleinert die Bibliothek die Seite bei der Zurück-Geste.
+                predictivePopEnterTransition = { if (betweenTabs) Transitions.switchIn else Transitions.gestureIn },
+                predictivePopExitTransition = { if (betweenTabs) Transitions.switchOut else Transitions.gestureOut },
             ) {
-                composable<OverviewRoute> {
+                page<OverviewRoute> {
                     if (server == null) {
                         WelcomeScreen(onAdd = { nav.navigate(AddServerRoute()) }, onDemo = { viewModel.activate(Server.DEMO_ID) })
                     } else {
-                        Overview(viewModel, server, nav, { sheetOpen = true }, { certificateFailure = it }, { settingUpAccess = true })
+                        Overview(viewModel, server, data.hiddenAreas, nav, { sheetOpen = true }, { certificateFailure = it }, { settingUpAccess = true })
                     }
                 }
-                composable<StorageRoute> {
+                page<StorageRoute> {
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
                     StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it }, { nav.navigate(ShareRoute(it.name)) })
                 }
-                composable<DiskRoute> { backStack ->
+                page<DiskRoute> { backStack ->
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
                     DiskScreen(state, backStack.toRoute<DiskRoute>().id, back(nav), viewModel::refresh, { certificateFailure = it })
                 }
-                composable<DockerRoute> {
+                page<DockerRoute> {
                     val state by viewModel.docker.collectAsStateWithLifecycle()
                     DockerScreen(state, { nav.navigate(ContainerRoute(it.id, it.name)) }, viewModel::request, viewModel::refresh, { certificateFailure = it })
                 }
-                composable<VmsRoute> {
+                page<VmsRoute> {
                     val state by viewModel.vmScreen.collectAsStateWithLifecycle()
                     VmsScreen(state, viewModel::request, viewModel::refresh, { certificateFailure = it })
                 }
-                composable<NotificationsRoute> {
+                page<NotificationsRoute> {
                     val state by viewModel.notifications.collectAsStateWithLifecycle()
                     NotificationsScreen(state, viewModel::request, back(nav), viewModel::refresh, { certificateFailure = it })
                 }
-                composable<ContainerRoute> { backStack ->
+                page<ContainerRoute> { backStack ->
                     val route = backStack.toRoute<ContainerRoute>()
                     val flow = remember(route.id) { viewModel.containerDetail(route.id) }
                     val state by flow.collectAsStateWithLifecycle(null)
@@ -188,19 +199,20 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                         )
                     }
                 }
-                composable<LogRoute> { backStack ->
+                page<LogRoute> { backStack ->
                     val route = backStack.toRoute<LogRoute>()
                     val flow = remember(route.id) { viewModel.containerDetail(route.id) }
                     val state by flow.collectAsStateWithLifecycle(null)
                     val onBack = back(nav)
                     state?.let { LogScreen(it, route.name, onBack, viewModel::refresh) }
                 }
-                composable<SettingsRoute> {
+                page<SettingsRoute> {
                     SettingsScreen(
                         data, platform.lockAvailable, platform.language, BuildConfig.VERSION_NAME,
                         SettingsActions(
                             onLock = { enabled -> platform.confirmLockChange { viewModel.setLockEnabled(enabled) } },
                             onViewOnly = viewModel::setViewOnly,
+                            onAreaVisible = viewModel::setAreaVisible,
                             onAdd = { nav.navigate(AddServerRoute()) },
                             onAddRemote = { nav.navigate(AddServerRoute(it.id)) },
                             onRemoveRemote = viewModel::removeRemoteAddress,
@@ -213,7 +225,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                         ),
                     )
                 }
-                composable<CreditsRoute> {
+                page<CreditsRoute> {
                     CreditsScreen(
                         onProject = { platform.openWebPage(resources.getString(R.string.project_url)) },
                         onLicenses = { nav.navigate(LicensesRoute) },
@@ -221,15 +233,19 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                     )
                 }
                 adminScreens(admin)
-                composable<LicensesRoute> { LicensesScreen(back(nav)) }
-                composable<AddServerRoute> { backStack ->
+                page<LicensesRoute> { LicensesScreen(back(nav)) }
+                page<AddServerRoute> { backStack ->
                     AddServer(container, platform, backStack.toRoute<AddServerRoute>().extendServerId, nav, snackbar)
                 }
             }
         }
-        if (showNavigation) FloatingNavigation(
-            tabs, { destination?.hasRoute(it.route::class) == true }, { nav.openTab(it.route) }, Modifier.align(Alignment.BottomCenter),
-        )
+        AnimatedVisibility(showNavigation, Modifier.align(Alignment.BottomCenter), enter = Transitions.switchIn, exit = ExitTransition.None) {
+            FloatingNavigation(
+                // Wer einen ausgeblendeten Bereich über die Übersicht öffnet, sieht ihn solange in der Leiste.
+                tabs.filter { it.area !in data.hiddenAreas || destination?.hasRoute(it.route::class) == true },
+                { destination?.hasRoute(it.route::class) == true }, { nav.openTab(it.route) },
+            )
+        }
         SnackbarHost(
             snackbar,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
@@ -270,7 +286,10 @@ private fun NavController.openTab(route: Any) = navigate(route) {
 }
 
 @Composable
-private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavController, onSwitch: () -> Unit, onCheckCertificate: (ApiFailure) -> Unit, onSetUpAccess: () -> Unit) {
+private fun Overview(
+    viewModel: ServerViewModel, server: Server, hiddenAreas: Set<NavigationArea>, nav: NavController,
+    onSwitch: () -> Unit, onCheckCertificate: (ApiFailure) -> Unit, onSetUpAccess: () -> Unit,
+) {
     val state by viewModel.overview.collectAsStateWithLifecycle()
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val unread by viewModel.unreadCounts.collectAsStateWithLifecycle()
@@ -278,6 +297,7 @@ private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavControl
         server, servers, state,
         // Veraltete Zahlen erscheinen nicht als Punkt an der Glocke.
         unread.takeUnless(Section<*>::isStale)?.data?.total ?: 0,
+        hiddenAreas,
         OverviewActions(
             onSwitchServer = onSwitch,
             onSelectServer = viewModel::activate,
@@ -291,6 +311,7 @@ private fun Overview(viewModel: ServerViewModel, server: Server, nav: NavControl
             onCheckCertificate = onCheckCertificate,
             onSetUpAccess = onSetUpAccess,
             onAction = viewModel::request,
+            onTerminal = { nav.navigate(TerminalRoute()) { launchSingleTop = true } },
         ),
     )
 }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="control_server">%1$s steuern</string>
+    <string name="open_terminal">Terminal von %1$s öffnen</string>
     <string name="action_running">Aktion läuft</string>
     <string name="power_unsupported">Neustart und Herunterfahren erlaubt Unraid nicht über den API-Schlüssel.</string>
     <string name="power_set_up">Verwaltungszugang einrichten</string>
