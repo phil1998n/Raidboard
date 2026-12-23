@@ -10,7 +10,7 @@ Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible 
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-apoyar-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
 
-<a href="https://youtu.be/Iu7j3KNHjUA"><img src="docs/screenshots/es/video.webp" width="97%" alt="Ver el vídeo de Raidboard en YouTube"></a>
+<a href="https://youtu.be/EGHh8terwXg"><img src="docs/screenshots/es/video.webp" width="97%" alt="Ver el vídeo de Raidboard en YouTube"></a>
 
 <p>
 <img src="docs/screenshots/es/overview.webp" width="19%" alt="Resumen">

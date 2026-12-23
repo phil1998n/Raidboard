@@ -9,7 +9,7 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
 
-<a href="https://youtu.be/UMGi-KVd5Ug"><img src="docs/screenshots/en/video.webp" width="97%" alt="Watch the Raidboard video on YouTube"></a>
+<a href="https://youtu.be/F5m9pALIbuM"><img src="docs/screenshots/en/video.webp" width="97%" alt="Watch the Raidboard video on YouTube"></a>
 
 <p>
 <img src="docs/screenshots/en/overview.webp" width="19%" alt="Overview">
