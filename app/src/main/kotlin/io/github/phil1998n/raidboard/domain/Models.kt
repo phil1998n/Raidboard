@@ -2,12 +2,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
 
+@file:UseSerializers(InstantSerializer::class)
+
 package io.github.phil1998n.raidboard.domain
 
 import java.time.Instant
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+
+object InstantSerializer : KSerializer<Instant> {
+    override val descriptor = PrimitiveSerialDescriptor("Instant", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: Instant) = encoder.encodeString(value.toString())
+    override fun deserialize(decoder: Decoder): Instant = Instant.parse(decoder.decodeString())
+}
 
 data class ServerIdentity(val hostname: String?, val unraidVersion: String?, val apiVersion: String?)
 
+@Serializable
 data class SystemStatus(
     val hostname: String?,
     val unraidVersion: String?,
@@ -21,6 +37,7 @@ data class SystemStatus(
     val memoryAvailableBytes: Long?,
 )
 
+@Serializable
 data class TemperatureReading(val id: String, val name: String, val celsius: Double, val level: Level, val kind: Kind = Kind.OTHER) {
     enum class Kind { CPU, GPU, BOARD, DRIVE, OTHER }
     enum class Level { NORMAL, WARNING, CRITICAL, UNKNOWN }
@@ -28,6 +45,7 @@ data class TemperatureReading(val id: String, val name: String, val celsius: Dou
 
 enum class ArrayState { STARTED, STOPPED, PROBLEM }
 
+@Serializable
 data class StorageStatus(
     val state: ArrayState,
     /** Rohwert der API, etwa `DISABLE_DISK`, für die Anzeige bei [ArrayState.PROBLEM]. */
@@ -45,6 +63,7 @@ data class StorageStatus(
 
 enum class DiskHealth { OK, WARNING, ERROR, EMPTY, UNKNOWN }
 
+@Serializable
 data class Disk(
     val id: String,
     val name: String,
@@ -68,6 +87,7 @@ data class Disk(
     val isEncrypted: Boolean get() = fileSystem?.startsWith("luks:", ignoreCase = true) == true
 }
 
+@Serializable
 data class ParityStatus(
     val phase: Phase,
     val progressPercent: Int?,
@@ -90,6 +110,7 @@ data class ParityRun(
     val errors: Int?,
 )
 
+@Serializable
 data class NetworkInterface(
     val name: String,
     val address: String?,
@@ -104,6 +125,7 @@ data class NetworkInterface(
     val sendingPerSecond: Long? = null,
 )
 
+@Serializable
 data class UpsStatus(
     val name: String,
     val state: State,
@@ -117,6 +139,7 @@ data class UpsStatus(
     enum class State { ONLINE, ON_BATTERY, LOW_BATTERY, REPLACE_BATTERY, DISCONNECTED, UNKNOWN }
 }
 
+@Serializable
 data class Share(
     val id: String,
     val name: String,
@@ -128,6 +151,7 @@ data class Share(
 
 enum class ContainerState { RUNNING, PAUSED, STOPPED, UNKNOWN }
 
+@Serializable
 data class Container(
     val id: String,
     val name: String,
@@ -161,6 +185,7 @@ data class LogLine(val timestamp: String, val message: String)
 
 enum class VmState { RUNNING, PAUSED, STOPPED, CRASHED, UNKNOWN }
 
+@Serializable
 data class VirtualMachine(val id: String, val name: String, val state: VmState)
 
 enum class Importance { ALERT, WARNING, INFO }

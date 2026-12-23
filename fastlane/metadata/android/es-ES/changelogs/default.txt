@@ -6,3 +6,4 @@ Novedades de la 1.1:
 • Inicia un array cifrado
 • Se ve que la búsqueda de actualizaciones está en marcha y cuándo fue la última
 • Tema claro u oscuro y resumen a tu medida
+• Los últimos valores nada más abrir la app

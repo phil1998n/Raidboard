@@ -39,11 +39,12 @@ fun ConfirmSheet(
     danger: Boolean = false,
     /** Nennt das Ziel, damit bei mehreren Servern nichts auf dem falschen landet. */
     serverName: String? = null,
+    enabled: Boolean = true,
 ) = FloatingSheet(onDismiss) { close ->
     SheetTitle(title, text)
     if (serverName != null) IconRow(serverName, null, leading = { IconDisc(R.drawable.ic_hard_drives) })
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        PillButton(button, { close(onConfirm) }, icon = icon, colors = if (danger) Pills.danger else Pills.main)
+        PillButton(button, { close(onConfirm) }, icon = icon, colors = if (danger) Pills.danger else Pills.main, enabled = enabled)
         QuietButton(stringResource(R.string.cancel), { close(onDismiss) })
     }
 }
@@ -55,7 +56,7 @@ fun ActionConfirmation(
     val onConfirm = { onStart(null) }
     @Composable
     fun ask(title: String, text: Int?, button: Int, icon: Int, danger: Boolean = false) =
-        ConfirmSheet(title, text?.let { stringResource(it) }, stringResource(button), onConfirm, onDismiss, icon, danger, serverName)
+        ConfirmSheet(title, text?.let { stringResource(it) }, stringResource(button), onConfirm, onDismiss, icon, danger, serverName, enabled = !confirmation.checking)
 
     when (val action = confirmation.action) {
         ServerAction.StopArray -> SlideSheet(
@@ -77,7 +78,7 @@ fun ActionConfirmation(
             }
             ConfirmSheet(
                 pluralStringResource(title, count, count), action.containers.joinToString(", ") { it.name }, stringResource(button),
-                onConfirm, onDismiss, icon, serverName = serverName,
+                onConfirm, onDismiss, icon, serverName = serverName, enabled = !confirmation.checking,
             )
         }
         is ServerAction.StartParityCheck -> ask(

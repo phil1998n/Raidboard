@@ -4,6 +4,8 @@
 
 package io.github.phil1998n.raidboard.domain
 
+import kotlinx.serialization.Serializable
+
 enum class Area {
     ARRAY, DOCKER, VMS, NOTIFICATIONS,
 
@@ -12,6 +14,7 @@ enum class Area {
 }
 
 /** Was der API-Schlüssel darf. Unbekanntes gilt als nicht erlaubt. */
+@Serializable
 data class Permissions(val canUpdate: Set<Area>) {
     fun allows(action: ServerAction): Boolean = action.area == Area.POWER || action.area in canUpdate
 

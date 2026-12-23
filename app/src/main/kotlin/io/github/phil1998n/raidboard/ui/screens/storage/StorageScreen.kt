@@ -84,10 +84,11 @@ fun StorageScreen(
                     state.storage.failure != null -> stringResource(R.string.no_connection)
                     else -> stringResource(R.string.loading)
                 },
+                updatingSince = state.storage.updatingSince,
             ) {
                 if (actions.isNotEmpty()) RoundButton(
                     R.drawable.ic_dots_three, stringResource(R.string.manage_array), { managing = true },
-                    enabled = !state.access.isRunning(ServerAction.StopArray.target),
+                    enabled = state.access.isEnabled(ServerAction.StopArray.target),
                 )
             }
         }
@@ -97,7 +98,7 @@ fun StorageScreen(
         when (tab) {
             0 -> arrayTab(state, onAction, onDisk, onParityHistory, onRetry, onCheckCertificate)
             1 -> block("pools") {
-                SectionContent(state.storage, onRetry, onCheckCertificate) { data ->
+                SectionContent(state.storage, onRetry, onCheckCertificate, showUpdating = false) { data ->
                     if (data.pools.isEmpty()) MessageCard(R.drawable.ic_database, null, stringResource(R.string.no_pools))
                     data.pools.forEach { PoolCard(it, onDisk) }
                 }
@@ -110,7 +111,7 @@ fun StorageScreen(
             }
         }
     }
-    if (managing) ActionSheet(stringResource(R.string.manage_array), actions, { managing = false })
+    if (managing && state.access.isReady) ActionSheet(stringResource(R.string.manage_array), actions, { managing = false })
 }
 
 private fun LazyListScope.arrayTab(
@@ -122,11 +123,11 @@ private fun LazyListScope.arrayTab(
     onCheckCertificate: (ApiFailure) -> Unit,
 ) {
     block("array") {
-        SectionContent(state.storage, onRetry, onCheckCertificate) { storage ->
+        SectionContent(state.storage, onRetry, onCheckCertificate, showUpdating = false) { storage ->
             ArrayCard(storage, onDisk)
             if (storage.state == ArrayState.STOPPED && state.access.canControl(Area.ARRAY)) PillButton(
                 stringResource(R.string.array_start), { onAction(ServerAction.StartArray()) }, icon = R.drawable.ic_play,
-                colors = Pills.orange, busy = state.access.isRunning(ServerAction.StopArray.target),
+                colors = Pills.orange, enabled = state.access.isReady, busy = state.access.isRunning(ServerAction.StopArray.target),
             )
             if (storage.parities.isNotEmpty()) {
                 ParityCard(storage.parity) {
@@ -285,7 +286,7 @@ fun ParityCard(
 
 @Composable
 private fun ParityButtons(parity: ParityStatus, access: Access, onAction: (ServerAction) -> Unit) {
-    val enabled = !access.isRunning(ServerAction.PauseParityCheck.target)
+    val enabled = access.isEnabled(ServerAction.PauseParityCheck.target)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         if (parity.phase == ParityStatus.Phase.RUNNING) SoftButton(
             stringResource(R.string.pause), { onAction(ServerAction.PauseParityCheck) }, Modifier.weight(1f), R.drawable.ic_pause, enabled = enabled,

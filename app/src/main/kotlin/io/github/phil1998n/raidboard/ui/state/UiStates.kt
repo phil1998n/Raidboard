@@ -13,15 +13,23 @@ data class Access(
     val permissions: Section<Permissions> = Section(),
     val viewOnly: Boolean = false,
     val running: Set<String> = emptySet(),
+    /** Ob das, worauf sich die Aktionen einer Seite stützen, vom Server bestätigt ist, siehe [on]. */
+    private val basisConfirmed: Boolean = true,
 ) {
     enum class Hint { VIEW_ONLY, NO_PERMISSION, PERMISSIONS_UNKNOWN }
 
     fun canControl(area: Area): Boolean = !viewOnly && (area == Area.POWER || permissions.data?.canUpdate?.contains(area) == true)
+    /** Alte Werte dürfen zu sehen sein, aber nichts auslösen. Die Knöpfe bleiben dann stehen und sind nur gesperrt. */
+    val isReady: Boolean get() = basisConfirmed && !permissions.outdated
+    fun isEnabled(target: String): Boolean = isReady && !isRunning(target)
+
+    /** Für Aktionen, die sich auf [section] beziehen. */
+    fun on(section: Section<*>): Access = copy(basisConfirmed = section.isConfirmed)
     fun isRunning(target: String): Boolean = target in running
 
     /** Erklärung, warum in diesem Bereich Schaltflächen fehlen. */
     fun hint(area: Area): Hint? = when {
-        canControl(area) || permissions.isLoading -> null
+        canControl(area) || permissions.isLoading || permissions.outdated -> null
         viewOnly -> Hint.VIEW_ONLY
         permissions.data == null -> Hint.PERMISSIONS_UNKNOWN
         else -> Hint.NO_PERMISSION

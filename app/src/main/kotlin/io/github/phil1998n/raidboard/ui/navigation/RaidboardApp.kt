@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -143,6 +144,12 @@ interface Platform {
 @Composable
 fun RaidboardApp(container: AppContainer, platform: Platform) {
     val viewModel = viewModel { ServerViewModel(container) }
+    var wasLeft by remember { mutableStateOf(false) }
+    LifecycleStartEffect(viewModel) {
+        // Sofort nachfragen statt erst mit der nächsten Runde. Beim ersten Öffnen fragt ohnehin alles.
+        if (wasLeft) viewModel.refresh()
+        onStopOrDispose { wasLeft = true }
+    }
     val data = viewModel.app.collectAsStateWithLifecycle().value ?: return
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
@@ -351,7 +358,8 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
         else SignInSheet(connection.server.name, connection.web, platform::protectScreen, { settingUpAccess = false; viewModel.refresh() }, { settingUpAccess = false })
     }
     viewModel.confirmation.collectAsStateWithLifecycle().value?.let {
-        ActionConfirmation(it, it.serverName, viewModel::confirm, viewModel::dismissConfirmation, platform::protectScreen)
+        val canConfirm by viewModel.canConfirm.collectAsStateWithLifecycle(true)
+        ActionConfirmation(it.copy(checking = it.checking || !canConfirm), it.serverName, viewModel::confirm, viewModel::dismissConfirmation, platform::protectScreen)
     }
     certificateFailure?.let { failure ->
         CertificateSheet(failure, viewModel) { certificateFailure = null }

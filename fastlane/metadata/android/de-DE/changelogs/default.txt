@@ -6,3 +6,4 @@ Neu in 1.1:
 • Verschlüsseltes Array starten
 • Sichtbar, dass die Suche nach Updates läuft, und wann zuletzt gesucht wurde
 • Helles oder dunkles Design und Übersicht nach Wunsch
+• Letzte Werte sofort beim Öffnen

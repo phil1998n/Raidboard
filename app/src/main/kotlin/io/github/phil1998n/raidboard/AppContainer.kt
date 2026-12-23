@@ -19,6 +19,7 @@ import io.github.phil1998n.raidboard.data.ssh.SshAccess
 import io.github.phil1998n.raidboard.data.ssh.SshKeys
 import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.store.KeystoreCipher
+import io.github.phil1998n.raidboard.data.store.LastSeen
 import io.github.phil1998n.raidboard.data.store.SecretCipher
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.watch.WatchStore
@@ -51,11 +52,16 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
     val networkGeneration: () -> Int = networkCounter::value
 
     val store = AppStore(File(directory, "servers.json"), cipher)
+    val lastSeen = LastSeen(File(directory, "last-seen"), cipher)
     val probe = ServerProbe()
     val connection: StateFlow<ServerConnection?> = current.asStateFlow()
 
     init {
-        scope.launch { store.load() }
+        scope.launch {
+            // Zuerst, damit schon das erste Bild die letzten Werte zeigt.
+            lastSeen.load()
+            store.load()
+        }
         scope.launch {
             store.data.filterNotNull().map { it.activeServer }.distinctUntilChanged().collect { server ->
                 val old = current.value
@@ -87,9 +93,14 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
         notificationsWish.value = null
     }
 
+    suspend fun saveLastSeen() {
+        lastSeen.save(store.data.value?.servers?.map { it.id }?.toSet() ?: return)
+    }
+
     /** Entfernt mit dem Server auch den SSH-Schlüssel dieses Handys. */
     suspend fun removeServer(id: String) {
         store.removeServer(id)
+        saveLastSeen()
         withContext(Dispatchers.IO) { runCatching { sshKeys.delete(id) } }
     }
 
@@ -130,6 +141,7 @@ class RaidboardApplication : Application() {
             override fun onStop(owner: LifecycleOwner) {
                 widgets.onAppLeft()
                 watcher.onAppLeft()
+                container.scope.launch { container.saveLastSeen() }
             }
         })
     }

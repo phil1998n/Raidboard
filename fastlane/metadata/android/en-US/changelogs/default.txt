@@ -6,3 +6,4 @@ New in 1.1:
 • Start an encrypted array
 • See that the search for updates is running and when it last ran
 • Light or dark theme and your own overview layout
+• Last values right when you open the app

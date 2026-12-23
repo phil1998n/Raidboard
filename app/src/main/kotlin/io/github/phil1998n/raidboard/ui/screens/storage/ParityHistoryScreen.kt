@@ -23,7 +23,7 @@ fun ParityHistoryScreen(state: ParityUiState, onBack: () -> Unit, onRetry: () ->
     block("header") { SubpageHeader(stringResource(R.string.parity_history), onBack) }
     state.current?.takeIf { it.isActive }?.let { block("current") { ParityCard(it) } }
     val runs = state.history.data
-    if (runs == null || state.history.failure != null) block("section") { SectionContent(state.history, onRetry, onCheckCertificate) {} }
+    if (runs == null || state.history.failure != null || state.history.outdated) block("section") { SectionContent(state.history, onRetry, onCheckCertificate) {} }
     if (runs != null && runs.isEmpty()) block("empty") { MessageCard(R.drawable.ic_shield_check, null, stringResource(R.string.parity_no_history)) }
     // Nur abgeschlossene Prüfungen lassen sich vergleichen, abgebrochene sind immer kürzer.
     val longest = runs.orEmpty().filter { it.phase == ParityStatus.Phase.COMPLETED }.maxOfOrNull { it.seconds ?: 0 } ?: 0

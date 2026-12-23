@@ -84,6 +84,7 @@ fun OverviewScreen(
             ScreenHeader(
                 server.name, systemLine(state.system), onTitle = actions.onSwitchServer,
                 onTitleLabel = stringResource(R.string.switch_server),
+                updatingSince = state.updatingSince,
             ) {
                 RoundButton(
                     R.drawable.ic_bell,
@@ -169,6 +170,10 @@ private fun LazyListScope.attention(state: OverviewUiState, statusHidden: Boolea
     }
 }
 
+/** Der älteste Stand unter den Werten, die jeder Server liefert. */
+private val OverviewUiState.updatingSince: Instant?
+    get() = listOf(system, storage, containers, vms).mapNotNull { it.updatingSince }.minOrNull()
+
 private val OverviewUiState.currentUps get() = ups.data?.takeUnless { ups.isStale }
 
 /** Ob [StatusRows] mehr zeigt als eine Entwarnung. Ein gestopptes Array steht schon am Serverbild. */
@@ -235,7 +240,7 @@ private fun ServerCard(server: ServerSummary, index: Int, height: Dp, state: Ove
             value = stringResource(R.string.array_stopped)
         }
         else -> {
-            label = if (storage.isStale) stringResource(R.string.last_seen, timeText(storage.updatedAt)) else stringResource(R.string.hero_free)
+            label = if (storage.isStale || storage.outdated && !server.active) stringResource(R.string.last_seen, seenText(storage.updatedAt)) else stringResource(R.string.hero_free)
             value = bytesText(storage.data.freeBytes)
         }
     }
@@ -259,7 +264,7 @@ private fun ServerCard(server: ServerSummary, index: Int, height: Dp, state: Ove
             R.drawable.ic_terminal_window, stringResource(R.string.open_terminal, server.name), actions.onTerminal,
             Modifier.align(Alignment.TopStart).padding(16.dp), container = Color.White, content = Ink, size = 56.dp,
         )
-        if (server.active && storage.data != null && !storage.isStale) ServerMenu(
+        if (server.active && storage.data != null) ServerMenu(
             server.name, storage.data, state.access, state.powerSupported, actions.onAction, actions.onSetUpAccess,
             Modifier.align(Alignment.TopEnd).padding(16.dp),
         )
@@ -414,7 +419,7 @@ private fun <T> CountCard(icon: Int, label: String, section: Section<List<T>>, i
             val all = section.data
             Muted(
                 when {
-                    all != null && section.isStale -> stringResource(R.string.last_seen, timeText(section.updatedAt))
+                    all != null && section.isStale -> stringResource(R.string.last_seen, seenText(section.updatedAt))
                     all != null -> stringResource(R.string.containers_running, all.count(isRunning), all.size)
                     section.failure != null -> stringResource(R.string.unknown)
                     else -> stringResource(R.string.loading)

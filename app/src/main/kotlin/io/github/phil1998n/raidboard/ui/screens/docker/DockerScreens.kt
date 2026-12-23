@@ -100,7 +100,7 @@ fun DockerScreen(
         ContainerRow(
             container, usage, state.access.isBusy(container), chosen?.contains(container),
             onClick = { if (chosen == null) onOpen(container) else toggle(container) },
-            onLongClick = if (canControl) ({ toggle(container) }) else null,
+            onLongClick = if (canControl && state.access.isReady) ({ toggle(container) }) else null,
         )
     }
     BackHandler(chosen != null) { selection = null }
@@ -126,8 +126,9 @@ fun DockerScreen(
                         state.containers.failure != null -> stringResource(R.string.no_connection)
                         else -> stringResource(R.string.loading)
                     },
+                    updatingSince = state.containers.updatingSince,
                 ) {
-                    if (canControl && all.isNotEmpty()) RoundButton(R.drawable.ic_check, stringResource(R.string.select_several), { selection = emptySet() })
+                    if (canControl && all.isNotEmpty()) RoundButton(R.drawable.ic_check, stringResource(R.string.select_several), { selection = emptySet() }, enabled = state.access.isReady)
                 }
             }
             if (state.containers.data == null || state.containers.failure != null) block("section") {
@@ -146,7 +147,7 @@ fun DockerScreen(
                 SoftButton(
                     stringResource(if (searching) R.string.checking_for_updates else R.string.check_for_updates),
                     { onAction(ServerAction.CheckForUpdates) }, Modifier.fillMaxWidth(), R.drawable.ic_arrow_clockwise,
-                    container = Raid.colors.card, busy = searching,
+                    container = Raid.colors.card, enabled = state.access.isReady, busy = searching,
                 )
                 if (!searching) state.updatesCheckedAt?.let {
                     Muted(stringResource(R.string.updates_checked_at, recentText(it)), Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
@@ -169,7 +170,7 @@ fun DockerScreen(
             block("hint") { AccessHint(state.access, Area.DOCKER) }
         }
         if (chosen != null) BatchBar(
-            chosen, batchRunning, onAction,
+            chosen, batchRunning || !state.access.isReady, onAction,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = LocalNavigationSpace.current + 10.dp),
         )
     }
@@ -241,7 +242,7 @@ private fun UpdatesCard(updates: List<Container>, access: Access, onAction: (Ser
         val busy = access.isRunning(action.target)
         PillButton(
             stringResource(if (busy) R.string.updates_running else if (single != null) R.string.update_now else R.string.update_all),
-            { onAction(action) }, icon = R.drawable.ic_download_simple, colors = Pills.dark, busy = busy,
+            { onAction(action) }, icon = R.drawable.ic_download_simple, colors = Pills.dark, enabled = access.isReady, busy = busy,
         )
     }
 }
@@ -352,7 +353,7 @@ fun ContainerScreen(state: ContainerUiState, name: String, actions: ContainerAct
 private fun ContainerDetails(container: Container, state: ContainerUiState, actions: ContainerActions) = Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
     val update = ServerAction.ContainerAction(container.id, container.name, Kind.UPDATE)
     val canControl = state.access.canControl(Area.DOCKER)
-    val busy = state.access.isRunning(update.target)
+    val busy = !state.access.isEnabled(update.target)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(container.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -438,7 +439,7 @@ private fun UsageCard(container: Container, section: Section<ContainerStatsMap>,
             Usage(stringResource(R.string.cpu), stats?.let { decimalPercentText(it.cpuPercent) } ?: unknown, Modifier.weight(1f))
             Usage(stringResource(R.string.ram), stats?.let { it.memoryBytes?.let { bytes -> bytesText(bytes) } ?: decimalPercentText(it.memoryPercent) } ?: unknown, Modifier.weight(1f))
         }
-        if (section.isStale) Muted(stringResource(R.string.stale_since, timeText(section.updatedAt)), color = Raid.colors.warning)
+        if (section.isStale) Muted(stringResource(R.string.stale_since, seenText(section.updatedAt)), color = Raid.colors.warning)
         section.failure?.let { Muted(it.text(LocalContext.current)) }
         if ((section.failure as? ApiFailure.NoStats)?.signInHelps == true) {
             PillButton(stringResource(R.string.sign_in), onSignIn, Modifier.padding(top = 12.dp), icon = R.drawable.ic_key)

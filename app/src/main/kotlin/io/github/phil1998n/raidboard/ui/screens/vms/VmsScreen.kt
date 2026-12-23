@@ -42,6 +42,7 @@ fun VmsScreen(
                     state.vms.failure != null -> stringResource(R.string.no_connection)
                     else -> stringResource(R.string.loading)
                 },
+                updatingSince = state.vms.updatingSince,
             )
         }
         if (all == null || state.vms.failure != null) block("section") { SectionContent(state.vms, onRetry, onCheckCertificate) {} }
@@ -56,7 +57,7 @@ private fun VmCard(vm: VirtualMachine, access: Access, onAction: (ServerAction) 
     var choosing by remember { mutableStateOf(false) }
     val on = vm.state == VmState.RUNNING || vm.state == VmState.PAUSED
     val canControl = access.canControl(Area.VMS)
-    val enabled = !access.isRunning(ServerAction.VmAction(vm.id, vm.name, Kind.START).target)
+    val enabled = access.isEnabled(ServerAction.VmAction(vm.id, vm.name, Kind.START).target)
     val more = moreActions(vm, onAction)
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         BrandLogo(systemBrand(vm.name), vm.name, on, size = 60.dp, shape = CircleShape)

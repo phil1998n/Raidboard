@@ -153,6 +153,7 @@
     <string name="version_only">Unraid %1$s</string>
     <string name="connecting">Connecting…</string>
     <string name="no_connection">No connection</string>
+    <string name="updating_since">Updating, as of %1$s</string>
     <string name="last_seen">As of %1$s</string>
     <string name="uptime_moment">less than a minute</string>
     <string name="hero_free">Free in the array</string>

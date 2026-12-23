@@ -57,6 +57,7 @@ import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
 import io.github.phil1998n.raidboard.ui.theme.Raid
+import java.time.Instant
 
 /** Seitlicher Abstand des Inhalts. Auf breiten Geräten wächst er, damit Zeilen lesbar bleiben. */
 val LocalGutter = staticCompositionLocalOf { 20.dp }
@@ -297,6 +298,8 @@ fun ScreenHeader(
     onTitle: (() -> Unit)? = null,
     onTitleLabel: String? = null,
     subtitleColor: Color = Raid.colors.muted,
+    /** Ersetzt [subtitle], solange die Seite Werte von früher zeigt. */
+    updatingSince: Instant? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
@@ -311,7 +314,8 @@ fun ScreenHeader(
             )
             if (onTitle != null) RaidIcon(R.drawable.ic_caret_down, modifier = Modifier.padding(start = 6.dp, top = 4.dp), size = 20.dp)
         }
-        if (subtitle != null) Text(subtitle, color = subtitleColor, style = MaterialTheme.typography.bodyLarge)
+        if (updatingSince != null) UpdatingNote(updatingSince)
+        else if (subtitle != null) Text(subtitle, color = subtitleColor, style = MaterialTheme.typography.bodyLarge)
     }
     actions()
 }

@@ -59,10 +59,10 @@ fun ServerMenu(
             Modifier.size(56.dp).background(Color.White, CircleShape).semantics { contentDescription = busy }, Alignment.Center,
         ) { CircularProgressIndicator(Modifier.size(24.dp), Ink, 2.5.dp) }
     } else {
-        RoundButton(R.drawable.ic_power, label, { open = true }, container = Color.White, content = Ink, size = 56.dp)
+        RoundButton(R.drawable.ic_power, label, { open = true }, container = Color.White, content = Ink, size = 56.dp, enabled = access.isReady)
     }
     DropdownMenu(
-        open, { open = false }, Modifier.width(272.dp), DpOffset(0.dp, 8.dp),
+        open && access.isReady, { open = false }, Modifier.width(272.dp), DpOffset(0.dp, 8.dp),
         shape = RoundedCornerShape(32.dp), containerColor = Raid.colors.card, tonalElevation = 0.dp, shadowElevation = 12.dp,
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(2.dp)) {
