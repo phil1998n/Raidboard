@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Estado, espacio libre y temperaturas de un servidor</string>
+    <string name="widget_setup">Configurar widget</string>
+    <string name="widget_setup_text">¿Qué servidor debe mostrar el widget?</string>
+    <string name="widget_done">Listo</string>
+    <string name="widget_add">Widget para la pantalla de inicio</string>
+    <string name="widget_add_text">Estado y temperaturas de un vistazo</string>
+    <string name="widget_show_locked">Mostrar valores pese al bloqueo</string>
+    <string name="widget_show_locked_text">Quien tenga tu móvil desbloqueado en la mano verá el estado y las temperaturas. Si está desactivado, el widget queda vacío.</string>
+    <string name="widget_http">Actualizar en segundo plano</string>
+    <string name="widget_http_text">Este servidor usa http sin cifrar. En una wifi ajena, un dispositivo que se haga pasar por tu servidor podría interceptar la clave API. Si está desactivado, el widget solo se actualiza cuando lo tocas o sales de la app.</string>
+    <string name="widget_locked">Bloqueo de app activo</string>
+    <string name="widget_locked_text">Toca para mostrar valores</string>
+    <string name="widget_no_server">Aún no hay servidor</string>
+    <string name="widget_no_server_text">Toca para conectar uno</string>
+    <string name="widget_removed">Servidor eliminado</string>
+    <string name="widget_removed_text">Toca para elegir otro</string>
+    <string name="widget_check_app">Revisar en la app</string>
+    <string name="widget_waiting">Aún no hay valores</string>
+    <string name="widget_refresh">Actualizar, datos de %1$s</string>
+    <string name="widget_refresh_first">Actualizar</string>
+    <string name="widget_temperature">%1$s %2$d°</string>
+    <string name="widget_degrees">%1$d °C</string>
+    <string name="widget_parity">Comprobación de paridad, %1$d %%</string>
+    <string name="widget_free">Libre</string>
+    <string name="widget_problem_since">%1$s. Los valores son antiguos.</string>
+    <string name="widget_board">Placa</string>
+    <string name="widget_parity_disk">Paridad</string>
+    <string name="widget_sleeping">reposo</string>
+</resources>

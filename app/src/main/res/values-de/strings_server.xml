@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_server">%1$s steuern</string>
+    <string name="open_terminal">Terminal von %1$s öffnen</string>
+    <string name="action_running">Aktion läuft</string>
+    <string name="power_unsupported">Neustart und Herunterfahren erlaubt Unraid nicht über den API-Schlüssel.</string>
+    <string name="power_set_up">Verwaltungszugang einrichten</string>
+    <string name="array_problem_hint">Das Array meldet ein Problem. Bitte prüfe es in Unraid.</string>
+    <string name="confirm_server_restart">Server neu starten?</string>
+    <string name="server_restart_text">%1$s ist nicht erreichbar, bis er wieder hochgefahren ist.</string>
+    <string name="slide_to_restart">Zum Neustarten schieben</string>
+    <string name="confirm_server_shut_down">Server herunterfahren?</string>
+    <string name="server_shut_down_text">%1$s bleibt aus. Einschalten kannst du ihn mit dieser App nicht.</string>
+    <string name="slide_to_shut_down">Zum Ausschalten schieben</string>
+    <string name="temperature_gpu">Grafik</string>
+    <string name="temperature_board">Mainboard</string>
+</resources>

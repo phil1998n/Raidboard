@@ -1,0 +1,42 @@
+Raidboard te muestra en el móvil cómo está tu servidor Unraid y te deja actuar cuando hace falta.
+
+ALMACENAMIENTO
+• Espacio libre en el array, los pools y los compartidos
+• Uso, temperatura y errores de lectura de cada disco
+• Iniciar y detener el array, comprobar la paridad
+• Los discos en reposo siguen en reposo
+
+CONTENEDORES Y VM
+• Iniciar, detener, reiniciar y pausar
+• Actualizar los contenedores uno a uno o todos a la vez
+• Leer los registros y abrir la interfaz web de un contenedor
+
+GESTIONA TU SERVIDOR
+• Reiniciar o apagar el servidor
+• Crear y editar recursos compartidos
+• Terminal por SSH, con la clave del servidor verificada
+• Ajustes, plugins y apps con la interfaz web de tu servidor, sin salir de la app
+
+WIDGET
+• Estado, espacio libre y temperaturas en la pantalla de inicio, en tres tamaños
+• Con el bloqueo de la app activo queda vacío hasta que permitas mostrar los datos
+
+AVISOS
+• Leer y archivar los avisos de Unraid
+
+SEGURIDAD
+• Las acciones delicadas piden confirmación; para detener el array hay que deslizar
+• «Solo ver» oculta todo lo que modifica el servidor
+• Bloqueo de la app con huella, cara o bloqueo de pantalla
+• Las credenciales se guardan cifradas en tu móvil
+
+PRIVACIDAD
+Raidboard solo se conecta a los servidores que tú añades. Si abres la interfaz web de Unraid, sus páginas pueden cargar imágenes de otros servidores como en un navegador, por ejemplo en apps y plugins. Sin cuenta, sin anuncios, sin rastreo. El código fuente es abierto, con licencia GPL 3.0.
+
+REQUISITOS
+• Unraid 7.2 o posterior
+• Tu móvil llega al servidor en casa o por una VPN como Tailscale o WireGuard
+
+¿Aún no tienes servidor? El servidor de demostración incluido te lo enseña todo con datos inventados.
+
+Unraid® es una marca registrada de Lime Technology, Inc. Raidboard es un proyecto independiente. No está afiliado a Lime Technology, Inc. ni a Unraid, ni cuenta con su respaldo o patrocinio.

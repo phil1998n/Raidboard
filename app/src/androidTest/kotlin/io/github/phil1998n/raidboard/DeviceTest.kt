@@ -1,0 +1,286 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
+package io.github.phil1998n.raidboard
+
+import android.os.Build
+import android.os.NetworkOnMainThreadException
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.phil1998n.raidboard.data.auth.AuthorizationFlow
+import io.github.phil1998n.raidboard.data.net.ServerHttpClient
+import io.github.phil1998n.raidboard.data.net.ServerProbe
+import io.github.phil1998n.raidboard.data.net.sha256
+import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
+import io.github.phil1998n.raidboard.data.ssh.SshAccess
+import io.github.phil1998n.raidboard.data.ssh.SshSettingsStore
+import io.github.phil1998n.raidboard.data.store.AppStore
+import io.github.phil1998n.raidboard.data.store.KeystoreCipher
+import io.github.phil1998n.raidboard.domain.ApiFailure
+import io.github.phil1998n.raidboard.domain.ArrayState
+import io.github.phil1998n.raidboard.domain.BrowserSession
+import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.domain.ServerAction
+import io.github.phil1998n.raidboard.domain.ServerAddress
+import io.github.phil1998n.raidboard.domain.SshFailure
+import io.github.phil1998n.raidboard.domain.SshSettings
+import io.github.phil1998n.raidboard.domain.TerminalLogin
+import io.github.phil1998n.raidboard.domain.TerminalTarget
+import io.github.phil1998n.raidboard.ui.screens.admin.WebUiActions
+import io.github.phil1998n.raidboard.ui.screens.admin.WebUiScreen
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Prüft auf echtem Android, was lokale Tests nur nachbilden: Keystore, TLS, localhost und die Bedienung. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class DeviceTest {
+    @get:Rule(order = 0) val hangs = HangReport()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private fun string(id: Int, vararg args: Any) = context.getString(id, *args)
+    private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), 20_000)
+
+    @Test fun keystoreEncryptsAndDecrypts() {
+        val cipher = KeystoreCipher()
+        val first = cipher.encrypt("schlüssel-1")
+        assertFalse("schlüssel" in first)
+        assertNotEquals("jede Verschlüsselung ist anders", first, cipher.encrypt("schlüssel-1"))
+        assertEquals("schlüssel-1", KeystoreCipher().decrypt(first))
+        assertTrue(runCatching { cipher.decrypt(first.dropLast(6) + "AAAAA=") }.isFailure)
+    }
+
+    @Test fun storeSurvivesAReopen() = runBlocking {
+        val file = File(context.noBackupFilesDir, "device-test.json").also { it.delete() }
+        AppStore(file, KeystoreCipher()).saveServer(Server("1", "T", ServerAddress("https://a"), apiKey = "geheim"))
+        assertFalse("geheim" in file.readText())
+        val store = AppStore(file, KeystoreCipher()).also { it.load() }
+        assertEquals("geheim", store.data.value!!.servers.single().apiKey)
+        file.delete()
+        Unit
+    }
+
+    @Test fun confirmsASelfSignedCertificateAndControlsTheServer() = FakeUnraid().use { unraid ->
+        // Bewusst ein fremder Name, wie bei einem Zugriff über die IP-Adresse.
+        val certificate = HeldCertificate.Builder().commonName("tower.local").addSubjectAlternativeName("tower.local").build()
+        val url = unraid.startWithTls(certificate)
+        runBlocking {
+            val failure = runCatching { ServerProbe().check(ServerAddress(url)) }.exceptionOrNull()
+            assertTrue("$failure", failure is ApiFailure.CertificateUntrusted)
+            assertTrue(unraid.keysSeen.isEmpty())
+            val address = ServerAddress(url, (failure as ApiFailure.CertificateUntrusted).certificate.sha256)
+            val api = GraphQlUnraidApi(Server("s", "T", address, apiKey = "secret-key"))
+            assertEquals("Tower", api.system().hostname)
+            assertEquals(7.5, withTimeout(15_000) { api.containerStats().first() }.second.cpuPercent, 0.0)
+            api.run(ServerAction.StopArray)
+            assertEquals(ArrayState.STOPPED, api.storage().state)
+            api.close()
+
+            val other = GraphQlUnraidApi(Server("s", "T", address.copy(pinnedCertificate = "00"), apiKey = "secret-key"))
+            val changed = runCatching { other.system() }.exceptionOrNull()
+            assertTrue("$changed", changed is ApiFailure.CertificateChanged)
+            other.close()
+        }
+    }
+
+    private fun FakeUnraid.startWithTls(certificate: HeldCertificate): String {
+        if (Build.VERSION.SDK_INT >= 29) {
+            server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
+            server.start()
+            return url
+        }
+        server.start()
+        return TlsFront(server.port, certificate).url
+    }
+
+    /** Hält fest, warum das Schließen einen eigenen Thread braucht, und dass die folgenden Tests es merken würden. */
+    @Test fun androidForbidsClosingTlsOnTheMainThread() = FakeUnraid().use { unraid ->
+        val certificate = HeldCertificate.Builder().commonName("tower.local").build()
+        val url = unraid.startWithTls(certificate)
+        val http = ServerHttpClient(ServerAddress(url, certificate.certificate.sha256()))
+        val body = """{"query":"{__typename}"}""".toRequestBody("application/json".toMediaType())
+        http.queries.newCall(Request.Builder().url("$url/graphql").post(body).build()).execute().close()
+        runBlocking {
+            val failure = withContext(Dispatchers.Main) { runCatching { http.queries.connectionPool.evictAll() } }.exceptionOrNull()
+            assertTrue("$failure", failure is NetworkOnMainThreadException)
+        }
+    }
+
+    @Test fun setsUpAServerThroughTheInterface() = FakeUnraid().use { unraid ->
+        val certificate = HeldCertificate.Builder().commonName("tower.local").build()
+        val url = unraid.startWithTls(certificate)
+        val store = (context.applicationContext as RaidboardApplication).container.store
+        fun forget() = runBlocking {
+            store.data.value?.servers.orEmpty().forEach { store.removeServer(it.id) }
+            store.activate(null)
+        }
+        forget()
+        try {
+            compose.connectServer(url, unraid) { string(it) }
+            // Beim Wechsel zwischen zwei Servern schließt die Oberfläche die Verbindungen der Kurzfassungen.
+            val first = store.data.value!!.servers.single()
+            runBlocking { store.saveServer(first.copy(id = "second", name = "Zweiter"), activate = true) }
+            waitFor("Zweiter")
+            val seen = unraid.operations.count { it == "System" }
+            compose.waitUntil(20_000) { unraid.operations.count { it == "System" } >= seen + 2 }
+            runBlocking { store.removeServer(first.id) }
+            compose.waitUntil(20_000) { compose.onAllNodesWithText(first.name).fetchSemanticsNodes().isEmpty() }
+            waitFor(string(R.string.hero_free))
+        } finally {
+            forget()
+        }
+    }
+
+    @Test fun opensTheKeyListenerOnTheMainThread() = runBlocking {
+        withContext(Dispatchers.Main) { AuthorizationFlow("ok").close() }
+    }
+
+    @Test fun receivesTheKeyOnLocalhost() = runBlocking {
+        AuthorizationFlow("ok").use { flow ->
+            val page = flow.authorizationUrl("https://tower.local", allowControl = true).toHttpUrl()
+            val key = async(Dispatchers.IO) { flow.awaitKey() }
+            val target = "${page.queryParameter("redirect_uri")}?api_key=k1&state=${page.queryParameter("state")}"
+            val status = async(Dispatchers.IO) { (URL(target).openConnection() as HttpURLConnection).responseCode }
+            assertEquals(200, withTimeout(15_000) { status.await() })
+            assertEquals("k1", withTimeout(15_000) { key.await() })
+        }
+    }
+
+    @Test fun demoWorksAndSurvivesARecreation() {
+        val container = (context.applicationContext as RaidboardApplication).container
+        runBlocking { container.store.activate(null) }
+        waitFor(string(R.string.welcome_demo))
+        compose.onNodeWithText(string(R.string.welcome_demo)).performClick()
+        waitFor(string(R.string.hero_free))
+        compose.activityRule.scenario.recreate()
+        waitFor(string(R.string.hero_free))
+        assertNull(container.store.data.value!!.servers.firstOrNull())
+    }
+
+    /** JSch braucht Verfahren, die Android anders mitbringt als ein PC, und der Schlüssel liegt im echten Keystore. */
+    @Test fun signsInOverSshWithAKeystoreKey() {
+        val home = File(context.noBackupFilesDir, "ssh-test").also { it.deleteRecursively(); it.mkdirs() }
+        val keys = KeystoreSshKeys()
+        try {
+            FakeSsh(home).use { ssh ->
+                var settings = SshSettings(ssh.port)
+                val store = object : SshSettingsStore {
+                    override suspend fun read() = settings
+                    override suspend fun write(settings: SshSettings) = replace(settings)
+                    private fun replace(new: SshSettings) { settings = new }
+                }
+                val access = SshAccess(Server("ssh-test", "T", ServerAddress("https://127.0.0.1"), apiKey = "k"), store, keys) { false }
+                val target = TerminalTarget(TerminalTarget.Kind.SERVER)
+                runBlocking {
+                    val unknown = runCatching { access.open(TerminalLogin.Password("", false), target, 80, 24) }.exceptionOrNull()
+                    assertTrue("$unknown", unknown is SshFailure.HostKeyUnknown)
+                    assertEquals(ssh.fingerprint, (unknown as SshFailure.HostKeyUnknown).fingerprint)
+                    access.confirmHostKey(unknown.hostKey)
+                    withTimeout(30_000) { access.open(TerminalLogin.Password(ssh.password, installKey = true), target, 80, 24) }.close()
+                    assertTrue(settings.keyInstalled)
+                    repeat(3) { withTimeout(30_000) { access.open(TerminalLogin.Key, target, 80, 24) }.close() }
+                    assertEquals(1, ssh.passwordsSeen.size)
+                    assertTrue(access.forgetKey())
+                }
+            }
+        } finally {
+            keys.delete("ssh-test")
+            home.deleteRecursively()
+        }
+    }
+
+    @Test fun theDemoTerminalAnswers() {
+        val container = (context.applicationContext as RaidboardApplication).container
+        runBlocking { container.store.activate(Server.DEMO_ID) }
+        try {
+            openAdmin()
+            tap(string(R.string.terminal))
+            // Die Leiste mit Zusatztasten gibt es nur bei offener Sitzung.
+            compose.waitUntilAtLeastOneExists(hasContentDescription("PgUp") or hasText("Esc"), 20_000)
+            compose.onNodeWithText("/").performClick()
+            compose.onNodeWithText("Ctrl").performClick()
+            compose.activityRule.scenario.recreate()
+            compose.waitUntilAtLeastOneExists(hasText("Esc"), 20_000)
+        } finally {
+            runBlocking { container.store.activate(null) }
+        }
+    }
+
+    @Test fun showsTheWebInterfaceWithTheConfirmedCertificateOnly() = FakeUnraid().use { unraid ->
+        val certificate = HeldCertificate.Builder().commonName("tower.local").build()
+        val address = ServerAddress(unraid.startWithTls(certificate), certificate.certificate.sha256())
+        val container = (context.applicationContext as RaidboardApplication).container
+        try {
+            runBlocking {
+                container.store.saveServer(Server("web", "Web-Tower", address, apiKey = "secret-key"), activate = true)
+                val connection = withTimeout(15_000) { container.connection.first { it?.server?.id == "web" } }!!
+                connection.web.signIn(unraid.web.password, remember = false)
+            }
+            openAdmin()
+            tap(string(R.string.web_ui_full))
+            compose.waitUntil(30_000) { "/Dashboard" in unraid.web.pagesInWebView }
+
+            // Unter demselben Namen antwortet jetzt ein Server mit einem anderen Zertifikat, bestätigt ist nur das erste.
+            FakeUnraid().use { stranger ->
+                val url = stranger.startWithTls(HeldCertificate.Builder().commonName("tower.local").build())
+                val session = BrowserSession(ServerAddress(url, address.pinnedCertificate), "unraid_test=${unraid.web.session}")
+                compose.runOnUiThread {
+                    compose.activity.setContent { WebUiScreen("x", "/Dashboard", session, WebUiActions({}, {}, { _, _ -> null }, {}, {})) }
+                }
+                waitFor(string(R.string.web_ui_certificate))
+                assertEquals("nichts darf bei ihm ankommen", 0, stranger.server.requestCount)
+            }
+        } finally {
+            runBlocking {
+                container.removeServer("web")
+                container.store.activate(null)
+            }
+        }
+    }
+
+    private fun openAdmin() {
+        compose.waitUntilAtLeastOneExists(hasContentDescription(string(R.string.nav_admin)), 20_000)
+        compose.onNode(hasContentDescription(string(R.string.nav_admin)) and hasClickAction()).performClick()
+        waitFor(string(R.string.shares_text))
+    }
+
+    private fun tap(text: String) {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text) and hasClickAction())
+        compose.onNode(hasText(text) and hasClickAction()).performClick()
+    }
+}

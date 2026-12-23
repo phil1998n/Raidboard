@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_server">Controlar %1$s</string>
+    <string name="open_terminal">Abrir la terminal de %1$s</string>
+    <string name="action_running">Acción en curso</string>
+    <string name="power_unsupported">Unraid no permite reiniciar ni apagar el servidor con la clave de API.</string>
+    <string name="power_set_up">Configurar acceso de administración</string>
+    <string name="array_problem_hint">El array informa de un problema. Revísalo en Unraid.</string>
+    <string name="confirm_server_restart">¿Reiniciar el servidor?</string>
+    <string name="server_restart_text">No podrás acceder a %1$s hasta que vuelva a arrancar.</string>
+    <string name="slide_to_restart">Desliza para reiniciar</string>
+    <string name="confirm_server_shut_down">¿Apagar el servidor?</string>
+    <string name="server_shut_down_text">%1$s se queda apagado. Esta app no puede volver a encenderlo.</string>
+    <string name="slide_to_shut_down">Desliza para apagar</string>
+    <string name="temperature_gpu">Gráfica</string>
+    <string name="temperature_board">Placa base</string>
+</resources>

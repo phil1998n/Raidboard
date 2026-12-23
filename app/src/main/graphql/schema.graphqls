@@ -1,0 +1,280 @@
+# Ausschnitt der Unraid-API: nur die Typen und Felder, die Raidboard benutzt.
+# Abgeglichen mit API 4.37.16 (generated-schema.graphql im Projekt unraid/api).
+# Neue Felder hier erst ergänzen, wenn sie im Original geprüft sind.
+
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+scalar PrefixedID
+scalar DateTime
+scalar BigInt
+scalar JSON
+
+type Query {
+  online: Boolean!
+  me: UserAccount!
+  info: Info!
+  metrics: Metrics!
+  array: UnraidArray!
+  shares: [Share!]!
+  docker: Docker
+  vms: Vms
+  notifications: Notifications!
+  display: InfoDisplay!
+}
+
+type Subscription {
+  """Liefert reihum Werte für jeden laufenden Container."""
+  dockerContainerStats: DockerContainerStats!
+}
+
+type DockerContainerStats {
+  id: PrefixedID!
+  cpuPercent: Float!
+  memUsage: String!
+  memPercent: Float!
+}
+
+type InfoDisplay {
+  id: PrefixedID!
+  """Warntemperatur für Festplatten"""
+  hot: Int!
+  """Kritische Temperatur für Festplatten"""
+  max: Int
+}
+
+type Mutation {
+  array: ArrayMutations!
+  docker: DockerMutations!
+  vm: VmMutations!
+  refreshDockerDigests: Boolean!
+  parityCheck: ParityCheckMutations!
+  archiveNotification(id: PrefixedID!): Notification!
+  archiveAll(importance: NotificationImportance): NotificationOverview!
+}
+
+type UserAccount {
+  id: PrefixedID!
+  name: String!
+  roles: [Role!]!
+  permissions: [Permission!]
+}
+
+enum Role { ADMIN CONNECT GUEST VIEWER }
+
+type Permission {
+  resource: Resource!
+  actions: [AuthAction!]!
+}
+
+enum Resource {
+  ACTIVATION_CODE API_KEY ARRAY CLOUD CONFIG CONNECT CONNECT__REMOTE_ACCESS CUSTOMIZATIONS
+  DASHBOARD DISK DISPLAY DOCKER FLASH INFO LOGS ME NETWORK NOTIFICATIONS ONLINE OS OWNER
+  PERMISSION REGISTRATION SERVERS SERVICES SHARE VARS VMS WELCOME
+}
+
+enum AuthAction {
+  CREATE_ANY CREATE_OWN READ_ANY READ_OWN UPDATE_ANY UPDATE_OWN DELETE_ANY DELETE_OWN
+}
+
+type Info {
+  id: PrefixedID!
+  cpu: InfoCpu!
+  os: InfoOs!
+  versions: InfoVersions!
+}
+
+type InfoCpu { id: PrefixedID! brand: String }
+type InfoOs { id: PrefixedID! hostname: String uptime: String }
+type InfoVersions { id: PrefixedID! core: CoreVersions! }
+type CoreVersions { unraid: String api: String kernel: String }
+
+type Metrics {
+  id: PrefixedID!
+  cpu: CpuUtilization
+  memory: MemoryUtilization
+  temperature: TemperatureMetrics
+}
+
+type CpuUtilization { id: PrefixedID! percentTotal: Float! }
+type MemoryUtilization { id: PrefixedID! total: BigInt! available: BigInt! percentTotal: Float! }
+type TemperatureMetrics { id: PrefixedID! sensors: [TemperatureSensor!]! }
+
+type TemperatureSensor {
+  id: PrefixedID!
+  name: String!
+  type: SensorType!
+  current: TemperatureReading!
+}
+
+type TemperatureReading {
+  value: Float!
+  unit: TemperatureUnit!
+  status: TemperatureStatus!
+}
+
+enum TemperatureUnit { CELSIUS FAHRENHEIT KELVIN RANKINE }
+enum TemperatureStatus { NORMAL WARNING CRITICAL UNKNOWN }
+enum SensorType { CPU_PACKAGE CPU_CORE MOTHERBOARD CHIPSET GPU DISK NVME AMBIENT VRM CUSTOM }
+
+type UnraidArray {
+  id: PrefixedID!
+  state: ArrayState!
+  capacity: ArrayCapacity!
+  parities: [ArrayDisk!]!
+  parityCheckStatus: ParityCheck!
+  disks: [ArrayDisk!]!
+  caches: [ArrayDisk!]!
+}
+
+enum ArrayState {
+  STARTED STOPPED NEW_ARRAY RECON_DISK DISABLE_DISK SWAP_DSBL INVALID_EXPANSION
+  PARITY_NOT_BIGGEST TOO_MANY_MISSING_DISKS NEW_DISK_TOO_SMALL NO_DATA_DISKS
+}
+
+type ArrayCapacity { kilobytes: Capacity! }
+type Capacity { free: String! used: String! total: String! }
+
+type ArrayDisk {
+  id: PrefixedID!
+  idx: Int!
+  name: String
+  device: String
+  size: BigInt
+  status: ArrayDiskStatus
+  rotational: Boolean
+  temp: Int
+  numErrors: BigInt
+  fsSize: BigInt
+  fsFree: BigInt
+  fsUsed: BigInt
+  type: ArrayDiskType!
+  fsType: String
+  comment: String
+  color: ArrayDiskFsColor
+  isSpinning: Boolean
+}
+
+enum ArrayDiskStatus {
+  DISK_NP DISK_OK DISK_NP_MISSING DISK_INVALID DISK_WRONG DISK_DSBL DISK_NP_DSBL DISK_DSBL_NEW DISK_NEW
+}
+enum ArrayDiskType { DATA PARITY BOOT FLASH CACHE }
+enum ArrayDiskFsColor {
+  GREEN_ON GREEN_BLINK BLUE_ON BLUE_BLINK YELLOW_ON YELLOW_BLINK RED_ON RED_OFF GREY_OFF
+}
+
+type ParityCheck {
+  date: DateTime
+  duration: Int
+  speed: String
+  status: ParityCheckStatus!
+  errors: Int
+  progress: Int
+  correcting: Boolean
+  paused: Boolean
+  running: Boolean
+}
+
+enum ParityCheckStatus { NEVER_RUN RUNNING PAUSED COMPLETED CANCELLED FAILED }
+
+type Share {
+  id: PrefixedID!
+  name: String
+  free: BigInt
+  used: BigInt
+  size: BigInt
+  cache: Boolean
+  comment: String
+}
+
+type Docker {
+  id: PrefixedID!
+  containers: [DockerContainer!]!
+  logs(id: PrefixedID!, since: DateTime, tail: Int): DockerContainerLogs!
+}
+
+type DockerContainer {
+  id: PrefixedID!
+  names: [String!]!
+  image: String!
+  state: ContainerState!
+  status: String!
+  autoStart: Boolean!
+  ports: [ContainerPort!]!
+  iconUrl: String
+  webUiUrl: String
+  isUpdateAvailable: Boolean
+}
+
+type ContainerPort { ip: String privatePort: Int publicPort: Int type: ContainerPortType! }
+enum ContainerPortType { TCP UDP }
+enum ContainerState { RUNNING PAUSED EXITED }
+
+type DockerContainerLogs {
+  containerId: PrefixedID!
+  lines: [DockerContainerLogLine!]!
+  cursor: DateTime
+}
+type DockerContainerLogLine { timestamp: DateTime! message: String! }
+
+type Vms { id: PrefixedID! domains: [VmDomain!] }
+type VmDomain { id: PrefixedID! name: String state: VmState! }
+enum VmState { NOSTATE RUNNING IDLE PAUSED SHUTDOWN SHUTOFF CRASHED PMSUSPENDED }
+
+type Notifications {
+  id: PrefixedID!
+  overview: NotificationOverview!
+  list(filter: NotificationFilter!): [Notification!]!
+}
+type NotificationOverview { unread: NotificationCounts! archive: NotificationCounts! }
+type NotificationCounts { info: Int! warning: Int! alert: Int! total: Int! }
+type Notification {
+  id: PrefixedID!
+  title: String!
+  subject: String!
+  description: String!
+  importance: NotificationImportance!
+  type: NotificationType!
+  timestamp: String
+}
+enum NotificationImportance { ALERT INFO WARNING }
+enum NotificationType { UNREAD ARCHIVE }
+input NotificationFilter {
+  importance: NotificationImportance
+  type: NotificationType!
+  offset: Int!
+  limit: Int!
+}
+
+type ArrayMutations { setState(input: ArrayStateInput!): UnraidArray! }
+input ArrayStateInput { desiredState: ArrayStateInputState! }
+enum ArrayStateInputState { START STOP }
+
+type DockerMutations {
+  start(id: PrefixedID!): DockerContainer!
+  stop(id: PrefixedID!): DockerContainer!
+  restart(id: PrefixedID!): DockerContainer!
+  pause(id: PrefixedID!): DockerContainer!
+  unpause(id: PrefixedID!): DockerContainer!
+  updateContainer(id: PrefixedID!): DockerContainer!
+  updateAllContainers: [DockerContainer!]!
+}
+
+type VmMutations {
+  start(id: PrefixedID!): Boolean!
+  stop(id: PrefixedID!): Boolean!
+  pause(id: PrefixedID!): Boolean!
+  resume(id: PrefixedID!): Boolean!
+  forceStop(id: PrefixedID!): Boolean!
+  reboot(id: PrefixedID!): Boolean!
+}
+
+type ParityCheckMutations {
+  start(correct: Boolean!): JSON!
+  pause: JSON!
+  resume: JSON!
+  cancel: JSON!
+}

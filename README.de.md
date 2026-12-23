@@ -1,0 +1,123 @@
+<img src="docs/icon.png" width="96" alt="">
+
+# Raidboard
+
+[English](README.md) · Deutsch · [Español](README.es.md)
+
+Android-App für Unraid®-Server: Speicher, Freigaben, Docker-Container, virtuelle Maschinen, Einstellungen, Terminal und
+Meldungen.
+Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsch, Englisch und Spanisch.
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-unterstützen-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
+
+<p>
+<img src="docs/screenshots/de/overview.webp" width="19%" alt="Übersicht">
+<img src="docs/screenshots/de/storage.webp" width="19%" alt="Speicher">
+<img src="docs/screenshots/de/containers.webp" width="19%" alt="Container">
+<img src="docs/screenshots/de/manage.webp" width="19%" alt="Verwaltung">
+<img src="docs/screenshots/de/widget.webp" width="19%" alt="Widget für den Startbildschirm">
+</p>
+
+## Was die App kann
+
+- **Übersicht:** Zustand des Servers, freier Platz, CPU, Arbeitsspeicher und Temperaturen, auch als Widget für den Startbildschirm
+- **Speicher:** Array, Pools, Freigaben und jede Platte mit Belegung, Temperatur und Lesefehlern. Array starten und
+  stoppen, Parität prüfen
+- **Container und VMs:** starten, stoppen und neu starten, Container aktualisieren, Logs lesen, Weboberflächen öffnen
+- **Verwaltung:** Freigaben bearbeiten, Server neu starten oder herunterfahren, SSH-Terminal, dazu Einstellungen, Plugins
+  und Apps über Unraids eigene Weboberfläche in der App
+- **Meldungen:** Warnungen von Unraid lesen und archivieren
+- **Sicherheit:** Rückfragen, die den Server nennen, „Nur ansehen“ und App-Sperre mit Fingerabdruck, Gesicht oder Displaysperre
+- **Mehrere Server** und ein Demo-Server mit erfundenen Daten zum Ausprobieren
+
+**Getestet:** Raidboard läuft auf einem echten Handy mit einem echten Server (Unraid 7.4.1). Freigaben speichern,
+Array-Stopp, Neustart und Herunterfahren sind bisher nur an nachgestellten Servern getestet.
+
+Raidboard ist ein unabhängiges Projekt und stammt nicht von Lime Technology, Inc. Unraid® ist eine eingetragene Marke von
+Lime Technology, Inc.
+
+## Voraussetzungen
+
+- Android 8 oder neuer
+- Unraid 7.2 oder neuer (ab da ist die offizielle GraphQL-API eingebaut)
+
+## Installation
+
+Raidboard wird gerade für Google Play vorbereitet, eine APK zum Herunterladen gibt es noch nicht. Sobald die App bei Google
+Play ist, findest du dieselbe Fassung auch als APK bei den [Releases](https://github.com/phil1998n/Raidboard/releases).
+Beide haben dann dieselbe Signatur, du kannst also wechseln, ohne die App neu zu installieren.
+
+## So verbindet sich die App
+
+Raidboard spricht direkt mit der Unraid-API auf deinem Server. Beim Hinzufügen gibst du den Zugriff entweder in der
+WebGUI frei, dann entsteht ein eigener API-Schlüssel für die App, oder du fügst selbst einen Schlüssel ein.
+
+- API-Schlüssel werden mit einem Schlüssel aus dem Android Keystore verschlüsselt und nicht in Sicherungen übernommen.
+- Eine bestätigte Aktion läuft immer nur auf dem Server, der in der Rückfrage steht.
+- Unbekannte Zertifikate werden nie stillschweigend angenommen. Du bestätigst den Fingerabdruck einmal, bei einer
+  Änderung warnt die App.
+- Weiterleitungen folgt die App nie mit dem API-Schlüssel.
+- Unverschlüsseltes HTTP braucht deine ausdrückliche Zustimmung und geht nur mit privaten Adressen (Heimnetz oder VPN).
+  Wer im selben Netz ist, kann den Schlüssel dann mitlesen. Nach jedem Netzwechsel prüft die App erst ohne Schlüssel,
+  ob eine Unraid-API antwortet. Ein Gerät, das eine nachahmt, kann den Schlüssel trotzdem bekommen. Nimm lieber HTTPS.
+- Freigaben bearbeiten, Einstellungen ändern und neu starten kann die API nicht. Dafür meldest du dich mit dem
+  Root-Passwort an. Gemerkt wird es nur über HTTPS und nur, wenn du willst. Das Terminal nutzt SSH mit bestätigtem Serverschlüssel.
+- Für unterwegs eignen sich Tailscale oder WireGuard. Stell deinen Server nicht offen ins Internet.
+- Schlafende Platten schlafen weiter: Die App nutzt nur Abfragen, die sie nicht aufwecken.
+
+Mehr dazu in der [Datenschutzerklärung](PRIVACY.md#datenschutzerklärung-für-raidboard) und in [SECURITY.md](SECURITY.md)
+(Englisch).
+
+## Verwendete Technik
+
+- [Kotlin](https://kotlinlang.org), [Jetpack Compose](https://developer.android.com/compose) und Material 3 für die Oberfläche
+- [Apollo Kotlin](https://github.com/apollographql/apollo-kotlin) für die offizielle GraphQL-API von Unraid,
+  [OkHttp](https://square.github.io/okhttp/) für die Verbindungen
+- [JSch](https://github.com/mwiede/jsch) für SSH, [ConnectBot termlib](https://github.com/connectbot/termlib) für das Terminal
+- Android Keystore für API-Schlüssel, Passwörter und den SSH-Schlüssel
+- Tests mit JUnit, Robolectric, MockWebServer und Apache MINA SSHD, bei jedem Pull Request auch auf
+  Emulatoren mit Android 8 und 16
+
+## Selbst bauen
+
+Du brauchst JDK 21 und das Android SDK.
+
+```
+./gradlew assembleDebug        # APK in app/build/outputs/apk/debug
+./gradlew testDebugUnitTest    # Tests, auch mit nachgestelltem Unraid-Server
+```
+
+Wie der Code aufgebaut ist, steht in der [englischen Fassung](README.md#structure).
+
+## Fremde Inhalte
+
+- Schrift: [Instrument Sans](https://github.com/Instrument/instrument-sans), OFL 1.1
+- Symbole: [Phosphor](https://phosphoricons.com), MIT
+- Programm-Logos: [Simple Icons](https://simpleicons.org), meist CC0, einige mit eigener Lizenz. Die Logos sind Marken
+  ihrer Inhaber.
+- 3D-Bilder: für dieses Projekt gerendert
+
+Die Lizenztexte liegen in `licenses/` und stehen in der App unter Einstellungen, Lizenzen.
+
+## Unterstützen
+
+Raidboard ist kostenlos und werbefrei. Wenn dir die App gefällt, kannst du mir auf
+**[Ko-fi](https://ko-fi.com/phil1998n)** einen Kaffee spendieren. Das ist freiwillig und schaltet nichts frei: Alle
+Funktionen sind kostenlos.
+
+## Credits
+
+Idee und Entwicklung: **Philipp Niebler** ([phil1998n](https://github.com/phil1998n))
+
+## Lizenz
+
+Copyright (C) 2026 Philipp Niebler. Raidboard steht unter der [GNU GPL 3.0](LICENSE) mit
+[Zusatzregeln](ADDITIONAL-TERMS.md). Kurz gesagt:
+
+- Du darfst Raidboard nutzen, untersuchen, ändern und weitergeben, auch kommerziell.
+- Gibst du es weiter, verändert oder nicht, musst du den vollständigen Quellcode unter derselben Lizenz bereitstellen.
+- Die Credits bleiben erhalten, im Quellcode und in der App.
+- Veränderte Fassungen müssen als geändert erkennbar sein und brauchen einen eigenen Namen, ein eigenes Symbol und eine
+  eigene App-ID.
+
+Verbindlich sind die englischen Lizenztexte, nicht diese Zusammenfassung.

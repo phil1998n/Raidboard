@@ -9,3 +9,5 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+smoke-*.png
+smoke-server.log

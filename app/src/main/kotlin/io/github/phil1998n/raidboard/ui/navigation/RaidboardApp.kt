@@ -1,0 +1,400 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
+package io.github.phil1998n.raidboard.ui.navigation
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import io.github.phil1998n.raidboard.AppContainer
+import io.github.phil1998n.raidboard.AppLanguage
+import io.github.phil1998n.raidboard.BuildConfig
+import io.github.phil1998n.raidboard.R
+import io.github.phil1998n.raidboard.data.Section
+import io.github.phil1998n.raidboard.data.store.NavigationArea
+import io.github.phil1998n.raidboard.domain.ApiFailure
+import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.ui.components.*
+import io.github.phil1998n.raidboard.ui.screens.admin.AdminPages
+import io.github.phil1998n.raidboard.ui.screens.admin.SignInSheet
+import io.github.phil1998n.raidboard.ui.screens.docker.ContainerActions
+import io.github.phil1998n.raidboard.ui.screens.docker.ContainerScreen
+import io.github.phil1998n.raidboard.ui.screens.docker.DockerScreen
+import io.github.phil1998n.raidboard.ui.screens.docker.LogScreen
+import io.github.phil1998n.raidboard.ui.screens.notifications.NotificationsScreen
+import io.github.phil1998n.raidboard.ui.screens.overview.OverviewActions
+import io.github.phil1998n.raidboard.ui.screens.overview.OverviewScreen
+import io.github.phil1998n.raidboard.ui.screens.settings.CreditsScreen
+import io.github.phil1998n.raidboard.ui.screens.settings.LicensesScreen
+import io.github.phil1998n.raidboard.ui.screens.settings.ServerSheet
+import io.github.phil1998n.raidboard.ui.screens.settings.SettingsActions
+import io.github.phil1998n.raidboard.ui.screens.settings.SettingsScreen
+import io.github.phil1998n.raidboard.ui.screens.setup.AddServerActions
+import io.github.phil1998n.raidboard.ui.screens.setup.AddServerScreen
+import io.github.phil1998n.raidboard.ui.screens.setup.WelcomeScreen
+import io.github.phil1998n.raidboard.ui.screens.storage.DiskScreen
+import io.github.phil1998n.raidboard.ui.screens.storage.StorageScreen
+import io.github.phil1998n.raidboard.ui.screens.vms.VmsScreen
+import io.github.phil1998n.raidboard.ui.state.AddServerUiState
+import io.github.phil1998n.raidboard.ui.state.AddServerViewModel
+import io.github.phil1998n.raidboard.ui.state.ServerViewModel
+import io.github.phil1998n.raidboard.ui.theme.Raid
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+
+@Serializable data object OverviewRoute
+@Serializable data object StorageRoute
+@Serializable data object DockerRoute
+@Serializable data object VmsRoute
+@Serializable data object NotificationsRoute
+@Serializable data object SettingsRoute
+@Serializable data object LicensesRoute
+@Serializable data object CreditsRoute
+@Serializable data class DiskRoute(val id: String)
+@Serializable data class ContainerRoute(val id: String, val name: String)
+@Serializable data class LogRoute(val id: String, val name: String)
+@Serializable data class AddServerRoute(val extendServerId: String? = null)
+
+private val tabs = listOf(
+    Tab(OverviewRoute, R.string.nav_overview, R.drawable.ic_house),
+    Tab(StorageRoute, R.string.nav_storage, R.drawable.ic_hard_drives, NavigationArea.STORAGE),
+    Tab(DockerRoute, R.string.nav_docker, R.drawable.ic_cube, NavigationArea.DOCKER),
+    Tab(VmsRoute, R.string.nav_vms, R.drawable.ic_desktop, NavigationArea.VMS),
+    Tab(AdminRoute, R.string.nav_admin, R.drawable.ic_sliders_horizontal, NavigationArea.ADMIN),
+)
+
+private val NavBackStackEntry.isTab get() = tabs.any { destination.hasRoute(it.route::class) }
+private val AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs get() = initialState.isTab && targetState.isTab
+
+/** Was nur die Activity kann. */
+interface Platform {
+    val language: AppLanguage
+    fun setLanguage(language: AppLanguage)
+    val lockAvailable: Boolean
+    /** [private]: ohne Verlauf, für die Freigabe mit Schlüssel in der Rücksprungadresse. */
+    fun openWebPage(url: String, private: Boolean = false): Boolean
+
+    /** Sperrt Bildschirmfotos. Zu jedem `true` gehört genau ein `false`, siehe [ProtectScreen]. */
+    fun protectScreen(protect: Boolean)
+    fun returnToApp()
+
+    /** Ändert die App-Sperre erst nach erfolgreicher Bestätigung. */
+    fun confirmLockChange(onConfirmed: () -> Unit)
+
+    /** Ob sich die Person seit dem Öffnen der App schon ausgewiesen hat oder das Handy keine Displaysperre hat.
+     * Nach längerer Pause wieder `false`. Compose beobachtet den Wert. */
+    val ownerConfirmed: Boolean
+    fun confirmOwner(onConfirmed: () -> Unit)
+
+    /** Manche Startbildschirme nehmen Widgets nur aus ihrer eigenen Auswahl an. */
+    val canAddWidget: Boolean get() = false
+    fun addWidget() = Unit
+}
+
+@Composable
+fun RaidboardApp(container: AppContainer, platform: Platform) {
+    val viewModel = viewModel { ServerViewModel(container) }
+    val data = viewModel.app.collectAsStateWithLifecycle().value ?: return
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val destination = entry?.destination
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    var sheetOpen by remember { mutableStateOf(false) }
+    var certificateFailure by remember { mutableStateOf<ApiFailure?>(null) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.results.collect { result ->
+            val done = when (val updates = result.updates) {
+                null -> resources.getString(R.string.action_done)
+                0 -> resources.getString(R.string.no_updates_found)
+                else -> resources.getQuantityString(R.plurals.updates_ready, updates, updates)
+            }
+            snackbar.showSnackbar(result.failure?.text(context) ?: done)
+        }
+    }
+
+    val scope = rememberCoroutineScope()
+    val admin = AdminContext(container, platform, nav, viewModel, { message -> scope.launch { snackbar.showSnackbar(message) } }, { certificateFailure = it })
+    var settingUpAccess by remember { mutableStateOf(false) }
+
+    val server = data.activeServer
+    val showNavigation = server != null && tabs.any { destination?.hasRoute(it.route::class) == true }
+    Box(Modifier.fillMaxSize().background(Raid.colors.background)) {
+        CompositionLocalProvider(
+            LocalNavigationSpace provides if (showNavigation) NavigationSpace else 0.dp,
+            LocalContentColor provides Raid.colors.text,
+        ) {
+            NavHost(
+                nav, startDestination = OverviewRoute,
+                enterTransition = { if (betweenTabs) Transitions.switchIn else Transitions.openIn },
+                exitTransition = { if (betweenTabs) Transitions.switchOut else Transitions.openOut },
+                popEnterTransition = { if (betweenTabs) Transitions.switchIn else Transitions.backIn },
+                popExitTransition = { if (betweenTabs) Transitions.switchOut else Transitions.backOut },
+                // Ohne diese beiden verkleinert die Bibliothek die Seite bei der Zurück-Geste.
+                predictivePopEnterTransition = { if (betweenTabs) Transitions.switchIn else Transitions.gestureIn },
+                predictivePopExitTransition = { if (betweenTabs) Transitions.switchOut else Transitions.gestureOut },
+            ) {
+                page<OverviewRoute> {
+                    if (server == null) {
+                        WelcomeScreen(onAdd = { nav.navigate(AddServerRoute()) }, onDemo = { viewModel.activate(Server.DEMO_ID) })
+                    } else {
+                        Overview(viewModel, server, data.hiddenAreas, nav, { sheetOpen = true }, { certificateFailure = it }, { settingUpAccess = true })
+                    }
+                }
+                page<StorageRoute> {
+                    val state by viewModel.storageScreen.collectAsStateWithLifecycle()
+                    StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it }, { nav.navigate(ShareRoute(it.name)) })
+                }
+                page<DiskRoute> { backStack ->
+                    val state by viewModel.storageScreen.collectAsStateWithLifecycle()
+                    DiskScreen(state, backStack.toRoute<DiskRoute>().id, back(nav), viewModel::refresh, { certificateFailure = it })
+                }
+                page<DockerRoute> {
+                    val state by viewModel.docker.collectAsStateWithLifecycle()
+                    DockerScreen(state, { nav.navigate(ContainerRoute(it.id, it.name)) }, viewModel::request, viewModel::refresh, { certificateFailure = it })
+                }
+                page<VmsRoute> {
+                    val state by viewModel.vmScreen.collectAsStateWithLifecycle()
+                    VmsScreen(state, viewModel::request, viewModel::refresh, { certificateFailure = it })
+                }
+                page<NotificationsRoute> {
+                    val state by viewModel.notifications.collectAsStateWithLifecycle()
+                    NotificationsScreen(state, viewModel::request, back(nav), viewModel::refresh, { certificateFailure = it })
+                }
+                page<ContainerRoute> { backStack ->
+                    val route = backStack.toRoute<ContainerRoute>()
+                    val flow = remember(route.id) { viewModel.containerDetail(route.id) }
+                    val state by flow.collectAsStateWithLifecycle(null)
+                    val onBack = back(nav)
+                    state?.let {
+                        ContainerScreen(
+                            it, route.name,
+                            ContainerActions(
+                                onAction = viewModel::request,
+                                onOpenWebUi = { url -> platform.openWebPage(url) },
+                                onLog = { nav.navigate(LogRoute(route.id, route.name)) },
+                                onTerminal = { kind -> nav.navigate(TerminalRoute(kind, route.name)) },
+                                onEdit = { nav.navigate(WebUiRoute(AdminPages.containerPath(route.name), route.name)) },
+                                onSignIn = { settingUpAccess = true },
+                                onBack = onBack,
+                                onRetry = viewModel::refresh,
+                            ),
+                        )
+                    }
+                }
+                page<LogRoute> { backStack ->
+                    val route = backStack.toRoute<LogRoute>()
+                    val flow = remember(route.id) { viewModel.containerDetail(route.id) }
+                    val state by flow.collectAsStateWithLifecycle(null)
+                    val onBack = back(nav)
+                    state?.let { LogScreen(it, route.name, onBack, viewModel::refresh) }
+                }
+                page<SettingsRoute> {
+                    SettingsScreen(
+                        data, platform.lockAvailable, platform.language, BuildConfig.VERSION_NAME,
+                        SettingsActions(
+                            onLock = { enabled -> platform.confirmLockChange { viewModel.setLockEnabled(enabled) } },
+                            onViewOnly = viewModel::setViewOnly,
+                            onAreaVisible = viewModel::setAreaVisible,
+                            onAdd = { nav.navigate(AddServerRoute()) },
+                            onAddRemote = { nav.navigate(AddServerRoute(it.id)) },
+                            onRemoveRemote = viewModel::removeRemoteAddress,
+                            onRemove = { viewModel.remove(it.id) },
+                            onLanguage = platform::setLanguage,
+                            onAddWidget = if (platform.canAddWidget) platform::addWidget else null,
+                            onCredits = { nav.navigate(CreditsRoute) },
+                            onPrivacy = { platform.openWebPage(resources.getString(R.string.privacy_url)) },
+                            onLicenses = { nav.navigate(LicensesRoute) },
+                            onBack = back(nav),
+                        ),
+                    )
+                }
+                page<CreditsRoute> {
+                    CreditsScreen(
+                        onProject = { platform.openWebPage(resources.getString(R.string.project_url)) },
+                        onLicenses = { nav.navigate(LicensesRoute) },
+                        onBack = back(nav),
+                    )
+                }
+                adminScreens(admin)
+                page<LicensesRoute> { LicensesScreen(back(nav)) }
+                page<AddServerRoute> { backStack ->
+                    AddServer(container, platform, backStack.toRoute<AddServerRoute>().extendServerId, nav, snackbar)
+                }
+            }
+        }
+        AnimatedVisibility(showNavigation, Modifier.align(Alignment.BottomCenter), enter = Transitions.switchIn, exit = ExitTransition.None) {
+            FloatingNavigation(
+                // Wer einen ausgeblendeten Bereich über die Übersicht öffnet, sieht ihn solange in der Leiste.
+                tabs.filter { it.area !in data.hiddenAreas || destination?.hasRoute(it.route::class) == true },
+                { destination?.hasRoute(it.route::class) == true }, { nav.openTab(it.route) },
+            )
+        }
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                .padding(bottom = if (showNavigation) NavigationSpace else 0.dp),
+        )
+    }
+
+    if (sheetOpen) {
+        ServerSheet(
+            data,
+            onSelect = { sheetOpen = false; viewModel.activate(it) },
+            onAdd = { sheetOpen = false; nav.navigate(AddServerRoute()) },
+            onSettings = { sheetOpen = false; nav.navigate(SettingsRoute) },
+            onDismiss = { sheetOpen = false },
+        )
+    }
+    if (settingUpAccess) {
+        val connection = container.connection.collectAsStateWithLifecycle().value
+        if (connection == null) settingUpAccess = false
+        else SignInSheet(connection.server.name, connection.web, platform::protectScreen, { settingUpAccess = false }, { settingUpAccess = false })
+    }
+    viewModel.confirmation.collectAsStateWithLifecycle().value?.let {
+        ActionConfirmation(it, it.serverName, viewModel::confirm, viewModel::dismissConfirmation)
+    }
+    certificateFailure?.let { failure ->
+        CertificateSheet(failure, viewModel) { certificateFailure = null }
+    }
+}
+
+/** Ignoriert Doppeltippen während des Übergangs, sonst wäre am Ende gar kein Screen mehr offen. */
+@Composable
+private fun back(nav: NavController): () -> Unit = dropUnlessResumed { nav.popBackStack() }
+
+private fun NavController.openTab(route: Any) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+private fun Overview(
+    viewModel: ServerViewModel, server: Server, hiddenAreas: Set<NavigationArea>, nav: NavController,
+    onSwitch: () -> Unit, onCheckCertificate: (ApiFailure) -> Unit, onSetUpAccess: () -> Unit,
+) {
+    val state by viewModel.overview.collectAsStateWithLifecycle()
+    val servers by viewModel.servers.collectAsStateWithLifecycle()
+    val unread by viewModel.unreadCounts.collectAsStateWithLifecycle()
+    OverviewScreen(
+        server, servers, state,
+        // Veraltete Zahlen erscheinen nicht als Punkt an der Glocke.
+        unread.takeUnless(Section<*>::isStale)?.data?.total ?: 0,
+        hiddenAreas,
+        OverviewActions(
+            onSwitchServer = onSwitch,
+            onSelectServer = viewModel::activate,
+            onNotifications = { nav.navigate(NotificationsRoute) },
+            onSettings = { nav.navigate(SettingsRoute) },
+            onStorage = { nav.openTab(StorageRoute) },
+            onDisk = { nav.navigate(DiskRoute(it.id)) },
+            onContainers = { nav.openTab(DockerRoute) },
+            onVms = { nav.openTab(VmsRoute) },
+            onRetry = viewModel::refresh,
+            onCheckCertificate = onCheckCertificate,
+            onSetUpAccess = onSetUpAccess,
+            onAction = viewModel::request,
+            onTerminal = { nav.navigate(TerminalRoute()) { launchSingleTop = true } },
+        ),
+    )
+}
+
+@Composable
+private fun CertificateSheet(failure: ApiFailure, viewModel: ServerViewModel, onClose: () -> Unit) {
+    val (address, certificate) = when (failure) {
+        is ApiFailure.CertificateChanged -> failure.address to failure.certificate
+        is ApiFailure.CertificateUntrusted -> failure.address to failure.certificate
+        else -> return
+    }
+    val changed = failure is ApiFailure.CertificateChanged
+    FloatingSheet(onClose) { close ->
+        SheetTitle(
+            stringResource(if (changed) R.string.cert_changed_title else R.string.cert_title),
+            stringResource(if (changed) R.string.cert_changed_text else R.string.cert_text),
+        )
+        CertificateDetails(address, certificate)
+        val trust = { close { viewModel.trustCertificate(address, certificate); onClose() } }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (changed) {
+                // Ein neues Zertifikat kann auch ein fremdes Gerät sein. Betont ist deshalb der sichere Weg.
+                PillButton(stringResource(R.string.cancel), { close(onClose) }, icon = R.drawable.ic_x)
+                QuietButton(stringResource(R.string.cert_trust), trust, color = Raid.colors.bad)
+            } else {
+                PillButton(stringResource(R.string.cert_trust), trust, icon = R.drawable.ic_shield_check)
+                QuietButton(stringResource(R.string.cancel), { close(onClose) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddServer(
+    container: AppContainer,
+    platform: Platform,
+    extendServerId: String?,
+    nav: NavController,
+    snackbar: SnackbarHostState,
+) {
+    val doneText = stringResource(R.string.key_browser_done)
+    val noBrowser = stringResource(R.string.no_browser)
+    val viewModel = viewModel { AddServerViewModel(container, extendServerId, doneText) }
+    // Sofort statt erst mit dem nächsten Durchlauf, sonst gehen bei schnellem Tippen Zeichen verloren.
+    val state by viewModel.uiState.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
+    var browserMissing by remember { mutableIntStateOf(0) }
+
+    if (state.step is AddServerUiState.Step.Key) ProtectScreen(platform::protectScreen)
+    LaunchedEffect(state.finished) { if (state.finished) nav.popBackStack() }
+    LaunchedEffect(browserMissing) { if (browserMissing > 0) snackbar.showSnackbar(noBrowser) }
+    BackHandler(state.step != AddServerUiState.Step.Address) {
+        viewModel.back()
+    }
+    val leave = back(nav)
+    AddServerScreen(
+        state,
+        AddServerActions(
+            onAddress = viewModel::setAddress,
+            onCheckAddress = viewModel::checkAddress,
+            onTrustCertificate = viewModel::trustCertificate,
+            onFollowRedirect = viewModel::followRedirect,
+            onAcceptUnencrypted = viewModel::acceptUnencrypted,
+            onAllowControl = viewModel::setAllowControl,
+            onOpenBrowser = {
+                val page = viewModel.startAuthorization(platform::returnToApp)
+                if (page != null && !platform.openWebPage(page, private = true)) {
+                    viewModel.cancelAuthorization()
+                    browserMissing++
+                }
+            },
+            onCancelBrowser = viewModel::cancelAuthorization,
+            onSubmitKey = viewModel::submitKey,
+            onBack = { if (state.step == AddServerUiState.Step.Address) leave() else viewModel.back() },
+        ),
+    )
+}

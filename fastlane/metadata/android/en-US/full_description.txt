@@ -1,0 +1,42 @@
+Raidboard shows you on your phone how your Unraid server is doing, and lets you step in when something needs doing.
+
+STORAGE
+• Free space in the array, pools and shares
+• Usage, temperature and read errors of every disk
+• Start and stop the array, run a parity check
+• Sleeping disks stay asleep
+
+CONTAINERS AND VMS
+• Start, stop, restart and pause
+• Update containers one by one or all at once
+• Read logs and open a container's web interface
+
+MANAGE YOUR SERVER
+• Restart or shut down the server
+• Create and edit shares
+• Terminal over SSH, with the server's key verified
+• Settings, plugins and apps through your server's web interface, right in the app
+
+WIDGET
+• Status, free space and temperatures on your home screen, in three sizes
+• With app lock on, it stays empty until you allow the values
+
+NOTIFICATIONS
+• Read and archive Unraid's warnings
+
+SAFETY
+• Risky actions need your confirmation, stopping the array needs a slide
+• View-only mode hides everything that changes the server
+• App lock with fingerprint, face or screen lock
+• Credentials are stored encrypted on your phone
+
+PRIVATE
+Raidboard only connects to the servers you add. If you open Unraid's web interface, its pages can load images from other servers just as in a browser, for example for apps and plugins. No account, no ads, no tracking. The source code is open under the GPL 3.0.
+
+REQUIREMENTS
+• Unraid 7.2 or newer
+• Your phone can reach the server at home or through a VPN such as Tailscale or WireGuard
+
+No server yet? The built-in demo server shows you everything with made-up data.
+
+Unraid® is a registered trademark of Lime Technology, Inc. Raidboard is an independent project. It is not affiliated with, endorsed by, or sponsored by Lime Technology, Inc. or Unraid.

@@ -1,0 +1,8 @@
+Erste Testversion von Raidboard.
+
+• Array, Laufwerke, Freigaben, Container und VMs im Blick
+• Server neu starten, herunterfahren und per SSH bedienen
+• Widget mit Zustand und Temperaturen
+• Deutsch, Englisch und Spanisch
+
+Bitte teste vor allem die Verbindung zu deinem Server und melde alles, was nicht klappt. Ohne Server hilft die eingebaute Demo.
