@@ -38,6 +38,7 @@ class ServerViewModelTest {
     private val first = FakeUnraid()
     private val second = FakeUnraid()
     private var model: ServerViewModel? = null
+    private lateinit var container: AppContainer
 
     @Before fun start() {
         Dispatchers.setMain(Dispatchers.Unconfined)
@@ -54,7 +55,7 @@ class ServerViewModelTest {
     }
 
     private suspend fun viewModel(): ServerViewModel {
-        val container = AppContainer(folder.root, ReversingCipher)
+        container = AppContainer(folder.root, ReversingCipher)
         container.store.saveServer(Server("1", "Eins", ServerAddress(first.url), apiKey = "secret-key"), activate = true)
         container.store.saveServer(Server("2", "Zwei", ServerAddress(second.url), apiKey = "secret-key"))
         return ServerViewModel(container).also { model = it }
@@ -83,8 +84,10 @@ class ServerViewModelTest {
         assertEquals(1, confirmation.runningVms)
         assertEquals(true, confirmation.parityActive)
         assertEquals("ohne Bestätigung passiert nichts", "STARTED", first.arrayState)
-        // Erst zuhören, dann bestätigen: Ergebnisse werden nicht aufgehoben.
-        val result = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(15_000) { model.results.first() } }
+        // Erst zuhören, dann bestätigen: Ergebnisse werden nicht aufgehoben. Direkt an der Verbindung, denn über
+        // model.results beginnt das Zuhören erst einen Schritt später, und eine schnelle Antwort ginge verloren.
+        val results = container.connection.value!!.results
+        val result = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(15_000) { results.first() } }
         model.confirm()
         assertNull(result.await().failure)
         assertEquals("STOPPED", first.arrayState)
