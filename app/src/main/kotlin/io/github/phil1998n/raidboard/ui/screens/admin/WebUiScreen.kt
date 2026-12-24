@@ -160,9 +160,10 @@ fun WebUiScreen(
 /**
  * Webansicht, die an genau einen Server gebunden ist. Sie bekommt keine JavaScript-Schnittstelle zur App und keinen
  * Zugriff auf Dateien. Beim Schließen verschwinden Cookies, Verlauf und Zwischenspeicher.
+ * Cookies und der Umweg für http gelten für die ganze App, deshalb ist immer nur eine offen.
  */
 @SuppressLint("SetJavaScriptEnabled")
-private class ServerBrowser(private val context: Context, private val session: BrowserSession, private val listener: Listener) {
+internal class ServerBrowser(private val context: Context, private val session: BrowserSession, private val listener: Listener) {
     interface Listener {
         fun onProgress(percent: Int)
         fun onHistory(back: Boolean)
@@ -176,16 +177,24 @@ private class ServerBrowser(private val context: Context, private val session: B
     private val base = session.address.url
     private val cookies = CookieManager.getInstance()
     /** Ohne HTTPS verbindet die Webansicht nur durch ihn, nie selbst. */
-    private val gate = session.connect?.let { PlainGate(requireNotNull(base.toHttpUrlOrNull()).host, it) }
+    private val gate = session.connect?.let { connect -> requireNotNull(base.toHttpUrlOrNull()).let { PlainGate(it.host, it.port, connect) } }
     /** Unten die Hauptseite, darüber Fenster, die sie öffnet, etwa Terminal und VM-Bildschirm. */
     private val pages = ArrayDeque<WebView>()
     val view = FrameLayout(context)
 
     init {
-        add(create())
+        try {
+            add(create())
+        } catch (e: Throwable) {
+            gate?.close()
+            throw e
+        }
     }
 
     fun open(path: String) {
+        // Bei einem schnellen Seitenwechsel wird die alte Seite sonst erst nach dem Öffnen der neuen geschlossen.
+        current?.takeIf { it !== this }?.close()
+        current = this
         if (gate == null) return if (session.address.isEncrypted) load(path) else listener.onProblem(R.string.web_ui_failed)
         // Ohne diesen Umweg ginge die root-Sitzung ungeprüft hinaus. Eine Webansicht, die ihn nicht kennt, bekommt sie nicht.
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) || !WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)) {
@@ -215,6 +224,7 @@ private class ServerBrowser(private val context: Context, private val session: B
         if (top.canGoBack()) top.goBack() else if (pages.size > 1) remove(top)
     }
 
+    /** Räumt nur auf, was noch dieser Seite gehört. Eine inzwischen geöffnete behält ihren Umweg und ihre Cookies. */
     fun close() {
         while (pages.isNotEmpty()) pages.removeLast().let { page ->
             view.removeView(page)
@@ -223,8 +233,10 @@ private class ServerBrowser(private val context: Context, private val session: B
             page.clearSslPreferences()
             page.destroy()
         }
+        gate?.close()
+        if (current !== this) return
+        current = null
         if (gate != null) {
-            gate.close()
             if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
                 ProxyController.getInstance().clearProxyOverride(ContextCompat.getMainExecutor(context)) {}
             }
@@ -350,6 +362,8 @@ private class ServerBrowser(private val context: Context, private val session: B
 
     private companion object {
         const val MAX_WINDOWS = 4
+        /** Die offene Seite. Nur auf dem Haupt-Thread. */
+        @SuppressLint("StaticFieldLeak") private var current: ServerBrowser? = null
     }
 }
 

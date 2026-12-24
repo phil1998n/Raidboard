@@ -7,9 +7,12 @@ package io.github.phil1998n.raidboard
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Build
 import android.os.NetworkOnMainThreadException
 import android.util.Log
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -62,12 +65,14 @@ import io.github.phil1998n.raidboard.domain.SshSettings
 import io.github.phil1998n.raidboard.domain.TerminalLogin
 import io.github.phil1998n.raidboard.domain.TerminalTarget
 import io.github.phil1998n.raidboard.ui.components.FloatingSheet
+import io.github.phil1998n.raidboard.ui.screens.admin.ServerBrowser
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiActions
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiScreen
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.Socket
 import java.net.URL
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +92,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -349,7 +355,7 @@ class DeviceTest {
         unraid.web.session = "s1"
         val opened = AtomicInteger()
         val http = ServerHttpClient(ServerAddress(unraid.url))
-        val session = BrowserSession(http.address, "unraid_test=s1") { port -> http.connectPlain(port).also { opened.incrementAndGet() } }
+        val session = BrowserSession(http.address, "unraid_test=s1") { http.connectPlain().also { opened.incrementAndGet() } }
         val supported = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)
         Log.i("DeviceTest", "Umweg für die Webansicht: $supported")
         fun show(path: String, session: BrowserSession) = compose.runOnUiThread {
@@ -366,6 +372,39 @@ class DeviceTest {
         } else {
             waitFor(string(R.string.web_ui_outdated))
             assertEquals(0, unraid.server.requestCount)
+        }
+    }
+
+    /** Bei einem schnellen Seitenwechsel schließt die alte Seite erst nach dem Öffnen der neuen. */
+    @Test fun closingTheOldPageKeepsTheChecksOfTheNewOne() {
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS))
+        val listener = object : ServerBrowser.Listener {
+            override fun onProgress(percent: Int) = Unit
+            override fun onHistory(back: Boolean) = Unit
+            override fun onProblem(text: Int?) = Unit
+            override fun onSessionExpired() = Unit
+            override fun onExternal(url: String) = Unit
+            override fun onDownload(url: String, fileName: String) = Unit
+            override fun onChooseFile(params: WebChromeClient.FileChooserParams, callback: ValueCallback<Array<Uri>>) = false
+        }
+        FakeUnraid().use { unraid ->
+            unraid.server.start()
+            unraid.web.session = "s1"
+            val http = ServerHttpClient(ServerAddress(unraid.url))
+            val opened = AtomicInteger()
+            fun browser(connect: () -> Socket) = ServerBrowser(compose.activity, BrowserSession(http.address, "unraid_test=s1", connect = connect), listener)
+            lateinit var new: ServerBrowser
+            compose.runOnUiThread {
+                val old = browser(http::connectPlain).apply { open("/Dashboard") }
+                new = browser { http.connectPlain().also { opened.incrementAndGet() } }.apply { open("/Main") }
+                old.close()
+            }
+            try {
+                compose.waitUntil(30_000) { "/Main" in unraid.web.pagesInWebView }
+                assertTrue(opened.get() > 0)
+            } finally {
+                compose.runOnUiThread { new.close() }
+            }
         }
     }
 

@@ -174,7 +174,7 @@ class NetworkChangeTest {
     @Test fun theWebInterfaceReachesOnlyItsServerAndOnlyInItsNetwork() = runBlocking {
         signIn()
         val opened = session.browserSession()
-        PlainGate(unraid.server.hostName, opened.connect!!).use { gate ->
+        PlainGate(unraid.server.hostName, unraid.server.port, opened.connect!!).use { gate ->
             val browser = browser(gate)
             fun load(url: String, body: String? = null) = browser.newCall(
                 Request.Builder().url(url).header("Cookie", opened.cookie).header("User-Agent", "Mozilla").apply { body?.let { post(it.toRequestBody()) } }.build(),
@@ -184,6 +184,11 @@ class NetworkChangeTest {
             assertEquals(200, load("${unraid.url}/update.htm", "cmdStartMover=Move&csrf_token=${unraid.web.token}").first)
             assertEquals("/update.htm" to mapOf("cmdStartMover" to "Move"), unraid.web.changes.single())
             assertThrows(IOException::class.java) { load("http://andere.example/") }
+            FakeUnraid().use { container ->
+                container.server.start()
+                assertThrows(IOException::class.java) { load("${container.url}/") }
+                assertEquals("anderer Dienst auf demselben Server", 0, container.server.requestCount)
+            }
             changeNetwork(toUnraid = true)
             val late = runCatching { load("${unraid.url}/Dashboard") }
             assertTrue("$late $seen", late.exceptionOrNull() is IOException)
@@ -195,7 +200,7 @@ class NetworkChangeTest {
     @Test fun webSocketsTunnelThroughTheSameChecks() = runBlocking {
         signIn()
         val opened = session.browserSession()
-        PlainGate(unraid.server.hostName, opened.connect!!).use { gate ->
+        PlainGate(unraid.server.hostName, unraid.server.port, opened.connect!!).use { gate ->
             fun tunnel(target: String) = Socket("127.0.0.1", gate.port).use { socket ->
                 socket.soTimeout = 5_000
                 socket.getOutputStream().write("CONNECT $target HTTP/1.1\r\nHost: $target\r\n\r\n".toByteArray())
@@ -208,6 +213,8 @@ class NetworkChangeTest {
             val target = "${unraid.server.hostName}:${unraid.server.port}"
             assertEquals("HTTP/1.1 200 OK", tunnel(target))
             assertNull(tunnel("andere.example:80"))
+            assertNull(tunnel("${unraid.server.hostName}:22"))
+            assertNull(tunnel(unraid.server.hostName))
             network++
             assertNull(tunnel(target))
         }
@@ -215,6 +222,6 @@ class NetworkChangeTest {
 
     @Test fun publicAddressesAreRefusedForTheWebInterface() {
         val http = io.github.phil1998n.raidboard.data.net.ServerHttpClient(ServerAddress("http://8.8.8.8"))
-        assertThrows(io.github.phil1998n.raidboard.data.net.PublicAddressException::class.java) { http.connectPlain(80) }
+        assertThrows(io.github.phil1998n.raidboard.data.net.PublicAddressException::class.java) { http.connectPlain() }
     }
 }

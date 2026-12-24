@@ -117,9 +117,10 @@ class ServerHttpClient(val address: ServerAddress, private val networkGeneration
         .build()
 
     /** Eine Verbindung ohne TLS mit denselben Prüfungen, für die eingebettete Weboberfläche. */
-    fun connectPlain(port: Int): Socket {
+    fun connectPlain(): Socket {
         check(!address.isEncrypted)
-        return plainSockets.connect(address.url.toHttpUrl().host, port, 5_000)
+        val url = address.url.toHttpUrl()
+        return plainSockets.connect(url.host, url.port, 5_000)
     }
 
     /** Zertifikat, dessen Name nicht zur Adresse passte, seit dem letzten Aufruf. */
