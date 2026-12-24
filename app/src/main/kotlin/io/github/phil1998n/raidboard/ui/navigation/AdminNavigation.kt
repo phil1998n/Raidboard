@@ -8,12 +8,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
 import io.github.phil1998n.raidboard.AppContainer
 import io.github.phil1998n.raidboard.R
@@ -85,14 +89,22 @@ private fun openPage(nav: NavController): (WebPage) -> Unit {
     return { nav.navigate(WebUiRoute(it.path, resources.getString(it.title))) }
 }
 
-/** Hält den Bildschirm an dem Server fest, für den er geöffnet wurde. Wechselt der, schließt er sich. */
+/** Lebt so lange wie die Seite, auch während eine andere darüberliegt, und damit genauso lange wie ihre übrigen ViewModels. */
+private class OpenedFor : ViewModel() {
+    var connection: ServerConnection? = null
+}
+
+/** Hält den Bildschirm an dem Server fest, für den er geöffnet wurde. Wechselt der, schließt er sich, spätestens bei der Rückkehr. */
 @Composable
 private fun ForConnection(context: AdminContext, content: @Composable (ServerConnection) -> Unit) {
     val current by context.container.connection.collectAsStateWithLifecycle()
-    var opened by remember { mutableStateOf<ServerConnection?>(null) }
-    if (opened == null) opened = current
-    val connection = opened ?: return
-    if (current !== connection) LaunchedEffect(Unit) { context.nav.popBackStack() } else content(connection)
+    val opened = viewModel { OpenedFor() }
+    val connection = opened.connection ?: current?.also { opened.connection = it } ?: return
+    if (current === connection) return content(connection)
+    val page = LocalViewModelStoreOwner.current as? NavBackStackEntry
+    val top by context.nav.currentBackStackEntryAsState()
+    // Nur sich selbst schließen, nicht eine Seite, die sich gerade darüberlegt.
+    LaunchedEffect(top) { if (top?.id == page?.id) context.nav.popBackStack() }
 }
 
 /** Mit Schlüssel oder gemerktem Passwort öffnet ein Tipp eine root-Shell. Davor steht die Displaysperre des Handys. */
@@ -206,14 +218,14 @@ private fun TerminalPage(context: AdminContext, connection: ServerConnection, ta
 
 @Composable
 private fun WebUi(context: AdminContext, connection: ServerConnection, route: WebUiRoute) {
-    val viewModel = viewModel(key = "web") { WebUiViewModel(connection, context.container.networkGeneration) }
+    val viewModel = viewModel(key = "web") { WebUiViewModel(connection) }
     val back = leave(context.nav)
     val state = viewModel.state.collectAsStateWithLifecycle().value
     if (state is WebUiState.Ready) {
         WebUiScreen(
             route.title, route.path, state.session,
             WebUiActions(viewModel::sessionExpired, { context.platform.openWebPage(it) }, viewModel::download, viewModel::load, back),
-            awaitNetworkChange = { context.container.network.first { it != state.networkGeneration } },
+            awaitNetworkChange = { context.container.network.first { it != state.session.network } },
         )
         return
     }

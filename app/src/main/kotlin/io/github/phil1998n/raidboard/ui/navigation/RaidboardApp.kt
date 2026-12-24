@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -31,6 +33,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.phil1998n.raidboard.AppContainer
 import io.github.phil1998n.raidboard.AppLanguage
+import io.github.phil1998n.raidboard.AppTheme
 import io.github.phil1998n.raidboard.BuildConfig
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.Section
@@ -40,28 +43,37 @@ import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.admin.AdminPages
 import io.github.phil1998n.raidboard.ui.screens.admin.SignInSheet
+import io.github.phil1998n.raidboard.ui.screens.docker.BatchBarSpace
 import io.github.phil1998n.raidboard.ui.screens.docker.ContainerActions
 import io.github.phil1998n.raidboard.ui.screens.docker.ContainerScreen
 import io.github.phil1998n.raidboard.ui.screens.docker.DockerScreen
 import io.github.phil1998n.raidboard.ui.screens.docker.LogScreen
 import io.github.phil1998n.raidboard.ui.screens.notifications.NotificationsScreen
+import io.github.phil1998n.raidboard.ui.screens.overview.NetworkScreen
 import io.github.phil1998n.raidboard.ui.screens.overview.OverviewActions
+import io.github.phil1998n.raidboard.ui.screens.overview.OverviewLayout
 import io.github.phil1998n.raidboard.ui.screens.overview.OverviewScreen
 import io.github.phil1998n.raidboard.ui.screens.settings.CreditsScreen
 import io.github.phil1998n.raidboard.ui.screens.settings.LicensesScreen
+import io.github.phil1998n.raidboard.ui.screens.settings.OverviewEditActions
+import io.github.phil1998n.raidboard.ui.screens.settings.OverviewEditScreen
 import io.github.phil1998n.raidboard.ui.screens.settings.ServerSheet
 import io.github.phil1998n.raidboard.ui.screens.settings.SettingsActions
 import io.github.phil1998n.raidboard.ui.screens.settings.SettingsScreen
+import io.github.phil1998n.raidboard.ui.screens.settings.WatchActions
+import io.github.phil1998n.raidboard.ui.screens.settings.WatchScreen
 import io.github.phil1998n.raidboard.ui.screens.setup.AddServerActions
 import io.github.phil1998n.raidboard.ui.screens.setup.AddServerScreen
 import io.github.phil1998n.raidboard.ui.screens.setup.WelcomeScreen
 import io.github.phil1998n.raidboard.ui.screens.storage.DiskScreen
+import io.github.phil1998n.raidboard.ui.screens.storage.ParityHistoryScreen
 import io.github.phil1998n.raidboard.ui.screens.storage.StorageScreen
 import io.github.phil1998n.raidboard.ui.screens.vms.VmsScreen
 import io.github.phil1998n.raidboard.ui.state.AddServerUiState
 import io.github.phil1998n.raidboard.ui.state.AddServerViewModel
 import io.github.phil1998n.raidboard.ui.state.ServerViewModel
 import io.github.phil1998n.raidboard.ui.theme.Raid
+import io.github.phil1998n.raidboard.watch.Watcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -74,6 +86,10 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 @Serializable data object LicensesRoute
 @Serializable data object CreditsRoute
+@Serializable data object ParityHistoryRoute
+@Serializable data object NetworkRoute
+@Serializable data object WatchRoute
+@Serializable data object OverviewEditRoute
 @Serializable data class DiskRoute(val id: String)
 @Serializable data class ContainerRoute(val id: String, val name: String)
 @Serializable data class LogRoute(val id: String, val name: String)
@@ -94,6 +110,8 @@ private val AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs get() 
 interface Platform {
     val language: AppLanguage
     fun setLanguage(language: AppLanguage)
+    val theme: AppTheme get() = AppTheme.SYSTEM
+    fun setTheme(theme: AppTheme) = Unit
     val lockAvailable: Boolean
     /** [private]: ohne Verlauf, für die Freigabe mit Schlüssel in der Rücksprungadresse. */
     fun openWebPage(url: String, private: Boolean = false): Boolean
@@ -113,11 +131,25 @@ interface Platform {
     /** Manche Startbildschirme nehmen Widgets nur aus ihrer eigenen Auswahl an. */
     val canAddWidget: Boolean get() = false
     fun addWidget() = Unit
+
+    /** Benachrichtigungen aufs Handy. `null` blendet sie aus. */
+    val watcher: Watcher? get() = null
+    val notificationsAllowed: Boolean get() = false
+
+    /** Fragt nach der Berechtigung, wenn nötig. [onAnswered] kommt auch nach einem Nein. */
+    fun askForNotifications(onAnswered: () -> Unit) = onAnswered()
+    fun openNotificationSettings() = Unit
 }
 
 @Composable
 fun RaidboardApp(container: AppContainer, platform: Platform) {
     val viewModel = viewModel { ServerViewModel(container) }
+    var wasLeft by remember { mutableStateOf(false) }
+    LifecycleStartEffect(viewModel) {
+        // Sofort nachfragen statt erst mit der nächsten Runde. Beim ersten Öffnen fragt ohnehin alles.
+        if (wasLeft) viewModel.refresh()
+        onStopOrDispose { wasLeft = true }
+    }
     val data = viewModel.app.collectAsStateWithLifecycle().value ?: return
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
@@ -130,6 +162,11 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
 
     LaunchedEffect(viewModel) {
         viewModel.results.collect { result ->
+            result.batch?.takeIf { it.failed.isNotEmpty() }?.let { batch ->
+                val text = resources.getString(R.string.batch_done, batch.done, batch.done + batch.failed.size, batch.failed.joinToString(", "))
+                snackbar.showSnackbar(listOfNotNull(text, batch.failure?.text(context)).joinToString(" "))
+                return@collect
+            }
             val done = when (val updates = result.updates) {
                 null -> resources.getString(R.string.action_done)
                 0 -> resources.getString(R.string.no_updates_found)
@@ -142,6 +179,22 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
     val scope = rememberCoroutineScope()
     val admin = AdminContext(container, platform, nav, viewModel, { message -> scope.launch { snackbar.showSnackbar(message) } }, { certificateFailure = it })
     var settingUpAccess by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+
+    val toOpen by container.notificationsToOpen.collectAsStateWithLifecycle()
+    LaunchedEffect(toOpen, data.activeServer?.id, entry == null) {
+        val wanted = toOpen ?: return@LaunchedEffect
+        when {
+            // Vor der ersten Seite gibt es noch nichts, worüber sich die Meldungen legen könnten.
+            entry == null -> return@LaunchedEffect
+            data.servers.none { it.id == wanted } -> container.notificationsOpened()
+            data.activeServer?.id != wanted -> viewModel.activate(wanted)
+            else -> {
+                container.notificationsOpened()
+                nav.navigate(NotificationsRoute) { launchSingleTop = true }
+            }
+        }
+    }
 
     val server = data.activeServer
     val showNavigation = server != null && tabs.any { destination?.hasRoute(it.route::class) == true }
@@ -164,12 +217,20 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                     if (server == null) {
                         WelcomeScreen(onAdd = { nav.navigate(AddServerRoute()) }, onDemo = { viewModel.activate(Server.DEMO_ID) })
                     } else {
-                        Overview(viewModel, server, data.hiddenAreas, nav, { sheetOpen = true }, { certificateFailure = it }, { settingUpAccess = true })
+                        Overview(viewModel, server, OverviewLayout(data.overviewOrder, data.hiddenOverview, data.hiddenAreas), nav, { sheetOpen = true }, { certificateFailure = it }, { settingUpAccess = true })
                     }
                 }
                 page<StorageRoute> {
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
-                    StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it }, { nav.navigate(ShareRoute(it.name)) })
+                    StorageScreen(state, viewModel::request, { nav.navigate(DiskRoute(it.id)) }, viewModel::refresh, { certificateFailure = it }, { nav.navigate(ShareRoute(it.name)) }, { nav.navigate(ParityHistoryRoute) })
+                }
+                page<ParityHistoryRoute> {
+                    val state by viewModel.parityScreen.collectAsStateWithLifecycle()
+                    ParityHistoryScreen(state, back(nav), viewModel::refresh, { certificateFailure = it })
+                }
+                page<NetworkRoute> {
+                    val state by viewModel.overview.collectAsStateWithLifecycle()
+                    NetworkScreen(state.network, back(nav), viewModel::refresh, { certificateFailure = it })
                 }
                 page<DiskRoute> { backStack ->
                     val state by viewModel.storageScreen.collectAsStateWithLifecycle()
@@ -177,7 +238,10 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 page<DockerRoute> {
                     val state by viewModel.docker.collectAsStateWithLifecycle()
-                    DockerScreen(state, { nav.navigate(ContainerRoute(it.id, it.name)) }, viewModel::request, viewModel::refresh, { certificateFailure = it })
+                    DockerScreen(
+                        state, { nav.navigate(ContainerRoute(it.id, it.name)) }, viewModel::request, viewModel::refresh, { certificateFailure = it },
+                        onSelecting = { selecting = it },
+                    )
                 }
                 page<VmsRoute> {
                     val state by viewModel.vmScreen.collectAsStateWithLifecycle()
@@ -185,7 +249,10 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 page<NotificationsRoute> {
                     val state by viewModel.notifications.collectAsStateWithLifecycle()
-                    NotificationsScreen(state, viewModel::request, back(nav), viewModel::refresh, { certificateFailure = it })
+                    NotificationsScreen(
+                        state, viewModel::request, back(nav), viewModel::refresh, { certificateFailure = it },
+                        onWatch = if (platform.watcher != null) ({ nav.navigate(WatchRoute) }) else null,
+                    )
                 }
                 page<ContainerRoute> { backStack ->
                     val route = backStack.toRoute<ContainerRoute>()
@@ -217,7 +284,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 }
                 page<SettingsRoute> {
                     SettingsScreen(
-                        data, platform.lockAvailable, platform.language, BuildConfig.VERSION_NAME,
+                        data, platform.lockAvailable, platform.language, platform.theme, BuildConfig.VERSION_NAME,
                         SettingsActions(
                             onLock = { enabled -> platform.confirmLockChange { viewModel.setLockEnabled(enabled) } },
                             onViewOnly = viewModel::setViewOnly,
@@ -227,12 +294,24 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                             onRemoveRemote = viewModel::removeRemoteAddress,
                             onRemove = { viewModel.remove(it.id) },
                             onLanguage = platform::setLanguage,
+                            onTheme = platform::setTheme,
+                            onOverview = { nav.navigate(OverviewEditRoute) },
                             onAddWidget = if (platform.canAddWidget) platform::addWidget else null,
+                            onWatch = if (platform.watcher != null) ({ nav.navigate(WatchRoute) }) else null,
                             onCredits = { nav.navigate(CreditsRoute) },
                             onPrivacy = { platform.openWebPage(resources.getString(R.string.privacy_url)) },
                             onLicenses = { nav.navigate(LicensesRoute) },
                             onBack = back(nav),
                         ),
+                    )
+                }
+                page<WatchRoute> {
+                    platform.watcher?.let { Watch(it, platform, data.servers, server?.isDemo == false, nav) }
+                }
+                page<OverviewEditRoute> {
+                    OverviewEditScreen(
+                        data.overviewOrder, data.hiddenOverview,
+                        OverviewEditActions(viewModel::setOverviewOrder, viewModel::setOverviewVisible, viewModel::resetOverview, back(nav)),
                     )
                 }
                 page<CreditsRoute> {
@@ -259,7 +338,8 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
         SnackbarHost(
             snackbar,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .padding(bottom = if (showNavigation) NavigationSpace else 0.dp),
+                // Während einer Auswahl schwebt dort noch die Aktionsleiste.
+                .padding(bottom = (if (showNavigation) NavigationSpace else 0.dp) + if (selecting) BatchBarSpace else 0.dp),
         )
     }
 
@@ -275,10 +355,11 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
     if (settingUpAccess) {
         val connection = container.connection.collectAsStateWithLifecycle().value
         if (connection == null) settingUpAccess = false
-        else SignInSheet(connection.server.name, connection.web, platform::protectScreen, { settingUpAccess = false }, { settingUpAccess = false })
+        else SignInSheet(connection.server.name, connection.web, platform::protectScreen, { settingUpAccess = false; viewModel.refresh() }, { settingUpAccess = false })
     }
     viewModel.confirmation.collectAsStateWithLifecycle().value?.let {
-        ActionConfirmation(it, it.serverName, viewModel::confirm, viewModel::dismissConfirmation)
+        val canConfirm by viewModel.canConfirm.collectAsStateWithLifecycle(true)
+        ActionConfirmation(it.copy(checking = it.checking || !canConfirm), it.serverName, viewModel::confirm, viewModel::dismissConfirmation, platform::protectScreen)
     }
     certificateFailure?.let { failure ->
         CertificateSheet(failure, viewModel) { certificateFailure = null }
@@ -297,7 +378,7 @@ private fun NavController.openTab(route: Any) = navigate(route) {
 
 @Composable
 private fun Overview(
-    viewModel: ServerViewModel, server: Server, hiddenAreas: Set<NavigationArea>, nav: NavController,
+    viewModel: ServerViewModel, server: Server, layout: OverviewLayout, nav: NavController,
     onSwitch: () -> Unit, onCheckCertificate: (ApiFailure) -> Unit, onSetUpAccess: () -> Unit,
 ) {
     val state by viewModel.overview.collectAsStateWithLifecycle()
@@ -307,7 +388,7 @@ private fun Overview(
         server, servers, state,
         // Veraltete Zahlen erscheinen nicht als Punkt an der Glocke.
         unread.takeUnless(Section<*>::isStale)?.data?.total ?: 0,
-        hiddenAreas,
+        layout,
         OverviewActions(
             onSwitchServer = onSwitch,
             onSelectServer = viewModel::activate,
@@ -322,6 +403,31 @@ private fun Overview(
             onSetUpAccess = onSetUpAccess,
             onAction = viewModel::request,
             onTerminal = { nav.navigate(TerminalRoute()) { launchSingleTop = true } },
+            onNetwork = { nav.navigate(NetworkRoute) },
+        ),
+    )
+}
+
+@Composable
+private fun Watch(watcher: Watcher, platform: Platform, servers: List<Server>, connected: Boolean, nav: NavController) {
+    val data by watcher.data.collectAsStateWithLifecycle()
+    var allowed by remember { mutableStateOf(platform.notificationsAllowed) }
+    // Auch nach der Rückkehr aus den Android-Einstellungen.
+    LifecycleResumeEffect(Unit) {
+        allowed = platform.notificationsAllowed
+        onPauseOrDispose {}
+    }
+    val asking = { then: () -> Unit -> platform.askForNotifications { allowed = platform.notificationsAllowed; then() } }
+    val unraidSettings = stringResource(AdminPages.notifications.title)
+    WatchScreen(
+        servers, data ?: return, allowed,
+        WatchActions(
+            onEnabled = { server, enabled -> if (enabled) asking { watcher.setEnabled(server, true) } else watcher.setEnabled(server, false) },
+            onHttp = { server, allow -> watcher.setHttpInBackground(server, allow) },
+            onOpenSettings = platform::openNotificationSettings,
+            onTest = { asking { if (allowed) watcher.sendTest() else platform.openNotificationSettings() } },
+            onUnraidSettings = if (connected) ({ nav.navigate(WebUiRoute(AdminPages.notifications.path, unraidSettings)) }) else null,
+            onBack = back(nav),
         ),
     )
 }

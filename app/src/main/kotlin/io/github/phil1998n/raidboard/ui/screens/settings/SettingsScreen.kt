@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.phil1998n.raidboard.AppLanguage
+import io.github.phil1998n.raidboard.AppTheme
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.store.AppData
 import io.github.phil1998n.raidboard.data.store.NavigationArea
@@ -37,7 +38,10 @@ class SettingsActions(
     val onRemoveRemote: (Server) -> Unit,
     val onRemove: (Server) -> Unit,
     val onLanguage: (AppLanguage) -> Unit,
+    val onTheme: (AppTheme) -> Unit,
+    val onOverview: () -> Unit,
     val onCredits: () -> Unit,
+    val onWatch: (() -> Unit)? = null,
     /** `null`, wenn der Startbildschirm das nicht unterstützt. */
     val onAddWidget: (() -> Unit)? = null,
     val onPrivacy: () -> Unit,
@@ -50,11 +54,13 @@ fun SettingsScreen(
     data: AppData,
     lockAvailable: Boolean,
     language: AppLanguage,
+    theme: AppTheme,
     version: String,
     actions: SettingsActions,
     modifier: Modifier = Modifier,
 ) {
     var choosingLanguage by remember { mutableStateOf(false) }
+    var choosingTheme by remember { mutableStateOf(false) }
     var choosingAreas by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Server?>(null) }
     ScreenList(modifier) {
@@ -76,8 +82,31 @@ fun SettingsScreen(
                 SwitchRow(stringResource(R.string.setting_view_only), stringResource(R.string.setting_view_only_text), data.viewOnly, true, actions.onViewOnly)
             }
         }
-        block("language") {
+        if (actions.onWatch != null) block("watch") {
             RaidCard {
+                IconRow(
+                    stringResource(R.string.watch), stringResource(R.string.watch_text),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onWatch),
+                    leading = { IconDisc(R.drawable.ic_bell) },
+                    trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
+            }
+        }
+        block("interface") {
+            SectionTitle(stringResource(R.string.appearance), Modifier.padding(top = 8.dp, bottom = 14.dp))
+            RaidCard {
+                IconRow(
+                    stringResource(R.string.theme), themeName(theme),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { choosingTheme = true },
+                    leading = { IconDisc(themeIcon(theme)) },
+                    trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
+                IconRow(
+                    stringResource(R.string.nav_overview), stringResource(R.string.overview_edit_text),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onOverview),
+                    leading = { IconDisc(R.drawable.ic_sliders_horizontal) },
+                    trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
                 IconRow(
                     stringResource(R.string.language), languageName(language),
                     Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { choosingLanguage = true },
@@ -129,6 +158,7 @@ fun SettingsScreen(
         }
     }
     if (choosingLanguage) LanguageSheet(language, actions.onLanguage) { choosingLanguage = false }
+    if (choosingTheme) ThemeSheet(theme, actions.onTheme) { choosingTheme = false }
     if (choosingAreas) NavigationSheet(data.hiddenAreas, actions.onAreaVisible) { choosingAreas = false }
     removing?.let { server ->
         ConfirmSheet(

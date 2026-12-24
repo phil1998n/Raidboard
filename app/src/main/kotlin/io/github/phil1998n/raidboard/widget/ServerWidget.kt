@@ -5,17 +5,16 @@
 package io.github.phil1998n.raidboard.widget
 
 import android.app.Activity
-import android.app.job.JobParameters
-import android.app.job.JobService
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.PersistableBundle
 import io.github.phil1998n.raidboard.MainActivity
 import io.github.phil1998n.raidboard.RaidboardApplication
-import kotlinx.coroutines.Job
+import io.github.phil1998n.raidboard.background.CoroutineJobService
 
 private val Context.raidboard get() = applicationContext as RaidboardApplication
 
@@ -59,24 +58,13 @@ class ServerWidget : AppWidgetProvider() {
     }
 }
 
-class WidgetJob : JobService() {
-    private val running = mutableMapOf<Int, Job>()
-
-    override fun onStartJob(params: JobParameters): Boolean {
-        running[params.jobId] = raidboard.widgets.launch {
-            try {
-                run(params.extras)
-            } finally {
-                jobFinished(params, false)
-            }
+class WidgetJob : CoroutineJobService(Widgets.REFRESH_JOB) {
+    override fun start(extras: PersistableBundle, finished: () -> Unit) = raidboard.widgets.launch {
+        try {
+            run(extras)
+        } finally {
+            finished()
         }
-        return true
-    }
-
-    override fun onStopJob(params: JobParameters): Boolean {
-        running.remove(params.jobId)?.cancel()
-        // Ein verlangter Abruf läuft später noch einmal an, dann meist nur noch als Hintergrund. Der regelmäßige kommt von selbst wieder.
-        return params.jobId == Widgets.REFRESH_JOB
     }
 }
 

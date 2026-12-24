@@ -3,15 +3,18 @@ Raidboard zeigt dir auf dem Handy, wie es deinem Unraid-Server geht, und lässt 
 SPEICHER
 • Freier Platz im Array, in Pools und Freigaben
 • Belegung, Temperatur und Lesefehler jeder Platte
-• Array starten und stoppen, Parität prüfen
+• Array starten und stoppen, auch verschlüsselt
+• Parität prüfen und frühere Prüfungen ansehen
 • Schlafende Platten schlafen weiter
 
 CONTAINER UND VMS
 • Starten, stoppen, neu starten und pausieren
+• Auf Wunsch mehrere Container auf einmal
 • Container einzeln oder alle auf einmal aktualisieren
 • Logs lesen und die Weboberfläche eines Containers öffnen
 
 DEINEN SERVER VERWALTEN
+• Netzwerk und USV im Blick, auch am NUT-Plugin
 • Server neu starten oder herunterfahren
 • Freigaben anlegen und bearbeiten
 • Terminal über SSH, mit geprüftem Schlüssel des Servers
@@ -23,6 +26,7 @@ WIDGET
 
 MELDUNGEN
 • Warnungen von Unraid lesen und archivieren
+• Auf Wunsch Benachrichtigungen bei Warnungen, Alarmen und Ausfällen, etwa alle 15 Minuten geprüft
 
 SICHERHEIT
 • Riskante Aktionen musst du bestätigen, den Array-Stopp per Schieberegler

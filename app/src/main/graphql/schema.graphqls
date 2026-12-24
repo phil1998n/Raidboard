@@ -14,6 +14,8 @@ scalar BigInt
 scalar JSON
 
 type Query {
+  """Dateinamen wie `nut-dw.plg`"""
+  installedUnraidPlugins: [String!]!
   online: Boolean!
   me: UserAccount!
   info: Info!
@@ -24,6 +26,8 @@ type Query {
   vms: Vms
   notifications: Notifications!
   display: InfoDisplay!
+  parityHistory: [ParityCheck!]!
+  upsDevices: [UPSDevice!]!
 }
 
 type Subscription {
@@ -85,6 +89,15 @@ type Info {
   cpu: InfoCpu!
   os: InfoOs!
   versions: InfoVersions!
+  networkInterfaces: [InfoNetworkInterface!]!
+}
+
+type InfoNetworkInterface {
+  id: PrefixedID!
+  name: String!
+  """Mbit/s"""
+  speed: Int
+  ipAddress: String
 }
 
 type InfoCpu { id: PrefixedID! brand: String }
@@ -97,6 +110,34 @@ type Metrics {
   cpu: CpuUtilization
   memory: MemoryUtilization
   temperature: TemperatureMetrics
+  network: [NetworkMetrics!]!
+}
+
+type NetworkMetrics {
+  id: PrefixedID!
+  name: String!
+  operstate: String
+  bytesReceived: BigInt!
+  bytesSent: BigInt!
+  lastUpdated: DateTime!
+}
+
+type UPSDevice {
+  id: ID!
+  name: String!
+  status: String!
+  battery: UPSBattery!
+  power: UPSPower!
+}
+type UPSBattery {
+  chargeLevel: Int!
+  """Sekunden"""
+  estimatedRuntime: Int!
+}
+type UPSPower {
+  loadPercentage: Int!
+  """Watt"""
+  currentPower: Float
 }
 
 type CpuUtilization { id: PrefixedID! percentTotal: Float! }
@@ -250,7 +291,11 @@ input NotificationFilter {
 }
 
 type ArrayMutations { setState(input: ArrayStateInput!): UnraidArray! }
-input ArrayStateInput { desiredState: ArrayStateInputState! }
+input ArrayStateInput {
+  desiredState: ArrayStateInputState!
+  """Fehlt bis API 4.35. Nur druckbares ASCII."""
+  decryptionPassword: String
+}
 enum ArrayStateInputState { START STOP }
 
 type DockerMutations {

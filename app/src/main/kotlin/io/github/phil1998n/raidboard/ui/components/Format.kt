@@ -56,11 +56,18 @@ fun dateText(instant: Instant?): String = instant?.let {
         .withLocale(currentLocale()).withZone(ZoneId.systemDefault()).format(it)
 } ?: stringResource(R.string.unknown)
 
+/** Von wann Werte sind, die nicht mehr aktuell sein müssen. */
 @Composable
-fun timeText(instant: Instant?): String = instant?.let {
-    DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM)
-        .withLocale(currentLocale()).withZone(ZoneId.systemDefault()).format(it)
-} ?: stringResource(R.string.unknown)
+fun seenText(instant: Instant?): String = instant?.let { recentText(it) } ?: stringResource(R.string.unknown)
+
+/** Heute nur die Uhrzeit, sonst mit Datum. */
+@Composable
+fun recentText(instant: Instant): String {
+    val zone = ZoneId.systemDefault()
+    return if (instant.atZone(zone).toLocalDate() == Instant.now().atZone(zone).toLocalDate()) {
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(currentLocale()).withZone(zone).format(instant)
+    } else dateTimeText(instant)
+}
 
 @Composable
 fun currentLocale(): Locale = LocalConfiguration.current.locales[0]

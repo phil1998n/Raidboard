@@ -52,6 +52,7 @@
     <string name="web_ui_certificate">La página muestra un certificado distinto del que confirmaste. No se ha abierto.</string>
     <string name="web_ui_failed">No se pudo cargar la página.</string>
     <string name="web_ui_missing">El componente web de Android falta o se está actualizando. Inténtalo de nuevo en un momento.</string>
+    <string name="web_ui_outdated">Con http, la interfaz web necesita una versión más reciente de «Android System WebView». Actualízala en Play Store o usa https.</string>
     <string name="download_saved">Archivo guardado</string>
     <string name="download_failed">No se pudo guardar el archivo.</string>
     <string name="set_date">Fecha y hora</string>

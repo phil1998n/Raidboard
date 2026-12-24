@@ -4,7 +4,8 @@
 
 package io.github.phil1998n.raidboard.widget
 
-import android.util.AtomicFile
+import io.github.phil1998n.raidboard.background.JsonFile
+import io.github.phil1998n.raidboard.background.newSalt
 import io.github.phil1998n.raidboard.domain.ArrayState
 import io.github.phil1998n.raidboard.domain.DiskHealth
 import io.github.phil1998n.raidboard.domain.StorageStatus
@@ -13,14 +14,8 @@ import io.github.phil1998n.raidboard.ui.components.Heat
 import io.github.phil1998n.raidboard.ui.components.heat
 import io.github.phil1998n.raidboard.ui.screens.overview.summarize
 import java.io.File
-import java.security.SecureRandom
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 data class WidgetSettings(
@@ -96,35 +91,12 @@ internal fun snapshotOf(storage: StorageStatus, temperatures: List<TemperatureRe
 
 /** Einstellungen und letzte Werte aller Widgets. Enthält weder Adressen noch Schlüssel. */
 class WidgetStore(file: File) {
-    private val file = AtomicFile(file)
-    private val lock = Mutex()
-    private val json = Json { ignoreUnknownKeys = true }
-    private var data: WidgetData? = null
-
-    suspend fun read(): WidgetData = lock.withLock { load() }
-
-    suspend fun update(change: (WidgetData) -> WidgetData): WidgetData = lock.withLock {
-        val old = load()
-        val next = change(old)
-        if (next != old) withContext(Dispatchers.IO) {
-            val stream = file.startWrite()
-            try {
-                stream.write(json.encodeToString(next).toByteArray())
-                file.finishWrite(stream)
-            } catch (e: Exception) {
-                file.failWrite(stream)
-                throw e
-            }
-            data = next
-        }
-        next
+    // Fehlt die Datei oder ist sie beschädigt, beginnt das Widget von vorn. Verloren geht dabei nur die Auswahl.
+    private val file = JsonFile(file, WidgetData.serializer()) { stored ->
+        (stored ?: WidgetData()).let { it.copy(salt = it.salt.ifEmpty { newSalt() }) }
     }
 
-    private suspend fun load(): WidgetData = data ?: withContext(Dispatchers.IO) {
-        // Fehlt die Datei oder ist sie beschädigt, beginnt das Widget von vorn. Verloren geht dabei nur die Auswahl.
-        val stored = runCatching { json.decodeFromString<WidgetData>(String(file.readFully())) }.getOrDefault(WidgetData())
-        stored.copy(salt = stored.salt.ifEmpty { newSalt() })
-    }.also { data = it }
+    suspend fun read(): WidgetData = file.read()
 
-    private fun newSalt() = ByteArray(16).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+    suspend fun update(change: (WidgetData) -> WidgetData): WidgetData = file.update(change)
 }

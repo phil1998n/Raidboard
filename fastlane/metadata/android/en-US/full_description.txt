@@ -3,15 +3,18 @@ Raidboard shows you on your phone how your Unraid server is doing, and lets you 
 STORAGE
 • Free space in the array, pools and shares
 • Usage, temperature and read errors of every disk
-• Start and stop the array, run a parity check
+• Start and stop the array, also an encrypted one
+• Run a parity check and see past checks
 • Sleeping disks stay asleep
 
 CONTAINERS AND VMS
 • Start, stop, restart and pause
+• Several containers at once if you like
 • Update containers one by one or all at once
 • Read logs and open a container's web interface
 
 MANAGE YOUR SERVER
+• Keep an eye on network and UPS, also through the NUT plugin
 • Restart or shut down the server
 • Create and edit shares
 • Terminal over SSH, with the server's key verified
@@ -23,6 +26,7 @@ WIDGET
 
 NOTIFICATIONS
 • Read and archive Unraid's warnings
+• Optional phone notifications for warnings, alerts and outages, checked about every 15 minutes
 
 SAFETY
 • Risky actions need your confirmation, stopping the array needs a slide

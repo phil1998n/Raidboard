@@ -3,15 +3,18 @@ Raidboard te muestra en el móvil cómo está tu servidor Unraid y te deja actua
 ALMACENAMIENTO
 • Espacio libre en el array, los pools y los compartidos
 • Uso, temperatura y errores de lectura de cada disco
-• Iniciar y detener el array, comprobar la paridad
+• Iniciar y detener el array, también si está cifrado
+• Comprobar la paridad y ver las comprobaciones anteriores
 • Los discos en reposo siguen en reposo
 
 CONTENEDORES Y VM
 • Iniciar, detener, reiniciar y pausar
+• Si quieres, varios contenedores a la vez
 • Actualizar los contenedores uno a uno o todos a la vez
 • Leer los registros y abrir la interfaz web de un contenedor
 
 GESTIONA TU SERVIDOR
+• Red y SAI a la vista, también con el plugin NUT
 • Reiniciar o apagar el servidor
 • Crear y editar recursos compartidos
 • Terminal por SSH, con la clave del servidor verificada
@@ -23,6 +26,7 @@ WIDGET
 
 AVISOS
 • Leer y archivar los avisos de Unraid
+• Si quieres, notificaciones de avisos, alertas y caídas, con una comprobación cada 15 minutos aproximadamente
 
 SEGURIDAD
 • Las acciones delicadas piden confirmación; para detener el array hay que deslizar

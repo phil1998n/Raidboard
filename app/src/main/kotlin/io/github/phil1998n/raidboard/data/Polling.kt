@@ -27,11 +27,19 @@ data class Section<out T>(
     val updatedAt: Instant? = null,
     val failure: ApiFailure? = null,
     val refreshing: Boolean = false,
+    /** Von früher aufgehoben und seitdem nicht bestätigt. Bis zur ersten Antwort des Servers. */
+    val outdated: Boolean = false,
 ) {
     val isLoading: Boolean get() = data == null && failure == null
 
     /** Es gibt Daten, aber die letzte Abfrage schlug fehl. Sie dürfen nicht als aktuell erscheinen. */
     val isStale: Boolean get() = data != null && failure != null
+
+    /** Alte Werte sind zu sehen, die Antwort steht noch aus. */
+    val updatingSince: Instant? get() = updatedAt.takeIf { outdated && failure == null }
+
+    /** Nur auf dieser Grundlage darf eine Aktion starten. */
+    val isConfirmed: Boolean get() = failure == null && !outdated
 }
 
 /** Übersetzt jeden unerwarteten Fehler, damit eine einzelne Abfrage nie die App beendet. */
@@ -59,8 +67,17 @@ fun <T> poll(
     load: suspend () -> T,
 ): Flow<Section<T>> = channelFlow {
     val wake = Channel<Unit>(Channel.CONFLATED)
-    launch { refresh.collect { wake.trySend(Unit) } }
     var section = initial
+    launch {
+        refresh.collect {
+            // Android hält Apps im Hintergrund an, auch mitten im Warten. Danach gälte ein Stunden alter Wert noch als aktuell.
+            if (section.updatedAt?.isOld(now(), KEEP + interval) == true && !section.outdated) {
+                section = section.copy(outdated = true)
+                send(section)
+            }
+            wake.trySend(Unit)
+        }
+    }
     var failures = 0
     while (true) {
         section = section.copy(refreshing = true)
@@ -107,3 +124,8 @@ fun <T, R : Any> follow(
     emit(it)
     delay(1.seconds)
 }
+
+/** Beim schnellen Wechsel zwischen den Seiten gelten Werte so lange weiter als aktuell. */
+private val KEEP = 60.seconds
+
+internal fun Instant.isOld(now: Instant, keep: Duration = KEEP) = java.time.Duration.between(this, now).seconds !in 0 until keep.inWholeSeconds

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch">Phone notifications</string>
+    <string name="watch_text">Unraid warnings and outages on your phone</string>
+    <string name="watch_intro">Raidboard asks your server about every 15 minutes for new warnings and alerts. When the phone is idle, Android can delay this. Nothing passes through other servers.</string>
+    <string name="watch_no_server">Connect a server first.</string>
+    <string name="watch_off">Off</string>
+    <string name="watch_waiting">Not checked yet</string>
+    <string name="watch_checked">Last checked: %1$s</string>
+    <string name="watch_offline">Not reachable at the last check, %1$s</string>
+    <string name="watch_problem">The last check failed, %1$s. Open the server in the app.</string>
+    <string name="watch_http">Check over http in the background</string>
+    <string name="watch_http_text">This server uses unencrypted http. In another Wi-Fi, a device posing as your server could intercept the API key. Raidboard therefore only checks in the network it knows. If this is off, it only checks over http when you leave the app.</string>
+    <string name="watch_blocked">Android blocks notifications from Raidboard.</string>
+    <string name="watch_open_settings">Open Android settings</string>
+    <string name="watch_test">Send a test notification</string>
+    <string name="watch_test_text">Notifications from Raidboard arrive.</string>
+    <string name="watch_faster">Need it immediately?</string>
+    <string name="watch_faster_text">Unraid can send messages itself, for example through ntfy and its app. They then arrive within seconds, but pass through that service.</string>
+    <string name="watch_faster_open">Open Unraid settings</string>
+    <string name="watch_channel_alerts">Alerts</string>
+    <string name="watch_channel_warnings">Warnings</string>
+    <string name="watch_channel_reach">Reachability</string>
+    <string name="watch_hidden">There is news from your server.</string>
+    <plurals name="watch_new">
+        <item quantity="one">%d new message</item>
+        <item quantity="other">%d new messages</item>
+    </plurals>
+    <string name="watch_new_text">Tap to see them all.</string>
+    <string name="watch_server_offline">%1$s is not reachable</string>
+    <string name="watch_server_offline_text">Two checks in a row got no answer.</string>
+    <string name="watch_server_online">%1$s is reachable again</string>
+    <string name="watch_server_problem">%1$s can no longer be checked</string>
+    <string name="watch_server_problem_text">The sign-in or the certificate may have changed. Open the app to see why.</string>
+</resources>

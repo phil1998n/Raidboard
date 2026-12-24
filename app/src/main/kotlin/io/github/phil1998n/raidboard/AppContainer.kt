@@ -7,11 +7,11 @@ package io.github.phil1998n.raidboard
 import android.app.Application
 import android.content.res.Configuration
 import android.net.ConnectivityManager
-import android.net.Network
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.phil1998n.raidboard.data.ServerConnection
+import io.github.phil1998n.raidboard.data.net.NetworkGeneration
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.ssh.DemoTerminalAccess
 import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
@@ -19,8 +19,11 @@ import io.github.phil1998n.raidboard.data.ssh.SshAccess
 import io.github.phil1998n.raidboard.data.ssh.SshKeys
 import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.store.KeystoreCipher
+import io.github.phil1998n.raidboard.data.store.LastSeen
 import io.github.phil1998n.raidboard.data.store.SecretCipher
 import io.github.phil1998n.raidboard.domain.Server
+import io.github.phil1998n.raidboard.watch.WatchStore
+import io.github.phil1998n.raidboard.watch.Watcher
 import io.github.phil1998n.raidboard.widget.WidgetStore
 import io.github.phil1998n.raidboard.widget.Widgets
 import java.io.File
@@ -33,7 +36,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -43,17 +45,22 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val current = MutableStateFlow<ServerConnection?>(null)
 
-    private val networkCounter = MutableStateFlow(0)
+    private val networks = NetworkGeneration()
     /** Zählt bei jedem neuen Netz weiter. */
-    val network: StateFlow<Int> = networkCounter.asStateFlow()
-    val networkGeneration: () -> Int = networkCounter::value
+    val network: StateFlow<Int> = networks.changes
+    val networkGeneration: () -> Int = networks::current
 
     val store = AppStore(File(directory, "servers.json"), cipher)
+    val lastSeen = LastSeen(File(directory, "last-seen"), cipher)
     val probe = ServerProbe()
     val connection: StateFlow<ServerConnection?> = current.asStateFlow()
 
     init {
-        scope.launch { store.load() }
+        scope.launch {
+            // Zuerst, damit schon das erste Bild die letzten Werte zeigt.
+            lastSeen.load()
+            store.load()
+        }
         scope.launch {
             store.data.filterNotNull().map { it.activeServer }.distinctUntilChanged().collect { server ->
                 val old = current.value
@@ -69,22 +76,34 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
         return ServerConnection(
             server, scope, isViewOnly, networkGeneration, passwords = store.passwords(server.id),
             terminal = if (server.isDemo) DemoTerminalAccess(isViewOnly) else SshAccess(server, store.sshSettings(server.id), sshKeys, isViewOnly),
+            onUpdatesChecked = { store.setUpdatesChecked(server.id, it) },
         )
+    }
+
+    private val notificationsWish = MutableStateFlow<String?>(null)
+    /** Server, dessen Meldungen nach dem Tipp auf eine Benachrichtigung aufgehen sollen. */
+    val notificationsToOpen: StateFlow<String?> = notificationsWish.asStateFlow()
+
+    fun openNotifications(serverId: String) {
+        notificationsWish.value = serverId
+    }
+
+    fun notificationsOpened() {
+        notificationsWish.value = null
+    }
+
+    suspend fun saveLastSeen() {
+        lastSeen.save(store.data.value?.servers?.map { it.id }?.toSet() ?: return)
     }
 
     /** Entfernt mit dem Server auch den SSH-Schlüssel dieses Handys. */
     suspend fun removeServer(id: String) {
         store.removeServer(id)
+        saveLastSeen()
         withContext(Dispatchers.IO) { runCatching { sshKeys.delete(id) } }
     }
 
-    fun watchNetwork(connectivity: ConnectivityManager) {
-        connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                networkCounter.update { it + 1 }
-            }
-        })
-    }
+    fun watchNetwork(connectivity: ConnectivityManager) = networks.watch(connectivity)
 }
 
 /**
@@ -99,6 +118,8 @@ class RaidboardApplication : Application() {
         private set
     lateinit var widgets: Widgets
         private set
+    lateinit var watcher: Watcher
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -107,8 +128,14 @@ class RaidboardApplication : Application() {
         container.watchNetwork(getSystemService(ConnectivityManager::class.java))
         widgets = Widgets(this, container, WidgetStore(File(noBackupFilesDir, "widgets.json")))
         widgets.watch()
+        watcher = Watcher(this, container, WatchStore(File(noBackupFilesDir, "watch.json")))
+        watcher.watch()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStop(owner: LifecycleOwner) = widgets.onAppLeft()
+            override fun onStop(owner: LifecycleOwner) {
+                widgets.onAppLeft()
+                watcher.onAppLeft()
+                container.scope.launch { container.saveLastSeen() }
+            }
         })
     }
 

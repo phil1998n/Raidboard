@@ -6,21 +6,32 @@ package io.github.phil1998n.raidboard.ui.state
 
 import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.domain.*
+import java.time.Instant
 
 /** Welche Aktionen gerade möglich sind und warum nicht. */
 data class Access(
     val permissions: Section<Permissions> = Section(),
     val viewOnly: Boolean = false,
     val running: Set<String> = emptySet(),
+    /** Ob das, worauf sich die Aktionen einer Seite stützen, vom Server bestätigt ist, siehe [on]. */
+    private val basisConfirmed: Boolean = true,
 ) {
     enum class Hint { VIEW_ONLY, NO_PERMISSION, PERMISSIONS_UNKNOWN }
 
     fun canControl(area: Area): Boolean = !viewOnly && (area == Area.POWER || permissions.data?.canUpdate?.contains(area) == true)
+    /** Alte Werte dürfen zu sehen sein, aber nichts auslösen. Die Knöpfe bleiben dann stehen und sind nur gesperrt. */
+    val isReady: Boolean get() = basisConfirmed && !permissions.outdated
+    fun isEnabled(target: String): Boolean = isReady && !isRunning(target)
+
+    /** Für Aktionen, die sich auf [section] beziehen. */
+    fun on(section: Section<*>): Access = copy(basisConfirmed = section.isConfirmed)
     fun isRunning(target: String): Boolean = target in running
+    /** Auch dann nicht, wenn eine andere laufende Aktion im Weg ist. */
+    fun isEnabled(action: ServerAction): Boolean = isReady && !action.isBlockedBy(running)
 
     /** Erklärung, warum in diesem Bereich Schaltflächen fehlen. */
     fun hint(area: Area): Hint? = when {
-        canControl(area) || permissions.isLoading -> null
+        canControl(area) || permissions.isLoading || permissions.outdated -> null
         viewOnly -> Hint.VIEW_ONLY
         permissions.data == null -> Hint.PERMISSIONS_UNKNOWN
         else -> Hint.NO_PERMISSION
@@ -36,6 +47,9 @@ data class OverviewUiState(
     val access: Access = Access(),
     /** Unraids API kann den Server nicht neu starten. Das geht nur mit eingerichtetem Verwaltungszugang. */
     val powerSupported: Boolean = false,
+    val network: Section<List<NetworkInterface>> = Section(),
+    /** Daten `null` heißt: keine USV. */
+    val ups: Section<UpsStatus?> = Section(),
 )
 
 /** Kurzfassung eines Servers, damit man auf der Übersicht zwischen allen blättern kann. */
@@ -58,7 +72,10 @@ data class DockerUiState(
     /** Fällt unabhängig von der Liste aus. Zugriff mit `stats.data?.get(container)`. */
     val stats: Section<ContainerStatsMap> = Section(),
     val access: Access = Access(),
+    val updatesCheckedAt: Instant? = null,
 )
+
+data class ParityUiState(val history: Section<List<ParityRun>> = Section(), val current: ParityStatus? = null)
 
 data class ContainerUiState(
     val container: Container?,
@@ -86,4 +103,10 @@ data class Confirmation(
     val runningVms: Int? = null,
     val parityActive: Boolean? = null,
     val checking: Boolean = false,
-)
+    /** Das Array hat verschlüsselte Platten und braucht zum Start vielleicht ein Passwort. */
+    val encryptedDisks: Boolean = false,
+    /** Das Passwort ginge offen durchs Netz. Wer trotzdem startet, stimmt genau dieser Adresse in diesem Netz zu. */
+    val unencrypted: UnencryptedConsent? = null,
+) {
+    val unencryptedConnection: Boolean get() = unencrypted != null
+}

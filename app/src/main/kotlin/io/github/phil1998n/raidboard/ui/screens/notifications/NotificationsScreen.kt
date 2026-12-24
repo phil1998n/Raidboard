@@ -37,6 +37,7 @@ fun NotificationsScreen(
     onRetry: () -> Unit,
     onCheckCertificate: (ApiFailure) -> Unit,
     modifier: Modifier = Modifier,
+    onWatch: (() -> Unit)? = null,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val showArchive = tab == 1
@@ -46,7 +47,7 @@ fun NotificationsScreen(
     ScreenList(modifier, gap = 14.dp) {
         block("header") { SubpageHeader(stringResource(R.string.notifications), onBack) }
         block("tabs") { Tabs(listOf(stringResource(R.string.unread), stringResource(R.string.archive)), tab, { tab = it }) }
-        if (list == null || section.failure != null) block("section") { SectionContent(section, onRetry, onCheckCertificate) {} }
+        if (list == null || section.failure != null || section.outdated) block("section") { SectionContent(section, onRetry, onCheckCertificate) {} }
         if (list != null && list.isEmpty()) block("empty") {
             if (showArchive) MessageCard(R.drawable.ic_archive, null, stringResource(R.string.nothing_archived))
             else MessageCard(R.drawable.ic_check, stringResource(R.string.all_read), stringResource(R.string.no_notifications), iconColor = Raid.colors.good)
@@ -54,14 +55,17 @@ fun NotificationsScreen(
         list.orEmpty().forEach { item ->
             block(item.id) {
                 val action = ServerAction.ArchiveNotification(item.id)
-                NotificationCard(item, if (canArchive) ({ onAction(action) }) else null, !state.access.isRunning(action.target))
+                NotificationCard(item, if (canArchive) ({ onAction(action) }) else null, state.access.isEnabled(action.target))
             }
         }
         if (canArchive && list.orEmpty().size > 1) block("all") {
             QuietButton(
                 stringResource(R.string.archive_all), { onAction(ServerAction.ArchiveAllNotifications) },
-                enabled = !state.access.isRunning(ServerAction.ArchiveAllNotifications.target),
+                enabled = state.access.isEnabled(ServerAction.ArchiveAllNotifications.target),
             )
+        }
+        if (onWatch != null && !showArchive) block("watch") {
+            SoftButton(stringResource(R.string.watch), onWatch, Modifier.fillMaxWidth(), R.drawable.ic_bell, container = Raid.colors.card)
         }
         block("hint") { AccessHint(state.access, Area.NOTIFICATIONS) }
     }

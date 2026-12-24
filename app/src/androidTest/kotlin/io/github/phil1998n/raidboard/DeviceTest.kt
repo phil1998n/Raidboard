@@ -4,26 +4,45 @@
 
 package io.github.phil1998n.raidboard
 
+import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Build
 import android.os.NetworkOnMainThreadException
+import android.util.Log
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import androidx.activity.compose.setContent
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.webkit.WebViewFeature
+import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.auth.AuthorizationFlow
 import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.net.sha256
-import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
 import io.github.phil1998n.raidboard.data.ssh.SshAccess
 import io.github.phil1998n.raidboard.data.ssh.SshSettingsStore
@@ -39,11 +58,17 @@ import io.github.phil1998n.raidboard.domain.SshFailure
 import io.github.phil1998n.raidboard.domain.SshSettings
 import io.github.phil1998n.raidboard.domain.TerminalLogin
 import io.github.phil1998n.raidboard.domain.TerminalTarget
+import io.github.phil1998n.raidboard.ui.components.FloatingSheet
+import io.github.phil1998n.raidboard.ui.screens.admin.ServerBrowser
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiActions
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiScreen
+import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.Socket
 import java.net.URL
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -61,6 +86,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -192,6 +218,26 @@ class DeviceTest {
         assertNull(container.store.data.value!!.servers.firstOrNull())
     }
 
+    /** Vor Android 12 stellt die App um, danach das System. Beides erstellt die Activity neu. */
+    @Test fun followsTheChosenTheme() {
+        fun night(): Int {
+            var mode = 0
+            compose.activityRule.scenario.onActivity { mode = it.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK }
+            return mode
+        }
+        fun choose(theme: AppTheme) = compose.activityRule.scenario.onActivity { it.setTheme(theme) }
+        val before = night()
+        try {
+            choose(AppTheme.DARK)
+            compose.waitUntil(20_000) { night() == Configuration.UI_MODE_NIGHT_YES }
+            choose(AppTheme.LIGHT)
+            compose.waitUntil(20_000) { night() == Configuration.UI_MODE_NIGHT_NO }
+        } finally {
+            choose(AppTheme.SYSTEM)
+        }
+        compose.waitUntil(20_000) { night() == before }
+    }
+
     /** JSch braucht Verfahren, die Android anders mitbringt als ein PC, und der Schlüssel liegt im echten Keystore. */
     @Test fun signsInOverSshWithAKeystoreKey() {
         val home = File(context.noBackupFilesDir, "ssh-test").also { it.deleteRecursively(); it.mkdirs() }
@@ -271,6 +317,90 @@ class DeviceTest {
                 container.store.activate(null)
             }
         }
+    }
+
+    /** Ohne HTTPS verbindet die Webansicht nie selbst, sondern nur durch die geprüften Verbindungen der App. */
+    @Test fun theWebInterfaceOverHttpUsesOnlyCheckedConnections() = FakeUnraid().use { unraid ->
+        unraid.server.start()
+        unraid.web.session = "s1"
+        val opened = AtomicInteger()
+        val http = ServerHttpClient(ServerAddress(unraid.url))
+        val session = BrowserSession(http.address, "unraid_test=s1") { http.connectPlain().also { opened.incrementAndGet() } }
+        val supported = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)
+        Log.i("DeviceTest", "Umweg für die Webansicht: $supported")
+        fun show(path: String, session: BrowserSession) = compose.runOnUiThread {
+            compose.activity.setContent { key(path) { WebUiScreen("x", path, session, WebUiActions({}, {}, { _, _ -> null }, {}, {})) } }
+        }
+        show("/Dashboard", session)
+        if (supported) {
+            compose.waitUntil(30_000) { "/Dashboard" in unraid.web.pagesInWebView }
+            assertTrue(opened.get() > 0)
+            // Lässt die App keine Verbindung mehr zu, kommt auch von der Webansicht nichts an.
+            show("/Main", BrowserSession(http.address, "unraid_test=s1") { throw IOException("anderes Netz") })
+            waitFor(string(R.string.web_ui_failed))
+            assertTrue("/Main" !in unraid.web.pagesInWebView)
+        } else {
+            waitFor(string(R.string.web_ui_outdated))
+            assertEquals(0, unraid.server.requestCount)
+        }
+    }
+
+    /** Bei einem schnellen Seitenwechsel schließt die alte Seite erst nach dem Öffnen der neuen. */
+    @Test fun closingTheOldPageKeepsTheChecksOfTheNewOne() {
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS))
+        val listener = object : ServerBrowser.Listener {
+            override fun onProgress(percent: Int) = Unit
+            override fun onHistory(back: Boolean) = Unit
+            override fun onProblem(text: Int?) = Unit
+            override fun onSessionExpired() = Unit
+            override fun onExternal(url: String) = Unit
+            override fun onDownload(url: String, fileName: String) = Unit
+            override fun onChooseFile(params: WebChromeClient.FileChooserParams, callback: ValueCallback<Array<Uri>>) = false
+        }
+        FakeUnraid().use { unraid ->
+            unraid.server.start()
+            unraid.web.session = "s1"
+            val http = ServerHttpClient(ServerAddress(unraid.url))
+            val opened = AtomicInteger()
+            fun browser(connect: () -> Socket) = ServerBrowser(compose.activity, BrowserSession(http.address, "unraid_test=s1", connect = connect), listener)
+            lateinit var new: ServerBrowser
+            compose.runOnUiThread {
+                val old = browser(http::connectPlain).apply { open("/Dashboard") }
+                new = browser { http.connectPlain().also { opened.incrementAndGet() } }.apply { open("/Main") }
+                old.close()
+            }
+            try {
+                compose.waitUntil(30_000) { "/Main" in unraid.web.pagesInWebView }
+                assertTrue(opened.get() > 0)
+            } finally {
+                compose.runOnUiThread { new.close() }
+            }
+        }
+    }
+
+    /** Das Blatt liegt in einem eigenen Fenster. Dort muss es der Tastatur selbst ausweichen. */
+    @Test fun theKeyboardDoesNotCoverASheet() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1").close()
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                RaidboardTheme {
+                    FloatingSheet({}) {
+                        repeat(30) { Text("Zeile $it") }
+                        TextField("", {}, Modifier.testTag("Feld"))
+                        Text("Ende")
+                    }
+                }
+            }
+        }
+        waitFor("Zeile 0")
+        compose.onNodeWithTag("Feld").performScrollTo().performClick()
+        val view = (compose.onNodeWithTag("Feld").fetchSemanticsNode().root as ViewRootForTest).view.rootView
+        fun keyboard() = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        compose.waitUntil(20_000) { keyboard() > 0 }
+        fun bottom(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().run { positionInWindow.y + size.height }
+        compose.waitUntil(10_000) { bottom(compose.onNodeWithTag("Feld")) <= view.height - keyboard() }
+        compose.onNodeWithText("Ende").performScrollTo()
+        compose.waitUntil(10_000) { bottom(compose.onNodeWithText("Ende")) <= view.height - keyboard() }
     }
 
     private fun openAdmin() {

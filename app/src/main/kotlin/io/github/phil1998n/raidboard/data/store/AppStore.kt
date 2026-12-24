@@ -12,6 +12,7 @@ import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.SshSettings
 import java.io.File
 import java.io.FileNotFoundException
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,23 @@ import kotlinx.serialization.json.Json
 /** Bereiche, die sich aus der unteren Leiste ausblenden lassen. Die Übersicht bleibt immer. */
 enum class NavigationArea { STORAGE, DOCKER, VMS, ADMIN }
 
+/** Teile der Übersicht in ihrer üblichen Reihenfolge. */
+enum class OverviewArea {
+    SERVER, STATUS, USAGE, PARITY, COUNTS, NETWORK, UPS, TEMPERATURES;
+
+    companion object {
+        /** Ergänzt [names] um alles, was darin fehlt, jeweils hinter seinem üblichen Vorgänger. So taucht auch auf, was erst
+         * eine spätere Fassung mitbringt. */
+        fun ordered(names: List<String>): List<OverviewArea> {
+            val order = names.mapNotNull { name -> entries.firstOrNull { it.name == name } }.distinct().toMutableList()
+            entries.forEachIndexed { index, area ->
+                if (area !in order) order.add(if (index == 0) 0 else order.indexOf(entries[index - 1]) + 1, area)
+            }
+            return order
+        }
+    }
+}
+
 data class AppData(
     val servers: List<Server> = emptyList(),
     val activeServerId: String? = null,
@@ -33,10 +51,15 @@ data class AppData(
     /** Blendet alle Aktionen aus, auch wenn der Schlüssel sie erlaubt. */
     val viewOnly: Boolean = false,
     val hiddenAreas: Set<NavigationArea> = emptySet(),
+    /** Enthält immer alle Teile, auch die ausgeblendeten. */
+    val overviewOrder: List<OverviewArea> = OverviewArea.entries,
+    val hiddenOverview: Set<OverviewArea> = emptySet(),
     /** Server, für die ein root-Passwort gemerkt ist. */
     val rememberedPasswords: Set<String> = emptySet(),
     /** SSH-Zugang je Server. */
     val ssh: Map<String, SshSettings> = emptyMap(),
+    /** Letzte erfolgreiche Suche nach Container-Updates je Server, von diesem Handy aus. */
+    val updatesCheckedAt: Map<String, Instant> = emptyMap(),
 ) {
     val activeServer: Server?
         get() = if (activeServerId == Server.DEMO_ID) Server.demo()
@@ -58,6 +81,7 @@ private data class StoredServer(
     @SerialName("key") val encryptedKey: String,
     @SerialName("password") val encryptedPassword: String? = null,
     val ssh: StoredSsh? = null,
+    val updatesChecked: Long? = null,
 )
 
 @Serializable
@@ -68,6 +92,8 @@ private data class StoredData(
     val viewOnly: Boolean = false,
     /** Als Text, damit ein unbekannter Name die Datei nicht unlesbar macht. */
     val hiddenAreas: Set<String> = emptySet(),
+    val overviewOrder: List<String> = emptyList(),
+    val hiddenOverview: Set<String> = emptySet(),
 )
 
 /** Server und Einstellungen in einer Datei. API-Schlüssel und Passwörter stehen darin nur verschlüsselt. */
@@ -107,7 +133,7 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         // An ein neues Ziel ginge das gemerkte Passwort sonst ohne Rückfrage.
         val trusted = listOfNotNull(previous?.local, previous?.remote)
         val password = previous?.encryptedPassword?.takeIf { listOfNotNull(server.local, server.remote).all { it.store() in trusted } }
-        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, password, previous?.ssh)
+        val entry = StoredServer(server.id, server.name, server.local.store(), server.remote?.store(), key, password, previous?.ssh, previous?.updatesChecked)
         val index = old.servers.indexOfFirst { it.id == server.id }
         old.copy(
             servers = if (index < 0) old.servers + entry else old.servers.toMutableList().also { it[index] = entry },
@@ -153,6 +179,10 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         }
     }
 
+    suspend fun setUpdatesChecked(serverId: String, at: Instant) = update { old ->
+        old.copy(servers = old.servers.map { if (it.id == serverId) it.copy(updatesChecked = at.toEpochMilli()) else it })
+    }
+
     suspend fun activate(id: String?) = update { it.copy(active = id) }
 
     suspend fun setLockEnabled(enabled: Boolean) = update { it.copy(lock = enabled) }
@@ -161,6 +191,13 @@ class AppStore(file: File, private val cipher: SecretCipher) {
 
     suspend fun setAreaVisible(area: NavigationArea, visible: Boolean) =
         update { it.copy(hiddenAreas = if (visible) it.hiddenAreas - area.name else it.hiddenAreas + area.name) }
+
+    suspend fun setOverviewOrder(order: List<OverviewArea>) = update { old -> old.copy(overviewOrder = order.map { it.name }) }
+
+    suspend fun setOverviewVisible(area: OverviewArea, visible: Boolean) =
+        update { it.copy(hiddenOverview = if (visible) it.hiddenOverview - area.name else it.hiddenOverview + area.name) }
+
+    suspend fun resetOverview() = update { it.copy(overviewOrder = emptyList(), hiddenOverview = emptySet()) }
 
     private suspend fun update(change: (StoredData) -> StoredData) {
         load()
@@ -198,9 +235,12 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         lockEnabled = lock,
         viewOnly = viewOnly,
         hiddenAreas = NavigationArea.entries.filter { it.name in hiddenAreas }.toSet(),
+        overviewOrder = OverviewArea.ordered(overviewOrder),
+        hiddenOverview = OverviewArea.entries.filter { it.name in hiddenOverview }.toSet(),
         ssh = servers.associate { server ->
             server.id to (server.ssh?.let { SshSettings(it.port, it.hostKey, it.keyInstalled) } ?: SshSettings())
         },
+        updatesCheckedAt = servers.mapNotNull { server -> server.updatesChecked?.let { server.id to Instant.ofEpochMilli(it) } }.toMap(),
         rememberedPasswords = servers.filter { it.encryptedPassword != null }.map { it.id }.toSet(),
     )
 }

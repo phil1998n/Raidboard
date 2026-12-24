@@ -12,9 +12,10 @@ import io.github.phil1998n.raidboard.data.net.toFailure
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.BrowserSession
 import io.github.phil1998n.raidboard.domain.ContainerStats
-import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.ShareExport
 import io.github.phil1998n.raidboard.domain.ShareSettings
+import io.github.phil1998n.raidboard.domain.UnencryptedConsent
+import io.github.phil1998n.raidboard.domain.UpsStatus
 import io.github.phil1998n.raidboard.domain.WebAdmin
 import java.io.IOException
 import java.io.OutputStream
@@ -26,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,9 +41,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.timeout
 import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -67,28 +72,34 @@ interface PasswordStore {
 
 /**
  * Sitzung an der Weboberfläche von Unraid 7.4. [connect] liefert den Zugang zur erreichbaren Adresse, samt derselben
- * Prüfung von Zertifikat und Netz wie bei der API. Das Sitzungscookie bleibt im Speicher und gilt je Adresse.
+ * Prüfung von Zertifikat und Netz wie bei der API. Das Sitzungscookie bleibt im Speicher und gilt je Adresse, über http
+ * außerdem nur in dem Netz der Anmeldung. Ein Vorgang behält den Zugang, mit dem er begann, und bricht ab, wenn das Netz
+ * wechselt.
  */
 class WebSession(
     private val connect: suspend () -> ServerHttpClient,
     private val passwords: PasswordStore = PasswordStore.None,
     private val isViewOnly: () -> Boolean = { false },
     private val statsTimeout: Duration = 20.seconds,
+    /** Zugang zu einer bestimmten Adresse, um die Sitzung dort zu beenden. */
+    private val connectTo: suspend (url: String) -> ServerHttpClient? = { url -> connect().takeIf { it.address.url == url } },
 ) : WebAdmin {
     private class Page(val status: Int, val body: String)
 
+    private class Session(val cookie: String, val network: Int)
+
     private val signingIn = Mutex()
-    @Volatile private var cookies: Map<String, String> = emptyMap()
+    @Volatile private var sessions: Map<String, Session> = emptyMap()
     /** Bis dahin (nach [System.nanoTime]) meldet sich die App nicht von selbst an. */
     private var blockedUntil: Long? = null
     private val signedInState = MutableStateFlow(false)
     override val signedIn: StateFlow<Boolean> = signedInState.asStateFlow()
 
-    override suspend fun address(): ServerAddress = connect().address
+    override suspend fun address(): UnencryptedConsent = connect().consent
 
-    override suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: ServerAddress?) = signingIn.withLock {
+    override suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: UnencryptedConsent?) = signingIn.withLock {
         val http = connect()
-        if (!http.address.isEncrypted && http.address != allowUnencrypted) throw ApiFailure.PasswordUnencrypted()
+        if (!http.address.isEncrypted && http.consent != allowUnencrypted) throw ApiFailure.PasswordUnencrypted()
         http.signIn(password)
         passwords.write(password.takeIf { remember && http.address.isEncrypted })
     }
@@ -103,34 +114,50 @@ class WebSession(
         endSessions()
     }
 
-    /** Beendet offene Sitzungen auf dem Server. Gelingt das nicht, laufen sie dort von selbst ab. */
+    /** Beendet offene Sitzungen auf dem Server. */
     suspend fun close() = signingIn.withLock { endSessions() }
 
+    /** An jeder Adresse einzeln. Ist eine gerade nicht zu erreichen, läuft die Sitzung dort von selbst ab. */
     private suspend fun endSessions() {
-        val open = cookies
-        cookies = emptyMap()
+        val open = sessions
+        sessions = emptyMap()
         signedInState.value = false
-        if (open.isEmpty()) return
-        try {
-            val http = connect()
-            open[http.address.url]?.let { http.send(Request.Builder().url("${http.address.url}/logout").header("Cookie", it).build(), isAction = false) }
-        } catch (_: ApiFailure) {
+        coroutineScope {
+            open.forEach { (url, session) ->
+                launch {
+                    withTimeoutOrNull(SIGN_OUT_TIMEOUT) {
+                        try {
+                            val http = connectTo(url) ?: return@withTimeoutOrNull
+                            if (session.isFor(http)) http.send(Request.Builder().url("$url/logout").header("Cookie", session.cookie).build(), isAction = false)
+                        } catch (_: ApiFailure) {
+                        }
+                    }
+                }
+            }
         }
     }
+
+    private fun Session.isFor(http: ServerHttpClient) = http.address.isEncrypted || network == http.network
+
+    /** Das Cookie für genau diesen Zugang. Eine Sitzung aus einem anderen Netz zählt über http nicht. */
+    private fun cookieFor(http: ServerHttpClient): String? = sessions[http.address.url]?.takeIf { it.isFor(http) }?.cookie
+
+    private val ServerHttpClient.consent get() = UnencryptedConsent(address, network)
 
     override suspend fun browserSession(): BrowserSession {
         requireControl()
         // Der Abruf stellt sicher, dass die Sitzung auf dem Server noch gilt.
         val http = signedInHttp()
         token(http)
-        return BrowserSession(http.address, cookies[http.address.url] ?: throw ApiFailure.SignInRequired())
+        val cookie = cookieFor(http) ?: throw ApiFailure.SignInRequired()
+        return BrowserSession(http.address, cookie, http.network, if (http.address.isEncrypted) null else http::connectPlain)
     }
 
     override suspend fun download(url: String, target: OutputStream) {
         requireControl()
         val http = signedInHttp()
         val source = url.toHttpUrlOrNull()?.takeIf { ServerUrl.baseOf(it) == http.address.url } ?: throw ApiFailure.Unsupported("download")
-        val request = Request.Builder().url(source).header("Cookie", cookies[http.address.url].orEmpty()).build()
+        val request = Request.Builder().url(source).header("Cookie", cookieFor(http).orEmpty()).build()
         try {
             runInterruptible(Dispatchers.IO) {
                 http.queries.newCall(request).execute().use { response ->
@@ -158,7 +185,7 @@ class WebSession(
 
     /** Nachrichten eines Kanals, über den die Weboberfläche ihre Seiten aktuell hält. */
     private fun messages(http: ServerHttpClient, channel: String): Flow<String> = callbackFlow {
-        val request = Request.Builder().url("${http.address.url}/sub/$channel").header("Cookie", cookies[http.address.url].orEmpty()).build()
+        val request = Request.Builder().url("${http.address.url}/sub/$channel").header("Cookie", cookieFor(http).orEmpty()).build()
         val socket = http.queries.newWebSocket(request, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 trySend(text)
@@ -179,6 +206,13 @@ class WebSession(
     override suspend fun shutDown() = power("shutdown")
 
     override suspend fun checkForUpdates() = post("/plugins/dynamix.docker.manager/include/DockerUpdate.php", emptyMap())
+
+    override suspend fun nutUps(): UpsStatus? {
+        requireControl()
+        val http = signedInHttp()
+        // Die Datei, die das Plugin sonst zum Herunterladen anbietet: alle Werte als Text.
+        return parseNut(get(http, "${http.address.url}/plugins/nut-dw/include/nut_status.php?diagsave=true".toHttpUrl()))
+    }
 
     private suspend fun power(command: String) {
         post("/webGui/include/Boot.php", mapOf("cmd" to command))
@@ -227,7 +261,7 @@ class WebSession(
         val token = token(http)
         val form = FormBody.Builder().apply { fields.forEach { (key, value) -> add(key, value) } }.add("csrf_token", token).build()
         val page = http.send(
-            Request.Builder().url("${http.address.url}$path").header("Cookie", cookies[http.address.url].orEmpty()).post(form).build(),
+            Request.Builder().url("${http.address.url}$path").header("Cookie", cookieFor(http).orEmpty()).post(form).build(),
             isAction = true,
         )
         if (page.status != 200) throw failureForStatus(page.status) ?: ApiFailure.ServerError("HTTP ${page.status}")
@@ -243,7 +277,7 @@ class WebSession(
     /** Liest eine Seite und meldet sich mit gemerktem Passwort höchstens einmal neu an, wenn die Sitzung abgelaufen ist. */
     private suspend fun get(http: ServerHttpClient, url: HttpUrl): String {
         repeat(2) {
-            val cookie = cookies[http.address.url].orEmpty()
+            val cookie = cookieFor(http).orEmpty()
             val page = http.send(Request.Builder().url(url).header("Cookie", cookie).build(), isAction = false)
             if (page.status == 200) return page.body
             failureForStatus(page.status)?.takeIf { page.status !in 300..399 && page.status != 401 }?.let { throw it }
@@ -254,15 +288,15 @@ class WebSession(
 
     private suspend fun signedInHttp(): ServerHttpClient {
         val http = connect()
-        if (cookies[http.address.url] == null) signInAgain(http, expired = null)
+        if (cookieFor(http) == null) signInAgain(http, expired = null)
         return http
     }
 
     private suspend fun signInAgain(http: ServerHttpClient, expired: String?) = signingIn.withLock {
-        val current = cookies[http.address.url]
+        val current = cookieFor(http)
         if (current != null && current != expired) return@withLock
-        cookies = cookies - http.address.url
-        signedInState.value = cookies.isNotEmpty()
+        sessions = sessions - http.address.url
+        signedInState.value = sessions.isNotEmpty()
         val password = passwords.read()?.takeIf { http.address.isEncrypted } ?: throw ApiFailure.SignInRequired()
         // Die Auslastung verbindet sich laufend neu. Jeder Versuch während der Sperre könnte sie verlängern.
         if (blockedUntil?.let { System.nanoTime() - it < 0 } == true) throw ApiFailure.SignInBlocked()
@@ -290,7 +324,7 @@ class WebSession(
         }
         when {
             page.status in 300..399 -> {
-                cookies = cookies + (address.url to (cookie ?: throw ApiFailure.Unsupported("cookie")))
+                sessions = sessions + (address.url to Session(cookie ?: throw ApiFailure.Unsupported("cookie"), network))
                 signedInState.value = true
                 blockedUntil = null
             }
@@ -327,6 +361,7 @@ class WebSession(
         const val EXPORT = "/webGui/include/ProtocolData.php"
         const val MAX_BODY = 4L * 1024 * 1024
         const val CONFIRM_ATTEMPTS = 6
+        val SIGN_OUT_TIMEOUT = 10.seconds
         val BLOCK_NANOS = TimeUnit.MINUTES.toNanos(15)
         val TOKEN = Regex("""csrf_token\s*=\s*["']([0-9A-Za-z]+)["']""")
     }

@@ -220,7 +220,7 @@ class GraphQlUnraidApiTest {
     @Test fun stopsAndStartsTheArray() = runBlocking {
         api.run(ServerAction.StopArray)
         assertEquals(ArrayState.STOPPED, api.storage().state)
-        api.run(ServerAction.StartArray)
+        api.run(ServerAction.StartArray())
         assertEquals(ArrayState.STARTED, api.storage().state)
     }
 
@@ -282,7 +282,7 @@ class GraphQlUnraidApiTest {
         val connection =
             ServerConnection(Server("s", "T", ServerAddress(unraid.url), apiKey = "secret-key"), this, { viewOnly }, api = api)
         assertTrue(connection.runAndWait(ServerAction.RestartServer, this) is ApiFailure.SignInRequired)
-        connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = ServerAddress(unraid.url))
+        connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = UnencryptedConsent(ServerAddress(unraid.url), 0))
         viewOnly = true
         assertTrue(connection.runAndWait(ServerAction.ShutDownServer, this) is ApiFailure.MissingPermission)
         assertEquals(0, unraid.web.changes.size)

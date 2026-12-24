@@ -17,8 +17,8 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
-import io.github.phil1998n.raidboard.LanguageStore
 import io.github.phil1998n.raidboard.R
+import io.github.phil1998n.raidboard.inAppLanguage
 import io.github.phil1998n.raidboard.domain.ArrayState
 import io.github.phil1998n.raidboard.domain.TemperatureReading
 import io.github.phil1998n.raidboard.ui.components.Heat
@@ -46,7 +46,7 @@ private const val LONG_HEADLINE = 24
 
 /** Baut alle Größen auf einmal, der Startbildschirm sucht sich die passende aus. Vor Android 12 zählt die gemeldete Größe. */
 internal fun widgetViews(context: Context, id: Int, content: WidgetContent, options: Bundle?): RemoteViews {
-    val views = WidgetViews(localized(context), id)
+    val views = WidgetViews(context.inAppLanguage(), id)
     if (content !is WidgetContent.Values) return views.message(content)
     val sizes = mapOf<SizeF, () -> RemoteViews>(
         SizeF(110f, 110f) to { views.small(content, narrow = true, flat = true) },
@@ -62,10 +62,6 @@ internal fun widgetViews(context: Context, id: Int, content: WidgetContent, opti
     val best = sizes.filterKeys { it.width <= width && it.height <= height }.maxByOrNull { it.key.width * it.key.height }
     return (best?.value ?: sizes.values.first())()
 }
-
-/** Vor Android 13 kennt nur die App ihre Sprache, nicht der Kontext der Anwendung. */
-private fun localized(context: Context): Context =
-    LanguageStore(context).override()?.let(context::createConfigurationContext) ?: context
 
 private class WidgetViews(private val context: Context, private val id: Int) {
     private val locale: Locale = context.resources.configuration.locales[0]

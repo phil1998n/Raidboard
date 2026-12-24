@@ -4,6 +4,8 @@
 
 package io.github.phil1998n.raidboard.domain
 
+import kotlinx.serialization.Serializable
+
 enum class Area {
     ARRAY, DOCKER, VMS, NOTIFICATIONS,
 
@@ -12,6 +14,7 @@ enum class Area {
 }
 
 /** Was der API-Schlüssel darf. Unbekanntes gilt als nicht erlaubt. */
+@Serializable
 data class Permissions(val canUpdate: Set<Area>) {
     fun allows(action: ServerAction): Boolean = action.area == Area.POWER || action.area in canUpdate
 
@@ -20,6 +23,12 @@ data class Permissions(val canUpdate: Set<Area>) {
         val ALL = Permissions(Area.entries.toSet())
     }
 }
+
+/**
+ * Ausdrückliches Ja zum offenen Versand an [address]. Es endet mit dem nächsten Netzwechsel, denn danach kann unter
+ * derselben Adresse ein anderes Gerät stehen.
+ */
+data class UnencryptedConsent(val address: ServerAddress, val networkGeneration: Int)
 
 /** Jede Änderung am Server läuft über eine dieser Aktionen, damit Rechte an einer Stelle geprüft werden. */
 sealed interface ServerAction {
@@ -31,12 +40,22 @@ sealed interface ServerAction {
     /** Aktionen, die Dienste unterbrechen oder Daten gefährden können, brauchen eine Rückfrage. */
     val needsConfirmation: Boolean
 
+    /**
+     * Ob eine der laufenden Aktionen dieser in die Quere käme. „Alle aktualisieren“ hält Container an und legt sie neu an,
+     * daneben darf niemand einzelne anfassen, und umgekehrt.
+     */
+    fun isBlockedBy(running: Set<String>): Boolean = target in running
+
     sealed interface ArrayAction : ServerAction {
         override val area get() = Area.ARRAY
         override val target get() = "array"
     }
 
-    data object StartArray : ArrayAction { override val needsConfirmation = true }
+    /** [password] entsperrt verschlüsselte Platten. Es bleibt nur im Speicher und erscheint in keinem Text. */
+    class StartArray(val password: String? = null, val allowUnencrypted: UnencryptedConsent? = null) : ArrayAction {
+        override val needsConfirmation = true
+        override fun toString() = "StartArray"
+    }
     data object StopArray : ArrayAction { override val needsConfirmation = true }
     data class StartParityCheck(val correct: Boolean) : ArrayAction { override val needsConfirmation = true }
     data object PauseParityCheck : ArrayAction { override val needsConfirmation = false }
@@ -57,8 +76,33 @@ sealed interface ServerAction {
         enum class Kind { START, STOP, RESTART, PAUSE, RESUME, UPDATE }
 
         override val area get() = Area.DOCKER
-        override val target get() = "container:$id"
+        override val target get() = CONTAINER + id
         override val needsConfirmation get() = kind == Kind.STOP || kind == Kind.RESTART || kind == Kind.UPDATE
+        override fun isBlockedBy(running: Set<String>) = target in running || UpdateAllContainers.target in running
+    }
+
+    /** Dieselbe Aktion für mehrere Container, nacheinander. */
+    data class ContainerBatch(val kind: ContainerAction.Kind, val containers: List<ContainerAction>) : ServerAction {
+        override val area get() = Area.DOCKER
+        override val target get() = CONTAINER_BATCH
+        override val needsConfirmation get() = containers.any { it.needsConfirmation }
+        override fun isBlockedBy(running: Set<String>) = target in running || UpdateAllContainers.target in running
+
+        companion object {
+            /** Nimmt nur, wofür die Aktion gerade Sinn ergibt. */
+            fun of(kind: ContainerAction.Kind, chosen: List<Container>) = ContainerBatch(
+                kind,
+                chosen.filter { container ->
+                    when (kind) {
+                        ContainerAction.Kind.START -> container.state == ContainerState.STOPPED
+                        ContainerAction.Kind.STOP -> container.state == ContainerState.RUNNING || container.state == ContainerState.PAUSED
+                        ContainerAction.Kind.RESTART, ContainerAction.Kind.PAUSE -> container.state == ContainerState.RUNNING
+                        ContainerAction.Kind.RESUME -> container.state == ContainerState.PAUSED
+                        ContainerAction.Kind.UPDATE -> container.updateAvailable == true
+                    }
+                }.map { ContainerAction(it.id, it.name, kind) },
+            )
+        }
     }
 
     /** Lässt den Server bei den Registries nachsehen. Ändert an den Containern selbst nichts. */
@@ -72,6 +116,7 @@ sealed interface ServerAction {
         override val area = Area.DOCKER
         override val target = "containers"
         override val needsConfirmation = true
+        override fun isBlockedBy(running: Set<String>) = running.any { it == target || it == CONTAINER_BATCH || it.startsWith(CONTAINER) }
     }
 
     data class VmAction(val id: String, val name: String, val kind: Kind) : ServerAction {
@@ -94,3 +139,6 @@ sealed interface ServerAction {
         override val needsConfirmation = true
     }
 }
+
+private const val CONTAINER = "container:"
+private const val CONTAINER_BATCH = "container-batch"

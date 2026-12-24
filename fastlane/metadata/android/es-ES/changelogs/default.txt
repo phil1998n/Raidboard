@@ -1,8 +1,9 @@
-Primera versión de prueba de Raidboard.
+Novedades de la 1.1:
 
-• Array, discos, recursos compartidos, contenedores y VM de un vistazo
-• Reinicia, apaga y maneja tu servidor por SSH
-• Widget con estado y temperaturas
-• Español, inglés y alemán
-
-Prueba sobre todo la conexión con tu servidor y avisa de todo lo que falle. ¿Sin servidor? Usa la demo incluida.
+• Notificaciones en el móvil para avisos, alertas y caídas
+• Inicia, detén o actualiza varios contenedores a la vez
+• Red, SAI (también con el plugin NUT) e historial de paridad
+• Inicia un array cifrado
+• Se ve que la búsqueda de actualizaciones está en marcha y cuándo fue la última
+• Tema claro u oscuro y resumen a tu medida
+• Los últimos valores nada más abrir la app

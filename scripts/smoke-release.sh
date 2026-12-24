@@ -57,9 +57,20 @@ find_on_home() {
 }
 
 # Tippt in das Eingabefeld und schickt ab. Vorher muss alles angekommen sein, die App darf keine Zeichen verlieren.
+# Der langsame Emulator verschluckt selten das erste Zeichen, solange die Tastatur noch aufgeht. Deshalb erst tippen,
+# wenn das Feld den Fokus hat, und genau ein zweiter Versuch. Verliert die App selbst Zeichen, scheitert auch der.
 enter() {
+  wait_for 'class="android.widget.EditText"[^>]* focused="true"'
+  sleep 1
   adb shell input text "$1"
-  wait_for "=\"$1\""
+  if ! wait_for "=\"$1\"" 2>/dev/null; then
+    echo "Eingabe unvollständig, zweiter Versuch: $1" >&2
+    # shellcheck disable=SC2046
+    adb shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq 1 60))
+    sleep 1
+    adb shell input text "$1"
+    wait_for "=\"$1\""
+  fi
   adb shell input keyevent KEYCODE_ENTER
 }
 
@@ -77,7 +88,22 @@ adb exec-out screencap -p >smoke-release.png
 # Das Widget läuft im Startbildschirm, also in einer fremden App. Nur dort zeigt sich, ob Layouts und Schriften ankommen.
 tap "Settings"
 wait_for "=\"App lock"
+# Benachrichtigungen. Vor Android 13 gibt es die Berechtigung nicht.
+adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+tap "Phone notifications"
+tap "Send a test notification"
+sleep 2
+adb shell dumpsys notification --noredact | grep -q "Notifications from Raidboard arrive" || { echo "Testmeldung fehlt" >&2; exit 1; }
+adb shell input keyevent KEYCODE_BACK
+# Das Umstellen erstellt die Seite neu, sie muss danach wieder da sein.
+tap "Theme"
+tap "Dark"
+sleep 2
+wait_for "=\"Theme"
+wait_for "=\"Dark"
+adb exec-out screencap -p >smoke-dark.png
 adb shell input swipe 540 1800 540 500 300
+wait_for "Home screen widget"
 tap "Home screen widget"
 # "Add automatically" oder "Add to home screen", aber nicht "Add address for away" aus der App.
 wait_for "=\"[Aa][Dd][Dd] [AaTt][UuOo]"
@@ -95,7 +121,7 @@ sleep 2
 adb exec-out screencap -p >smoke-widget.png
 tap "Demo-Tower"
 # Die App öffnet sich dort, wo sie verlassen wurde.
-wait_for "=\"App lock"
+wait_for "=\"Home screen widget"
 adb shell input keyevent KEYCODE_BACK
 wait_for "Free in the array"
 # Das Terminal lädt nativen Code, der Klassen der App beim Namen sucht.

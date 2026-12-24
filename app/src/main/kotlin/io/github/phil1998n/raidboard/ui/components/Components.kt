@@ -27,13 +27,16 @@ import io.github.phil1998n.raidboard.ui.state.Access
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
 import io.github.phil1998n.raidboard.ui.theme.Raid
+import java.time.Instant
 
-/** Zeigt genau einen der Zustände: lädt, Fehler ohne Daten, veraltete Daten mit Hinweis, aktuelle Daten. */
+/** Zeigt genau einen der Zustände: lädt, Fehler ohne Daten, veraltete Daten mit Hinweis, alte Daten beim Aktualisieren, aktuelle Daten. */
 @Composable
 fun <T> SectionContent(
     section: Section<T>,
     onRetry: () -> Unit,
     onCheckCertificate: (ApiFailure) -> Unit = {},
+    /** `false`, wenn schon der Kopf der Seite sagt, dass sie aktualisiert. */
+    showUpdating: Boolean = true,
     content: @Composable (T) -> Unit,
 ) {
     val data = section.data
@@ -43,9 +46,17 @@ fun <T> SectionContent(
             data == null && failure != null -> FailureCard(failure, onRetry, onCheckCertificate)
             data == null -> LoadingCard()
             failure != null -> StaleNote(failure, section, onRetry, onCheckCertificate)
+            showUpdating -> section.updatingSince?.let { UpdatingNote(it) }
         }
         if (data != null) content(data)
     }
+}
+
+/** Kleiner Hinweis, solange noch die Werte von früher zu sehen sind. */
+@Composable
+fun UpdatingNote(since: Instant, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    CircularProgressIndicator(Modifier.size(14.dp), Orange, 2.dp, Raid.colors.track)
+    Text(stringResource(R.string.updating_since, seenText(since)), color = Raid.colors.muted, style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
@@ -103,7 +114,7 @@ private fun StaleNote(failure: ApiFailure, section: Section<*>, onRetry: () -> U
 ) {
     RaidIcon(failure.icon(), tint = Ink)
     Column(Modifier.weight(1f)) {
-        Text(stringResource(R.string.stale_since, timeText(section.updatedAt)), color = Ink, style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.stale_since, seenText(section.updatedAt)), color = Ink, style = MaterialTheme.typography.titleSmall)
         Text(failure.text(LocalContext.current), color = Ink, style = MaterialTheme.typography.bodySmall)
     }
     if (failure.isCertificate) {

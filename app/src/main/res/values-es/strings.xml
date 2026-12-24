@@ -152,6 +152,7 @@
     <string name="version_only">Unraid %1$s</string>
     <string name="connecting">Conectando…</string>
     <string name="no_connection">Sin conexión</string>
+    <string name="updating_since">Actualizando, datos de %1$s</string>
     <string name="last_seen">Datos de %1$s</string>
     <string name="uptime_moment">menos de un minuto</string>
     <string name="hero_free">Libre en el array</string>
@@ -337,4 +338,30 @@
     <string name="http_advice">Es más seguro activar SSL/TLS en Unraid, en Settings, Management Access, y usar después la dirección https.</string>
     <string name="http_accept">Conectar de todos modos</string>
     <string name="privacy_url" formatted="false">https://github.com/phil1998n/Raidboard/blob/main/PRIVACY.md#pol%C3%ADtica-de-privacidad-de-raidboard</string>
+    <string name="updates_checked_at">Última búsqueda: %1$s</string>
+    <string name="update_short">Actualizar</string>
+    <string name="select_several">Seleccionar varios</string>
+    <string name="select_hint">Toca los contenedores y elige abajo una acción</string>
+    <string name="select_end">Terminar la selección</string>
+    <plurals name="selected">
+        <item quantity="one">%d seleccionado</item>
+        <item quantity="many">%d seleccionados</item>
+        <item quantity="other">%d seleccionados</item>
+    </plurals>
+    <plurals name="confirm_batch_restart">
+        <item quantity="one">¿Reiniciar %d contenedor?</item>
+        <item quantity="many">¿Reiniciar %d contenedores?</item>
+        <item quantity="other">¿Reiniciar %d contenedores?</item>
+    </plurals>
+    <plurals name="confirm_batch_update">
+        <item quantity="one">¿Actualizar %d contenedor?</item>
+        <item quantity="many">¿Actualizar %d contenedores?</item>
+        <item quantity="other">¿Actualizar %d contenedores?</item>
+    </plurals>
+    <plurals name="confirm_batch_stop">
+        <item quantity="one">¿Detener %d contenedor?</item>
+        <item quantity="many">¿Detener %d contenedores?</item>
+        <item quantity="other">¿Detener %d contenedores?</item>
+    </plurals>
+    <string name="batch_done">%1$d de %2$d hechos. Sin completar: %3$s.</string>
 </resources>

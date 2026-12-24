@@ -10,17 +10,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.domain.CertificateInfo
 import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.ServerAction.ContainerAction
 import io.github.phil1998n.raidboard.domain.ServerAction.VmAction
+import io.github.phil1998n.raidboard.ui.screens.setup.InputField
 import io.github.phil1998n.raidboard.ui.state.Confirmation
 import io.github.phil1998n.raidboard.ui.theme.Raid
 import java.time.Instant
@@ -37,20 +39,24 @@ fun ConfirmSheet(
     danger: Boolean = false,
     /** Nennt das Ziel, damit bei mehreren Servern nichts auf dem falschen landet. */
     serverName: String? = null,
+    enabled: Boolean = true,
 ) = FloatingSheet(onDismiss) { close ->
     SheetTitle(title, text)
     if (serverName != null) IconRow(serverName, null, leading = { IconDisc(R.drawable.ic_hard_drives) })
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        PillButton(button, { close(onConfirm) }, icon = icon, colors = if (danger) Pills.danger else Pills.main)
+        PillButton(button, { close(onConfirm) }, icon = icon, colors = if (danger) Pills.danger else Pills.main, enabled = enabled)
         QuietButton(stringResource(R.string.cancel), { close(onDismiss) })
     }
 }
 
 @Composable
-fun ActionConfirmation(confirmation: Confirmation, serverName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun ActionConfirmation(
+    confirmation: Confirmation, serverName: String, onStart: (arrayPassword: String?) -> Unit, onDismiss: () -> Unit, protectScreen: (Boolean) -> Unit,
+) {
+    val onConfirm = { onStart(null) }
     @Composable
     fun ask(title: String, text: Int?, button: Int, icon: Int, danger: Boolean = false) =
-        ConfirmSheet(title, text?.let { stringResource(it) }, stringResource(button), onConfirm, onDismiss, icon, danger, serverName)
+        ConfirmSheet(title, text?.let { stringResource(it) }, stringResource(button), onConfirm, onDismiss, icon, danger, serverName, enabled = !confirmation.checking)
 
     when (val action = confirmation.action) {
         ServerAction.StopArray -> SlideSheet(
@@ -62,7 +68,19 @@ fun ActionConfirmation(confirmation: Confirmation, serverName: String, onConfirm
         ServerAction.ShutDownServer -> SlideSheet(
             R.string.confirm_server_shut_down, R.string.server_shut_down_text, R.string.slide_to_shut_down, confirmation, serverName, onConfirm, onDismiss,
         )
-        ServerAction.StartArray -> ask(stringResource(R.string.confirm_start_array), null, R.string.array_start, R.drawable.ic_play)
+        is ServerAction.StartArray -> StartArraySheet(confirmation, serverName, onStart, onDismiss, protectScreen)
+        is ServerAction.ContainerBatch -> {
+            val count = action.containers.size
+            val (title, button, icon) = when (action.kind) {
+                ContainerAction.Kind.RESTART -> Triple(R.plurals.confirm_batch_restart, R.string.restart, R.drawable.ic_arrow_clockwise)
+                ContainerAction.Kind.UPDATE -> Triple(R.plurals.confirm_batch_update, R.string.update, R.drawable.ic_download_simple)
+                else -> Triple(R.plurals.confirm_batch_stop, R.string.stop, R.drawable.ic_stop)
+            }
+            ConfirmSheet(
+                pluralStringResource(title, count, count), action.containers.joinToString(", ") { it.name }, stringResource(button),
+                onConfirm, onDismiss, icon, serverName = serverName, enabled = !confirmation.checking,
+            )
+        }
         is ServerAction.StartParityCheck -> ask(
             stringResource(R.string.confirm_parity_start),
             if (action.correct) R.string.confirm_parity_correct_text else R.string.confirm_parity_start_text,
@@ -95,6 +113,49 @@ fun ActionConfirmation(confirmation: Confirmation, serverName: String, onConfirm
         ServerAction.ArchiveAllNotifications ->
             ask(stringResource(R.string.confirm_archive_all), null, R.string.archive_all, R.drawable.ic_archive)
         else -> ask(stringResource(R.string.confirm_yes), null, R.string.confirm_yes, R.drawable.ic_check)
+    }
+}
+
+/** Unraid nimmt in der API nur druckbares ASCII an. */
+private fun String.isUsable() = all { it in ' '..'~' }
+
+/** Fragt nach dem Passwort, wenn das Array verschlüsselte Platten hat. Es bleibt nur in diesem Blatt und geht nie in den gespeicherten Bildschirmzustand. */
+@Composable
+private fun StartArraySheet(
+    confirmation: Confirmation, serverName: String, onStart: (String?) -> Unit, onDismiss: () -> Unit, protectScreen: (Boolean) -> Unit,
+) {
+    var password by remember(confirmation.serverId) { mutableStateOf("") }
+    val encrypted = confirmation.encryptedDisks
+    // Schon bevor feststeht, ob ein Passwort nötig ist: Ein offenes Blatt übernimmt den Schutz nachträglich nicht mehr.
+    ProtectScreen(protectScreen)
+    FloatingSheet(onDismiss) { close ->
+        SheetTitle(
+            stringResource(R.string.confirm_start_array),
+            when {
+                confirmation.checking -> stringResource(R.string.array_start_checking)
+                encrypted -> stringResource(R.string.array_encrypted_text)
+                else -> null
+            },
+        )
+        val open = encrypted && confirmation.unencryptedConnection
+        IconRow(
+            serverName, if (open) stringResource(R.string.array_password_unencrypted) else null,
+            textColor = if (open) Raid.colors.bad else Raid.colors.muted,
+            leading = { IconDisc(if (open) R.drawable.ic_warning else R.drawable.ic_hard_drives) },
+        )
+        val start = { if (password.isUsable()) close { onStart(password.ifEmpty { null }) } }
+        if (encrypted) InputField(
+            password, { password = it }, stringResource(R.string.array_password), KeyboardType.Password, start,
+            error = if (password.isUsable()) null else stringResource(R.string.array_password_ascii), secret = true, container = Raid.colors.soft,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val risky = open && password.isNotEmpty()
+            PillButton(
+                stringResource(if (risky) R.string.array_start_unencrypted else R.string.array_start), start, icon = R.drawable.ic_play,
+                enabled = password.isUsable(), busy = confirmation.checking, colors = if (risky) Pills.danger else Pills.main,
+            )
+            QuietButton(stringResource(R.string.cancel), { close(onDismiss) })
+        }
     }
 }
 

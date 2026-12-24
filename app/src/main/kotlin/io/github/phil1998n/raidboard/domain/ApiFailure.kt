@@ -48,6 +48,8 @@ sealed class ApiFailure(message: String? = null, cause: Throwable? = null) : Exc
     class PasswordUnencrypted : ApiFailure()
     /** Jemand hat die Einstellung seit dem Lesen geändert. Es wurde nichts überschrieben. */
     class ChangedMeanwhile : ApiFailure()
+    /** Der Startbefehl kam an, das Array steht aber noch. Bei verschlüsselten Platten meist ein falsches Passwort. */
+    class ArrayStillStopped : ApiFailure()
     /** Der Server hat geantwortet, die Einstellung steht danach aber nicht so da wie gewünscht. */
     class NotApplied : ApiFailure()
     /** Ein Fehler in Raidboard selbst, der Server kann nichts dafür. */

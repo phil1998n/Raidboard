@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
 
-package io.github.phil1998n.raidboard.widget
+package io.github.phil1998n.raidboard.background
 
 import android.net.ConnectivityManager
 import android.net.LinkProperties

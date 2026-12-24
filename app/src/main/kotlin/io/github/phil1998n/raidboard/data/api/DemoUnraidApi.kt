@@ -88,6 +88,27 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
         )
     }
 
+    override suspend fun parityHistory() = listOf(12L to 76_300L, 102L to 75_900L, 194L to 81_200L, 285L to 76_100L).mapIndexed { index, (days, seconds) ->
+        ParityRun(
+            started.minus(Duration.ofDays(days)), seconds, 12 * tb / seconds,
+            if (index == 2) ParityStatus.Phase.CANCELLED else ParityStatus.Phase.COMPLETED, 0,
+        )
+    }
+
+    override suspend fun network(): List<NetworkInterface> {
+        val at = now()
+        val seconds = Duration.between(started, at).toMillis() / 1000.0
+        return listOf(
+            NetworkInterface("br0", "192.168.1.10", true, null, (4 * tb + seconds * 38_000_000).toLong(), (9 * tb + seconds * 6_400_000).toLong(), at),
+            NetworkInterface("eth0", null, true, 2500, (4 * tb + seconds * 38_100_000).toLong(), (9 * tb + seconds * 6_500_000).toLong(), at),
+        )
+    }
+
+    override suspend fun ups() = UpsStatus("Back-UPS ES 700G", UpsStatus.State.ONLINE, "ONLINE", 100, 41 * 60, 18, 73)
+
+    override suspend fun plugins() = emptyList<String>()
+    override suspend fun alerts() = notifications(archived = false).filter { it.importance != Importance.INFO }
+
     override suspend fun shares() = listOf(
         Share("s1", "appdata", "Container", 180 * gb, 1360 * gb, true),
         Share("s2", "backup", null, 5 * tb, 7 * tb, false),
@@ -133,7 +154,7 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
         delay(600)
         lock.withLock {
             when (action) {
-                ServerAction.StartArray -> arrayStarted = true
+                is ServerAction.StartArray -> arrayStarted = true
                 ServerAction.StopArray -> arrayStarted = false
                 ServerAction.RestartServer -> arrayStarted = true
                 ServerAction.ShutDownServer -> arrayStarted = false
@@ -145,7 +166,9 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
                 is ServerAction.ContainerAction -> containers = containers.map {
                     if (it.id == action.id) it.after(action.kind) else it
                 }
-                ServerAction.CheckForUpdates -> Unit
+                is ServerAction.ContainerBatch -> throw ApiFailure.Unsupported()
+                // Dauert auch in echt, und so ist die Animation zu sehen.
+                ServerAction.CheckForUpdates -> delay(1_500)
                 ServerAction.UpdateAllContainers -> containers = containers.map { it.copy(updateAvailable = false) }
                 is ServerAction.VmAction -> vms = vms.map {
                     if (it.id == action.id) it.copy(state = stateAfter(action.kind)) else it

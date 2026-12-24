@@ -9,6 +9,7 @@ import io.github.phil1998n.raidboard.data.api.ApiVersion
 import io.github.phil1998n.raidboard.data.auth.AuthorizationFlow
 import io.github.phil1998n.raidboard.data.poll
 import io.github.phil1998n.raidboard.data.store.AppStore
+import io.github.phil1998n.raidboard.data.store.OverviewArea
 import io.github.phil1998n.raidboard.data.store.SecretCipher
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.Server
@@ -80,6 +81,17 @@ class LocalPartsTest {
         assertEquals(server, reopened.activeServer)
         assertTrue(reopened.lockEnabled)
         assertFalse("my-key" in server.toString())
+    }
+
+    @Test fun theOverviewLayoutSurvivesUnknownAndMissingNames() = runBlocking {
+        val file = folder.newFile().also { it.delete() }
+        assertEquals(OverviewArea.entries, AppStore(file, ReversingCipher).also { it.load() }.data.value!!.overviewOrder)
+        file.writeText("""{"overviewOrder":["TEMPERATURES","FUTURE","SERVER","SERVER","USAGE"],"hiddenOverview":["UPS","FUTURE"]}""")
+        val data = AppStore(file, ReversingCipher).also { it.load() }.data.value!!
+        assertEquals(OverviewArea.entries.toSet(), data.overviewOrder.toSet())
+        assertEquals(OverviewArea.entries.size, data.overviewOrder.size)
+        assertEquals(listOf("TEMPERATURES", "SERVER", "STATUS", "USAGE", "PARITY"), data.overviewOrder.take(5).map { it.name })
+        assertEquals(setOf(OverviewArea.UPS), data.hiddenOverview)
     }
 
     @Test fun anUnreadableKeyKeepsTheServerAndItsStoredKey() = runBlocking {

@@ -5,6 +5,11 @@
 package io.github.phil1998n.raidboard.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -26,6 +31,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +57,7 @@ import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
 import io.github.phil1998n.raidboard.ui.theme.Raid
+import java.time.Instant
 
 /** Seitlicher Abstand des Inhalts. Auf breiten Geräten wächst er, damit Zeilen lesbar bleiben. */
 val LocalGutter = staticCompositionLocalOf { 20.dp }
@@ -72,14 +80,14 @@ fun GutterBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() ->
 
 /** Grundgerüst der scrollenden Screens. Abschnitte setzen ihren Seitenabstand selbst mit [block] oder [gutter]. */
 @Composable
-fun ScreenList(modifier: Modifier = Modifier, gap: Dp = 16.dp, content: LazyListScope.() -> Unit) {
+fun ScreenList(modifier: Modifier = Modifier, gap: Dp = 16.dp, bottomSpace: Dp = 0.dp, content: LazyListScope.() -> Unit) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     GutterBox(modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = insets.calculateTopPadding() + 16.dp,
-                bottom = insets.calculateBottomPadding() + LocalNavigationSpace.current + 24.dp,
+                bottom = insets.calculateBottomPadding() + LocalNavigationSpace.current + bottomSpace + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(gap),
             content = content,
@@ -228,6 +236,14 @@ fun QuietButton(
     Alignment.Center,
 ) { Text(text, color = color, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
 
+/** Dreht sich, solange etwas läuft. Gezeichnet wird nur die Ebene neu, nicht der Inhalt. */
+@Composable
+private fun Modifier.spinning(): Modifier {
+    val angle by rememberInfiniteTransition(label = "spinning")
+        .animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "angle")
+    return graphicsLayer { rotationZ = angle }
+}
+
 /** Kleiner Knopf mit weicher Fläche. */
 @Composable
 fun SoftButton(
@@ -238,12 +254,14 @@ fun SoftButton(
     container: Color = Raid.colors.soft,
     content: Color = Raid.colors.text,
     enabled: Boolean = true,
+    /** Dreht das Symbol und nimmt keine Tipps an, bleibt aber gut lesbar. */
+    busy: Boolean = false,
 ) = Row(
-    modifier.alpha(if (enabled) 1f else .5f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(container)
-        .clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp),
+    modifier.alpha(if (enabled || busy) 1f else .5f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(container)
+        .clickable(enabled && !busy, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp),
     Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
 ) {
-    if (icon != null) RaidIcon(icon, tint = content, size = 20.dp)
+    if (icon != null) RaidIcon(icon, modifier = if (busy) Modifier.spinning() else Modifier, tint = content, size = 20.dp)
     Text(text, color = content, style = MaterialTheme.typography.labelMedium)
 }
 
@@ -280,6 +298,8 @@ fun ScreenHeader(
     onTitle: (() -> Unit)? = null,
     onTitleLabel: String? = null,
     subtitleColor: Color = Raid.colors.muted,
+    /** Ersetzt [subtitle], solange die Seite Werte von früher zeigt. */
+    updatingSince: Instant? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
@@ -294,7 +314,8 @@ fun ScreenHeader(
             )
             if (onTitle != null) RaidIcon(R.drawable.ic_caret_down, modifier = Modifier.padding(start = 6.dp, top = 4.dp), size = 20.dp)
         }
-        if (subtitle != null) Text(subtitle, color = subtitleColor, style = MaterialTheme.typography.bodyLarge)
+        if (updatingSince != null) UpdatingNote(updatingSince)
+        else if (subtitle != null) Text(subtitle, color = subtitleColor, style = MaterialTheme.typography.bodyLarge)
     }
     actions()
 }

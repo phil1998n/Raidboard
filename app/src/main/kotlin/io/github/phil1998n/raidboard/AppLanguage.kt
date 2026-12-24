@@ -64,3 +64,6 @@ class LanguageStore(private val context: Context) {
         const val KEY = "tag"
     }
 }
+
+/** Für Widgets und Benachrichtigungen: Vor Android 13 kennt nur die App ihre Sprache, nicht der Kontext der Anwendung. */
+internal fun Context.inAppLanguage(): Context = LanguageStore(this).override()?.let(::createConfigurationContext) ?: this

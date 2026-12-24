@@ -11,15 +11,19 @@ import io.github.phil1998n.raidboard.data.ActionResult
 import io.github.phil1998n.raidboard.data.Section
 import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
+import io.github.phil1998n.raidboard.data.api.withRates
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.follow
+import io.github.phil1998n.raidboard.data.isOld
 import io.github.phil1998n.raidboard.data.poll
 import io.github.phil1998n.raidboard.data.store.AppData
 import io.github.phil1998n.raidboard.data.store.NavigationArea
+import io.github.phil1998n.raidboard.data.store.OverviewArea
+import io.github.phil1998n.raidboard.data.store.Part
 import io.github.phil1998n.raidboard.domain.*
-import java.time.Duration.between
 import java.time.Instant
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -28,30 +32,40 @@ import kotlinx.coroutines.launch
 
 /** Zustand des gewählten Servers. Abgefragt wird nur, was gerade sichtbar ist. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ServerViewModel(private val container: AppContainer) : ViewModel() {
+class ServerViewModel(private val container: AppContainer, private val now: () -> Instant = Instant::now) : ViewModel() {
     private val refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val pending = MutableStateFlow<Confirmation?>(null)
     private var pendingConnection: ServerConnection? = null
 
     val app: StateFlow<AppData?> = container.store.data
     val confirmation: StateFlow<Confirmation?> = pending.asStateFlow()
+    /** `false`, solange nach der Rückkehr in die App noch alte Werte hinter der offenen Rückfrage stehen. */
+    val canConfirm: Flow<Boolean> = pending.flatMapLatest { question ->
+        if (question == null) flowOf(true) else sectionOf(question.action.area).map { !it.outdated }
+    }
     val results: Flow<ActionResult> = container.connection.flatMapLatest { it?.results ?: emptyFlow() }
 
-    private val permissions = section(60.seconds) { connection ->
+    private val permissions = section(60.seconds, Part.PERMISSIONS) { connection ->
         connection.refreshPermissions()
         connection.permissions.value ?: Permissions.NONE
     }
-    private val system = section(5.seconds) { it.api.system() }
-    private val temperatures = section(15.seconds) { it.api.temperatures() }
-    private val storage = section(10.seconds) { it.api.storage() }
-    private val shares = section(60.seconds) { it.api.shares() }
-    private val containers = section(10.seconds) { it.api.containers() }
+    private val system = section(5.seconds, Part.SYSTEM) { it.api.system() }
+    private val temperatures = section(15.seconds, Part.TEMPERATURES) { it.api.temperatures() }
+    private val storage = section(10.seconds, Part.STORAGE) { it.api.storage() }
+    private val shares = section(60.seconds, Part.SHARES) { it.api.shares() }
+    private val containers = section(10.seconds, Part.CONTAINERS) { it.api.containers() }
     private val containerStats: StateFlow<Section<ContainerStatsMap>> = container.connection.flatMapLatest { connection ->
         if (connection == null) flowOf(Section())
         // Nach einer Anmeldung als root sofort neu versuchen, dann gibt es den Ersatzweg.
         else connection.web.signedIn.flatMapLatest { follow(ContainerStatsMap(), stream = connection::containerStats, add = ContainerStatsMap::plus) }
     }.state(Section())
-    private val vms = section(10.seconds) { it.api.virtualMachines() }
+    private val parityHistory = section(5.minutes) { it.api.parityHistory() }
+    private var lastTraffic: Pair<ServerConnection, List<NetworkInterface>>? = null
+    val network = section(10.seconds, Part.NETWORK) { connection ->
+        connection.api.network().withRates(lastTraffic?.takeIf { it.first === connection }?.second).also { lastTraffic = connection to it }
+    }
+    private val ups = section(30.seconds, Part.UPS) { it.ups() }
+    private val vms = section(10.seconds, Part.VMS) { it.api.virtualMachines() }
     private val unreadList = section(30.seconds) { it.api.notifications(archived = false) }
     private val archiveList = section(60.seconds) { it.api.notifications(archived = true) }
 
@@ -62,7 +76,7 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         app.map { it?.viewOnly ?: true },
         container.connection.flatMapLatest { it?.running ?: flowOf(emptySet()) },
         ::Access,
-    ).state(Access())
+    ).state(currentAccess())
 
     /** Neustart und Herunterfahren brauchen die Anmeldung als root, jetzt offen oder mit gemerktem Passwort. */
     private val powerSupported = container.connection.flatMapLatest { connection ->
@@ -73,12 +87,21 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
 
     val overview = combine(system, temperatures, storage, containers, vms) { system, temperatures, storage, containers, vms ->
         OverviewUiState(system, temperatures, storage, containers, vms)
-    }.combine(access) { state, access -> state.copy(access = access) }
-        .combine(powerSupported) { state, supported -> state.copy(powerSupported = supported) }.state(OverviewUiState())
-    val storageScreen = combine(storage, shares, access, ::StorageUiState).state(StorageUiState())
-    val docker = combine(containers, containerStats, access, ::DockerUiState).state(DockerUiState())
-    val vmScreen = combine(vms, access, ::VmsUiState).state(VmsUiState())
-    val notifications = combine(unreadList, archiveList, access, ::NotificationsUiState).state(NotificationsUiState())
+    }.combine(access) { state, access -> state.copy(access = access.on(state.storage)) }
+        .combine(powerSupported) { state, supported -> state.copy(powerSupported = supported) }
+        .combine(network) { state, network -> state.copy(network = network) }
+        .combine(ups) { state, ups -> state.copy(ups = ups) }
+        .state(OverviewUiState(system.value, temperatures.value, storage.value, containers.value, vms.value, currentAccess().on(storage.value), false, network.value, ups.value))
+    val storageScreen = combine(storage, shares, access) { storage, shares, access -> StorageUiState(storage, shares, access.on(storage)) }
+        .state(StorageUiState(storage.value, shares.value, currentAccess().on(storage.value)))
+    val parityScreen = combine(parityHistory, storage) { history, storage -> ParityUiState(history, storage.data?.parity) }.state(ParityUiState())
+    private val updatesCheckedAt = app.map { data -> data?.activeServer?.let { data.updatesCheckedAt[it.id] } }
+    val docker = combine(containers, containerStats, access, updatesCheckedAt) { all, stats, access, checked ->
+        DockerUiState(all, stats, access.on(all), checked)
+    }.state(DockerUiState(containers.value, access = currentAccess().on(containers.value)))
+    val vmScreen = combine(vms, access) { vms, access -> VmsUiState(vms, access.on(vms)) }.state(VmsUiState(vms.value, currentAccess().on(vms.value)))
+    val notifications = combine(unreadList, archiveList, access) { unread, archive, access -> NotificationsUiState(unread, archive, access.on(unread)) }
+        .state(NotificationsUiState())
 
     /**
      * Alle eingerichteten Server in fester Reihenfolge, dazu der Demo-Server, solange er aktiv ist.
@@ -107,12 +130,22 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** Worauf sich Aktionen in [area] stützen. */
+    private fun sectionOf(area: Area): StateFlow<Section<*>> = when (area) {
+        Area.ARRAY, Area.POWER -> storage
+        Area.DOCKER -> containers
+        Area.VMS -> vms
+        Area.NOTIFICATIONS -> unreadList
+    }
+
+    private fun currentAccess() = Access(permissions.value, app.value?.viewOnly ?: true)
+
     fun containerDetail(id: String): Flow<ContainerUiState> {
         val logs = container.connection.filterNotNull().flatMapLatest { connection ->
             poll(5.seconds, refresh) { connection.api.containerLogs(id, LOG_LINES) }
         }
         return combine(containers, logs, containerStats, access) { all, log, stats, access ->
-            ContainerUiState(all.data?.firstOrNull { it.id == id }, all, log, stats, access)
+            ContainerUiState(all.data?.firstOrNull { it.id == id }, all, log, stats, access.on(all))
         }
     }
 
@@ -123,13 +156,26 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     /** Führt eine Aktion aus oder stellt zuerst die Rückfrage. */
     fun request(action: ServerAction) {
         val connection = container.connection.value ?: return
-        if (!access.value.canControl(action.area)) return
+        if (!access.value.on(sectionOf(action.area).value).run { canControl(action.area) && isReady }) return
         if (!action.needsConfirmation) return connection.run(action)
         // Neustart und Herunterfahren beenden dasselbe wie der Array-Stopp.
         val stopsArray = action == ServerAction.StopArray || action is ServerAction.PowerAction
-        val question = Confirmation(action, connection.server.id, connection.server.name, checking = stopsArray)
+        val startsArray = action is ServerAction.StartArray
+        val question = Confirmation(action, connection.server.id, connection.server.name, checking = stopsArray || startsArray)
         pendingConnection = connection
         pending.value = question
+        if (startsArray) viewModelScope.launch {
+            val generation = container.networkGeneration()
+            val encrypted = attempt { connection.api.storage() }.getOrNull()?.allDisks?.any { it.isEncrypted } == true
+            val address = (connection.api as? GraphQlUnraidApi)?.answeredBy
+            pending.update { current ->
+                if (current !== question) current
+                else question.copy(
+                    checking = false, encryptedDisks = encrypted,
+                    unencrypted = address?.takeIf { !it.isEncrypted }?.let { UnencryptedConsent(it, generation) },
+                )
+            }
+        }
         if (stopsArray) viewModelScope.launch {
             val containers = attempt { connection.api.containers() }.getOrNull()
             val vms = attempt { connection.api.virtualMachines() }.getOrNull()
@@ -146,12 +192,17 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun confirm() {
+    /** [arrayPassword] geht nur an den Start des Arrays und wird nirgends aufgehoben. */
+    fun confirm(arrayPassword: String? = null) {
         val question = pending.value ?: return
         val connection = pendingConnection
         dismissConfirmation()
-        if (question.checking || connection == null || connection !== container.connection.value) return
-        connection.run(question.action)
+        if (question.checking || sectionOf(question.action.area).value.outdated || connection == null || connection !== container.connection.value) return
+        val action = question.action
+        connection.run(
+            if (action is ServerAction.StartArray && !arrayPassword.isNullOrEmpty()) ServerAction.StartArray(arrayPassword, question.unencrypted)
+            else action,
+        )
     }
 
     fun dismissConfirmation() {
@@ -164,6 +215,12 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     fun setLockEnabled(enabled: Boolean) = edit { container.store.setLockEnabled(enabled) }
     fun setViewOnly(enabled: Boolean) = edit { container.store.setViewOnly(enabled) }
     fun setAreaVisible(area: NavigationArea, visible: Boolean) = edit { container.store.setAreaVisible(area, visible) }
+
+    fun setOverviewOrder(order: List<OverviewArea>) = edit { container.store.setOverviewOrder(order) }
+
+    fun setOverviewVisible(area: OverviewArea, visible: Boolean) = edit { container.store.setOverviewVisible(area, visible) }
+
+    fun resetOverview() = edit { container.store.resetOverview() }
 
     fun removeRemoteAddress(server: Server) = edit { container.store.saveServer(server.copy(remote = null)) }
 
@@ -181,7 +238,7 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
             val api = GraphQlUnraidApi(server, container.networkGeneration)
             try {
                 emitAll(
-                    combine(poll(30.seconds, refresh) { api.system() }, poll(30.seconds, refresh) { api.storage() }) { a, b ->
+                    combine(kept(server, Part.SYSTEM) { api.system() }, kept(server, Part.STORAGE) { api.storage() }) { a, b ->
                         empty.copy(system = a, storage = b)
                     },
                 )
@@ -191,6 +248,10 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    private fun <T> kept(server: Server, part: Part<T>, load: suspend () -> T): Flow<Section<T>> =
+        poll(30.seconds, refresh, container.lastSeen.section(server.id, part).run { copy(outdated = updatedAt?.isOld(now()) == true) }, now, load)
+            .onEach { container.lastSeen.keep(server.id, part, it) }
+
     private fun edit(block: suspend () -> Unit) {
         // Schlägt das Speichern fehl, zeigt die Oberfläche weiter den gespeicherten Stand.
         viewModelScope.launch { attempt(block) }
@@ -199,21 +260,37 @@ class ServerViewModel(private val container: AppContainer) : ViewModel() {
     private fun <T> Flow<T>.state(initial: T) =
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), initial)
 
-    private fun <T> section(interval: Duration, load: suspend (ServerConnection) -> T): StateFlow<Section<T>> {
-        var last: Pair<ServerConnection, Section<T>>? = null
+    /** Mit [part] bleiben die Werte auch nach einem Neustart der App und beim Serverwechsel erhalten. */
+    private fun <T> section(interval: Duration, part: Part<T>? = null, load: suspend (ServerConnection) -> T): StateFlow<Section<T>> {
+        var last: Last<T>? = null
+        fun kept(server: Server) = part?.let { container.lastSeen.section(server.id, it) } ?: Section()
         return container.connection.flatMapLatest { connection ->
-            if (connection == null) return@flatMapLatest flowOf(Section())
-            // Kurz zuvor gelesene Werte bleiben beim Tabwechsel stehen, ältere werden verworfen.
-            val initial = last?.takeIf { (owner, section) ->
-                owner === connection && section.updatedAt?.let { between(it, Instant.now()).seconds < KEEP_SECONDS } == true
-            }?.second ?: Section()
-            poll(interval, refresh, initial) { load(connection) }.onEach { last = connection to it }
-        }.state(Section())
+            // Beim Start der App dauert es einen Moment, bis die Verbindung angelegt ist. Bis dahin bleibt das Letzte stehen.
+            if (connection == null) return@flatMapLatest if (app.value?.activeServer == null) flowOf(Section()) else emptyFlow()
+            flow {
+                container.lastSeen.load()
+                val initial = last?.takeIf { it.connection === connection }?.resumed(now()) ?: kept(connection.server)
+                emitAll(
+                    poll(interval, refresh, initial, now) { load(connection) }.onEach { section ->
+                        last = Last(connection, section, now())
+                        if (part != null) container.lastSeen.keep(connection.server.id, part, section)
+                    },
+                )
+            }
+        }.state(app.value?.activeServer?.let(::kept) ?: Section())
+    }
+
+    /** [at]: wann zuletzt jemand zusah, auch wenn der Server da nicht geantwortet hat. */
+    private class Last<T>(val connection: ServerConnection, val section: Section<T>, val at: Instant) {
+        fun resumed(now: Instant): Section<T> {
+            val outdated = section.outdated || section.updatedAt?.isOld(now) == true
+            // Ein alter Fehler sagt nichts mehr darüber, ob der Server jetzt erreichbar ist.
+            return section.copy(refreshing = false, failure = section.failure.takeUnless { at.isOld(now) }, outdated = outdated)
+        }
     }
 
     private companion object {
         const val STOP_AFTER_MILLIS = 5_000L
-        const val KEEP_SECONDS = 60L
         const val LOG_LINES = 300
     }
 }

@@ -22,6 +22,7 @@ object AdminPages {
     val vms = WebPage("/VMs", R.string.vms_manage, R.drawable.ic_desktop, R.string.vms_manage_text)
     val plugins = WebPage("/Plugins", R.string.plugins, R.drawable.ic_puzzle_piece, R.string.plugins_text)
     val everything = WebPage("/Dashboard", R.string.web_ui_full, R.drawable.ic_browser, R.string.web_ui_full_text)
+    val notifications = WebPage("/Settings/Notifications", R.string.set_notifications, R.drawable.ic_bell)
     val managementAccess = WebPage("/Settings/ManagementAccess", R.string.set_access, R.drawable.ic_shield_check)
 
     val settings = listOf(
@@ -57,7 +58,7 @@ object AdminPages {
         PageGroup(
             R.string.set_personal,
             listOf(
-                WebPage("/Settings/Notifications", R.string.set_notifications, R.drawable.ic_bell),
+                notifications,
                 WebPage("/Settings/Scheduler", R.string.set_scheduler, R.drawable.ic_arrow_clockwise),
                 WebPage("/Settings/DisplaySettings", R.string.set_display, R.drawable.ic_moon),
                 WebPage("/Tools/Language", R.string.set_language, R.drawable.ic_globe),
