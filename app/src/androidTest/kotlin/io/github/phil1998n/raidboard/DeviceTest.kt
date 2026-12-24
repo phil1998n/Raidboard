@@ -10,16 +10,26 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.NetworkOnMainThreadException
 import androidx.activity.compose.setContent
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.phil1998n.raidboard.data.auth.AuthorizationFlow
@@ -48,8 +58,10 @@ import io.github.phil1998n.raidboard.domain.SshFailure
 import io.github.phil1998n.raidboard.domain.SshSettings
 import io.github.phil1998n.raidboard.domain.TerminalLogin
 import io.github.phil1998n.raidboard.domain.TerminalTarget
+import io.github.phil1998n.raidboard.ui.components.FloatingSheet
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiActions
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiScreen
+import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -324,6 +336,31 @@ class DeviceTest {
                 container.store.activate(null)
             }
         }
+    }
+
+    /** Das Blatt liegt in einem eigenen Fenster. Dort muss es der Tastatur selbst ausweichen. */
+    @Test fun theKeyboardDoesNotCoverASheet() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1").close()
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                RaidboardTheme {
+                    FloatingSheet({}) {
+                        repeat(30) { Text("Zeile $it") }
+                        TextField("", {}, Modifier.testTag("Feld"))
+                        Text("Ende")
+                    }
+                }
+            }
+        }
+        waitFor("Zeile 0")
+        compose.onNodeWithTag("Feld").performScrollTo().performClick()
+        val view = (compose.onNodeWithTag("Feld").fetchSemanticsNode().root as ViewRootForTest).view.rootView
+        fun keyboard() = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        compose.waitUntil(20_000) { keyboard() > 0 }
+        fun bottom(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().run { positionInWindow.y + size.height }
+        compose.waitUntil(10_000) { bottom(compose.onNodeWithTag("Feld")) <= view.height - keyboard() }
+        compose.onNodeWithText("Ende").performScrollTo()
+        compose.waitUntil(10_000) { bottom(compose.onNodeWithText("Ende")) <= view.height - keyboard() }
     }
 
     private fun openAdmin() {
