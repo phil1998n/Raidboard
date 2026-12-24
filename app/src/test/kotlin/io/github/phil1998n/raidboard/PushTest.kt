@@ -29,7 +29,9 @@ import javax.crypto.KeyAgreement
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -221,13 +223,53 @@ class PushTest {
         push.connect(connection, PushLevel.ALL)
         deliver(message("a"))
         val time = Instant.ofEpochSecond(1798063146)
-        val same = ServerNotification("n1", "Temperature", "Disk 3 is hot", "", Importance.ALERT, time.minusSeconds(1), archived = false)
+        val same = ServerNotification("n1", "Temperature", "Disk 3 is hot", "49 C", Importance.ALERT, time.minusSeconds(1), archived = false)
         val other = same.copy(id = "n2", subject = "Disk 5 is hot")
         val later = same.copy(id = "n3", timestamp = time.plusSeconds(3600))
         assertEquals(listOf(other, later), push.unseen("1", listOf(same, other, later)))
         push.remember("1", listOf(other))
         deliver(message("z", "Disk 5 is hot"))
         assertEquals("kam schon mit der regelmäßigen Prüfung", 1, shown().size)
+    }
+
+    @Test fun messagesThatOnlyBeginAlikeAllArrive() = runBlocking {
+        push.connect(connection, PushLevel.ALL)
+        val start = "The following container stopped unexpectedly: "
+        deliver(message("a", start + "plex"))
+        deliver(message("b", start + "vaultwarden", time = 1798063150))
+        deliver(message("c", start + "plex", more = ""","more":"Exit code 1""""))
+        assertEquals(3, shown().size)
+        val time = Instant.ofEpochSecond(1798063146)
+        fun polled(id: String, name: String, description: String = "49 C") = ServerNotification(id, "Temperature", start + name, description, Importance.ALERT, time, archived = false)
+        val other = listOf(polled("n2", "nextcloud"), polled("n3", "plex", "50 C"))
+        assertEquals(other, push.unseen("1", listOf(polled("n1", "plex")) + other))
+        // Zweimal derselbe Text in der Abfrage sind zwei Meldungen.
+        push.remember("1", other)
+        assertEquals(other, push.unseen("1", other))
+    }
+
+    @Test fun shortenedAndFormattedTextsAreStillTheSame() = runBlocking {
+        push.connect(connection, PushLevel.ALL)
+        val long = "Container update " + "x".repeat(400)
+        deliver("""{"v":1,"id":"a","time":1798063146,"level":"alert","event":"Docker","subject":"A & B","text":"${long.take(299)}…"}""")
+        val polled = ServerNotification("n", "Docker", "A &amp; B", "<b>Container</b><br>update " + "x".repeat(400), Importance.ALERT, Instant.ofEpochSecond(1798063146), archived = false)
+        assertEquals(emptyList<Any>(), push.unseen("1", listOf(polled)))
+    }
+
+    @Test fun messagesDisappearWithTheConnection() = runBlocking {
+        push.connect(connection, PushLevel.ALL)
+        deliver(message("a"))
+        push.moved(entry()!!.token, "https://fcm.googleapis.com/fcm/send/neu")
+        assertEquals(2, shown().size)
+        push.disconnect(connection)
+        assertEquals(0, shown().size)
+        push.connect(connection, PushLevel.ALL)
+        container.store.setLockEnabled(true)
+        deliver(message("b"))
+        assertEquals(1, shown().size)
+        push.watch()
+        container.store.removeServer("1")
+        withTimeout(5_000) { while (entry() != null || shown().isNotEmpty()) delay(20) }
     }
 
     @Test fun aNewAddressReachesTheServerOrIsReported() = runBlocking {

@@ -81,14 +81,14 @@ class WatchNotifier(private val context: Context) {
             PushLevel.ALL -> if (message.isTest) Channel.WARNINGS else Channel.NEWS
         }
         // Mit Sperre genügt eine Meldung ohne Inhalt.
-        val tag = if (locked) MANY else INSTANT + hash(message.id).take(16)
+        val tag = INSTANT + if (locked) MANY else hash(message.id).take(16)
         if (message.isTest) post(server, tag, channel, locked, texts.getString(R.string.push_test_title), texts.getString(R.string.push_test_text))
-        else post(server, tag, channel, locked, message.event.ifBlank { server.name }, message.subject, message.text, message.time.toEpochMilli())
+        else post(server, tag, channel, locked, message.event.ifBlank { server.name }, message.subject, listOf(message.text, message.more).filter { it.isNotBlank() }.joinToString("\n"), message.time.toEpochMilli())
     }
 
     fun renewPush(server: Server, locked: Boolean) {
         val texts = context.inAppLanguage()
-        post(server, "push", Channel.REACH, locked, texts.getString(R.string.push_renew_title), texts.getString(R.string.push_renew_text, server.name))
+        post(server, RENEW, Channel.REACH, locked, texts.getString(R.string.push_renew_title), texts.getString(R.string.push_renew_text, server.name))
     }
 
     private fun channel(items: List<ServerNotification>) = if (items.any { it.importance == Importance.ALERT }) Channel.ALERTS else Channel.WARNINGS
@@ -142,6 +142,9 @@ class WatchNotifier(private val context: Context) {
 
     fun cancel(serverId: String) = cancelWhere { it.startsWith("$serverId/") }
 
+    /** Nimmt nur zurück, was mit den Sofortmeldungen zusammenhängt. */
+    fun cancelPush(serverId: String) = cancelWhere { it.startsWith("$serverId/$INSTANT") || it == "$serverId/$RENEW" }
+
     fun cancelAll() = compat.cancelAll()
 
     private fun cancelWhere(matches: (String) -> Boolean) =
@@ -153,6 +156,7 @@ class WatchNotifier(private val context: Context) {
         const val MANY = "many"
         const val MESSAGE = "message/"
         const val INSTANT = "instant/"
+        const val RENEW = "push"
         const val MOST_AT_ONCE = 5
         const val ORANGE = 0xFFFF8C2F.toInt()
     }

@@ -36,7 +36,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** Eine Nachricht des Plugins. Sie wird nur angezeigt und löst nie etwas aus. */
-internal class PushMessage(val id: String, val time: Instant, val level: PushLevel, val event: String, val subject: String, val text: String, val isTest: Boolean)
+internal class PushMessage(val id: String, val time: Instant, val level: PushLevel, val event: String, val subject: String, val text: String, val more: String, val isTest: Boolean) {
+    val mark get() = markOf(event, subject, text)
+    val full get() = hash(listOf(event, subject, text, more).joinToString("\u0000")).take(16)
+}
 
 private const val MAX_TEXT = 1000
 
@@ -47,7 +50,7 @@ internal fun parsePushMessage(plain: ByteArray): PushMessage? {
     val time = (root["time"] as? JsonPrimitive)?.content?.toLongOrNull()?.takeIf { it in 1..32_503_680_000 } ?: return null
     return PushMessage(
         text("id").ifEmpty { return null }.take(100), Instant.ofEpochSecond(time), PushLevel.entries.firstOrNull { it.key == text("level") } ?: PushLevel.WARNINGS,
-        text("event"), text("subject"), listOf(text("text"), text("more")).filter { it.isNotBlank() }.joinToString("\n"),
+        text("event"), text("subject"), text("text"), text("more"),
         (root["test"] as? JsonPrimitive)?.content == "true",
     )
 }
@@ -134,8 +137,13 @@ class Push(
     }
 
     private suspend fun forget(serverId: String) {
-        val entry = store.read().servers[serverId] ?: return
-        store.remove(serverId)
+        // Nicht während gerade eine Nachricht ankommt, sonst erschiene sie erst nach dem Aufräumen.
+        val entry = receiving.withLock {
+            store.read().servers[serverId]?.also {
+                store.remove(serverId)
+                notifier.cancelPush(serverId)
+            }
+        } ?: return
         setReceiving()
         attempt { provider.unregister(entry.token, entry.serverKey) }
     }
@@ -153,12 +161,12 @@ class Push(
     }
 
     /** Google hat dem Handy eine neue Adresse gegeben. Bis der Server sie kennt, kommt nichts mehr an. */
-    internal suspend fun moved(token: String, endpoint: String) {
-        val (id, entry) = entryOf(token) ?: return
-        if (entry.endpoint == endpoint) return
+    internal suspend fun moved(token: String, endpoint: String) = receiving.withLock {
+        val (id, entry) = entryOf(token) ?: return@withLock
+        if (entry.endpoint == endpoint) return@withLock
         store.change(id, token) { it.copy(endpoint = endpoint, registered = false) }
         val app = app()
-        app.servers.firstOrNull { it.id == id }?.let { notifier.renewPush(it, app.lockEnabled) }
+        app.servers.firstOrNull { it.id == id }?.let { notifier.renewPush(it, app.lockEnabled) } ?: Unit
     }
 
     internal suspend fun received(token: String, encrypted: ByteArray) = receiving.withLock {
@@ -167,11 +175,10 @@ class Push(
         val message = decryptPush(encrypted, keys)?.let(::parsePushMessage) ?: return@withLock
         val app = app()
         val server = app.servers.firstOrNull { it.id == id } ?: return@withLock
-        val mark = markOf(message.event, message.subject)
         val time = message.time.toEpochMilli()
-        if (message.id in entry.received || !message.isTest && entry.wasShown(mark, time)) return@withLock
+        if (message.id in entry.received || !message.isTest && entry.wasShown(message.mark, message.full, time)) return@withLock
         notifier.show(server, message, app.lockEnabled)
-        store.change(id, token) { it.remember(mark, time, message.id) }
+        store.change(id, token) { it.remember(message.mark, time, message.id, message.full) }
     }
 
     private suspend fun entryOf(token: String) = store.read().servers.entries.firstOrNull { it.value.token == token }?.toPair()
@@ -179,7 +186,7 @@ class Push(
     /** Was über Google schon da war, zeigt die regelmäßige Prüfung nicht noch einmal, und umgekehrt. */
     suspend fun unseen(serverId: String, items: List<ServerNotification>): List<ServerNotification> {
         val entry = store.read().servers[serverId] ?: return items
-        return items.filterNot { item -> item.timestamp?.let { entry.wasShown(item.mark, it.toEpochMilli()) } == true }
+        return items.filterNot { item -> item.timestamp?.let { entry.cameByPush(item.mark, it.toEpochMilli()) } == true }
     }
 
     suspend fun remember(serverId: String, items: List<ServerNotification>) {

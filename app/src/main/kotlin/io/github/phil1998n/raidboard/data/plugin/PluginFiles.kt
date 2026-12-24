@@ -28,6 +28,7 @@ private const val MAX_TEXT = 200
 private const val MAX_ITEMS = 300
 /** Acht Wochen zu je drei Stunden sind 448 Werte, ein Tag hat 288. */
 private const val MAX_VALUES = 1000
+private val PLAN_ID = Regex("[0-9a-f]{16}")
 
 /**
  * Liest den Stand des Plugins. Jeder Teil steht für sich: Was fehlt oder anders aussieht als erwartet, bleibt leer
@@ -177,7 +178,7 @@ private fun schedule(entry: JsonObject): Schedule? {
             runCatching {
                 val last = plan.child("last")
                 Plan(
-                    id = plan.text("id") ?: return@mapNotNull null,
+                    id = plan.text("id")?.takeIf(PLAN_ID::matches) ?: return@mapNotNull null,
                     action = PlanAction.entries.first { it.key == plan.text("action") },
                     target = plan.text("target").orEmpty(),
                     time = LocalTime.parse(plan.text("time")),
@@ -191,7 +192,7 @@ private fun schedule(entry: JsonObject): Schedule? {
                     },
                 )
             }.getOrNull()
-        },
+        }.distinctBy { it.id },
     )
 }
 

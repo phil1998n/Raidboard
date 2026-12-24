@@ -166,6 +166,13 @@ class PluginTest {
         assertEquals(sent, unraid.web.changes.size)
     }
 
+    @Test fun plansWithOddOrRepeatedIdsAreLeftOut() {
+        fun plan(id: String, time: String = "04:00") = """{"id":"$id","action":"container_stop","target":"web","time":"$time","days":[1],"enabled":true}"""
+        val ids = listOf("header", "add", "", "00000000000000A1", "00000000000000a1", "00000000000000a1", "00000000000000a10", "00000000000000a2")
+        val info = parsePluginStatus("""{"schema":1,"time":1798068000,"schedule":{"zone":"Europe/Berlin","plans":[${ids.joinToString(",") { plan(it) }}]}}""")
+        assertEquals(listOf("00000000000000a1", "00000000000000a2"), (info as PluginInfo.Ready).status.schedule!!.plans.map { it.id })
+    }
+
     @Test fun onlyServersOfTheHomeNetworkAreSuggested() {
         fun found(address: String, port: Int = 443, name: String = "Tower") = foundServer(name, InetAddress.getByName(address), port, https = true)?.address
         assertEquals("https://192.168.1.10", found("192.168.1.10"))

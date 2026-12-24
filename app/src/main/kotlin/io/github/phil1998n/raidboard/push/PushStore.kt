@@ -39,7 +39,12 @@ data class PushEntry(
 ) {
     /** [mark] ist ein Hash, aus dem sich die Meldung nicht zurückgewinnen lässt. */
     @Serializable
-    data class Shown(val mark: String, val time: Long)
+    data class Shown(
+        val mark: String,
+        val time: Long,
+        /** Hash des ganzen Textes, wenn die Meldung über Google kam. */
+        val full: String? = null,
+    )
 }
 
 @Serializable
@@ -67,20 +72,32 @@ private const val REMEMBERED = 200
 /** So weit dürfen die Zeiten derselben Meldung auf beiden Wegen auseinanderliegen. */
 private const val SAME_TIME_MILLIS = 5 * 60_000L
 
-/** Dieselbe Meldung, ob sie über Google kam oder bei der regelmäßigen Abfrage. Der Weg über Google kürzt und glättet Texte. */
-internal fun markOf(event: String, subject: String): String {
-    fun String.plain() = filter { it.isLetterOrDigit() }.take(30).lowercase()
-    return hash(event.plain() + "|" + subject.plain()).take(16)
+private val MARKUP = Regex("<[a-zA-Z/][^>]*>|&#?\\w{1,10};")
+
+/**
+ * Gleich für dieselbe Meldung, ob sie über Google kam oder bei der regelmäßigen Abfrage. Der Weg über Google kürzt lange
+ * Texte und nimmt Formatierungen heraus, deshalb zählen nur Buchstaben und Ziffern vom Anfang jedes Textes.
+ */
+internal fun markOf(event: String, subject: String, description: String): String {
+    fun String.plain(most: Int) = replace(MARKUP, "").filter { it.isLetterOrDigit() }.take(most).lowercase()
+    return hash(listOf(event.plain(60), subject.plain(120), description.plain(200)).joinToString("|")).take(16)
 }
 
-internal fun PushEntry.wasShown(mark: String, time: Long) = shown.any { it.mark == mark && abs(it.time - time) <= SAME_TIME_MILLIS }
+private fun PushEntry.Shown.isNear(time: Long) = abs(this.time - time) <= SAME_TIME_MILLIS
 
-internal fun PushEntry.remember(mark: String, time: Long, id: String? = null) = copy(
+/** Für die regelmäßige Abfrage: Kam das schon über Google? Doppeltes aus der Abfrage selbst erkennt sie an der Kennung. */
+internal fun PushEntry.cameByPush(mark: String, time: Long) = shown.any { it.full != null && it.mark == mark && it.isNear(time) }
+
+/** Für Nachrichten über Google: Zwei davon gelten nur mit ganz gleichem Text als eine. */
+internal fun PushEntry.wasShown(mark: String, full: String, time: Long) =
+    shown.any { it.isNear(time) && if (it.full != null) it.full == full else it.mark == mark }
+
+internal fun PushEntry.remember(mark: String, time: Long, id: String? = null, full: String? = null) = copy(
     received = (listOfNotNull(id) + received).distinct().take(REMEMBERED),
-    shown = (listOf(PushEntry.Shown(mark, time)) + shown).take(REMEMBERED),
+    shown = (listOf(PushEntry.Shown(mark, time, full)) + shown).take(REMEMBERED),
 )
 
-internal val ServerNotification.mark get() = markOf(title, subject)
+internal val ServerNotification.mark get() = markOf(title, subject, description)
 
 class PushStore(file: File) {
     private val file = JsonFile(file, PushData.serializer()) { it ?: PushData() }
