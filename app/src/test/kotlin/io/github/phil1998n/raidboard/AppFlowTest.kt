@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.phil1998n.raidboard.data.store.AppData
+import io.github.phil1998n.raidboard.data.store.NavigationArea
 import io.github.phil1998n.raidboard.data.store.OverviewArea
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
@@ -216,18 +217,20 @@ class AppFlowTest {
         compose.onNodeWithText("Untere Leiste").performScrollTo().performClick()
         waitFor("Virtuelle Maschinen")
         compose.onNodeWithText("Virtuelle Maschinen").performClick()
+        // Die Auswahl wird im Hintergrund gespeichert, die Leiste folgt ihr erst danach.
+        waitForData { hiddenAreas == setOf(NavigationArea.VMS) }
         compose.onNodeWithText("Fertig").performClick()
         compose.waitUntilDoesNotExist(hasText("Virtuelle Maschinen"), 10_000)
         compose.onNodeWithContentDescription("Zurück").performClick()
         compose.waitUntilAtLeastOneExists(hasContentDescription("Speicher"), 10_000)
-        compose.onNodeWithContentDescription("VMs").assertDoesNotExist()
+        compose.waitUntilDoesNotExist(hasContentDescription("VMs"), 10_000)
         // Die Demo hat VMs, deshalb führt die Karte weiter dorthin. Solange steht der Bereich auch in der Leiste.
         waitFor("1 von 2 laufen")
         compose.onNodeWithText("1 von 2 laufen").performClick()
         waitFor("Home Assistant")
         openTab("Speicher")
         compose.waitUntilAtLeastOneExists(hasText("Speicher"), 10_000)
-        compose.onNodeWithContentDescription("VMs").assertDoesNotExist()
+        compose.waitUntilDoesNotExist(hasContentDescription("VMs"), 10_000)
     }
 
     private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
