@@ -46,17 +46,21 @@ class BackgroundAnswer<T>(
  */
 class BackgroundAccess(val network: HomeNetwork, private val networkGeneration: () -> Int) {
     /**
-     * [asked]: Jemand hat genau das gerade verlangt. Sonst geht der Schlüssel nur mit [httpAllowed] über http, und auch
-     * dann nur in dem Netz [httpNetwork]. `null` heißt: Keine Adresse ist erlaubt, es ging gar nichts hinaus.
+     * [asked]: Jemand hat genau das gerade verlangt, hier und in diesem Netz. Sonst geht der Schlüssel nur mit [httpAllowed] über http, und auch
+     * dann nur in dem Netz [httpNetwork]. Wechselt das Netz während der Abfrage, geht nichts mehr über http hinaus.
+     * `null` heißt: Keine Adresse ist erlaubt, es ging gar nichts hinaus.
      */
     suspend fun <T> ask(
-        server: Server, salt: String, asked: Boolean, httpAllowed: Boolean, httpNetwork: String?, work: suspend (UnraidApi) -> T,
+        server: Server, salt: String, asked: () -> Boolean, httpAllowed: Boolean, httpNetwork: String?, work: suspend (UnraidApi) -> T,
     ): BackgroundAnswer<T>? {
+        // Vor allen Prüfungen gelesen: Was sie ergeben, gilt nur für dieses Netz.
+        val generation = networkGeneration()
+        val wanted = asked()
         val before = network.fingerprint(salt)
         val known = httpAllowed && before != null && before == httpNetwork
-        val addresses = server.addresses.filter { asked || known || it.isEncrypted }
+        val addresses = server.addresses.filter { wanted || known || it.isEncrypted }
         val local = addresses.firstOrNull() ?: return null
-        val api = if (server.isDemo) DemoUnraidApi() else GraphQlUnraidApi(server.copy(local = local, remote = addresses.getOrNull(1)), networkGeneration)
+        val api = if (server.isDemo) DemoUnraidApi() else GraphQlUnraidApi(server.copy(local = local, remote = addresses.getOrNull(1)), networkGeneration, onlyInNetwork = generation)
         val result = try {
             withTimeoutOrNull(LOAD_TIMEOUT) { attempt { work(api) } } ?: Result.failure(ApiFailure.Timeout())
         } finally {
@@ -64,7 +68,7 @@ class BackgroundAccess(val network: HomeNetwork, private val networkGeneration: 
         }
         val answeredBy = (api as? GraphQlUnraidApi)?.answeredBy
         val same = before?.takeIf { it == network.fingerprint(salt) }
-        return BackgroundAnswer(result, answeredBy, same, same?.takeIf { asked && answeredBy?.isEncrypted == false })
+        return BackgroundAnswer(result, answeredBy, same, same?.takeIf { wanted && answeredBy?.isEncrypted == false })
     }
 
     private companion object {

@@ -101,12 +101,12 @@ class Watcher(
         if (!notifier.allowed) return@withLock
         coroutineScope {
             app.servers.filter { it.id in data.servers }.map { server ->
-                async { attempt { check(server, server.id == asked && stillAsked(), data) } }
+                async { attempt { check(server, { server.id == asked && stillAsked() }, data) } }
             }.awaitAll()
         }.forEach { it.getOrThrow() }
     }
 
-    private suspend fun check(server: Server, asked: Boolean, data: WatchData) {
+    private suspend fun check(server: Server, asked: () -> Boolean, data: WatchData) {
         val old = data.servers.getValue(server.id)
         val answer = access.ask(server, data.salt, asked, old.httpInBackground, old.httpNetwork) { it.alerts() } ?: return
         val unread = answer.result.getOrNull()

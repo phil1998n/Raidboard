@@ -9,9 +9,11 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.NetworkOnMainThreadException
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.testTag
@@ -32,12 +34,13 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.webkit.WebViewFeature
+import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.auth.AuthorizationFlow
 import io.github.phil1998n.raidboard.data.net.LocalWaker
 import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.net.sha256
-import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
 import io.github.phil1998n.raidboard.data.ssh.LogBuffer
 import io.github.phil1998n.raidboard.data.ssh.LogEntry
@@ -63,8 +66,10 @@ import io.github.phil1998n.raidboard.ui.screens.admin.WebUiActions
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiScreen
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -335,6 +340,32 @@ class DeviceTest {
                 container.removeServer("web")
                 container.store.activate(null)
             }
+        }
+    }
+
+    /** Ohne HTTPS verbindet die Webansicht nie selbst, sondern nur durch die geprüften Verbindungen der App. */
+    @Test fun theWebInterfaceOverHttpUsesOnlyCheckedConnections() = FakeUnraid().use { unraid ->
+        unraid.server.start()
+        unraid.web.session = "s1"
+        val opened = AtomicInteger()
+        val http = ServerHttpClient(ServerAddress(unraid.url))
+        val session = BrowserSession(http.address, "unraid_test=s1") { port -> http.connectPlain(port).also { opened.incrementAndGet() } }
+        val supported = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)
+        Log.i("DeviceTest", "Umweg für die Webansicht: $supported")
+        fun show(path: String, session: BrowserSession) = compose.runOnUiThread {
+            compose.activity.setContent { key(path) { WebUiScreen("x", path, session, WebUiActions({}, {}, { _, _ -> null }, {}, {})) } }
+        }
+        show("/Dashboard", session)
+        if (supported) {
+            compose.waitUntil(30_000) { "/Dashboard" in unraid.web.pagesInWebView }
+            assertTrue(opened.get() > 0)
+            // Lässt die App keine Verbindung mehr zu, kommt auch von der Webansicht nichts an.
+            show("/Main", BrowserSession(http.address, "unraid_test=s1") { throw IOException("anderes Netz") })
+            waitFor(string(R.string.web_ui_failed))
+            assertTrue("/Main" !in unraid.web.pagesInWebView)
+        } else {
+            waitFor(string(R.string.web_ui_outdated))
+            assertEquals(0, unraid.server.requestCount)
         }
     }
 

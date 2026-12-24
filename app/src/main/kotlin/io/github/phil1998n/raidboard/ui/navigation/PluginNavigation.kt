@@ -122,10 +122,10 @@ private fun Plans(context: AdminContext, connection: ServerConnection) {
     PlansScreen(
         section.readyStatus?.schedule, docker.containers.data.orEmpty().map { it.name }, app?.viewOnly != false, busy,
         PlanActions(
-            onSave = { plan -> changes.run(PluginCommand.SavePlan(plan), PluginWork.NEW_PLAN) },
+            onSave = { plan -> changes.save(plan) },
             onRemove = { changes.run(PluginCommand.RemovePlan(it.id), PluginWork(it.id)) },
             onEnable = { plan, on -> changes.run(PluginCommand.EnablePlan(plan.id, on), PluginWork(plan.id)) },
-            onSkip = { plan, skip -> changes.run(PluginCommand.SkipPlan(plan.id, skip), PluginWork(plan.id)) },
+            onSkip = { plan, skip -> changes.run(PluginCommand.SkipPlan(plan.id, skip, plan.next), PluginWork(plan.id)) },
             onBack = leave(context.nav),
         ),
     )

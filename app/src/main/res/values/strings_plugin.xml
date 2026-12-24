@@ -127,6 +127,7 @@
     <string name="plan_remove">Remove</string>
     <string name="plan_remove_title">Remove this action?</string>
     <string name="plan_sheet_text">It needs at least five minutes of lead time.</string>
+    <string name="plan_sheet_text_server">Restarting and shutting down need at least fifteen minutes of lead time.</string>
     <string name="plan_what">Action</string>
     <string name="plan_container">Container</string>
     <string name="plan_other_container">Choose another</string>

@@ -22,7 +22,7 @@ android {
         applicationId = "io.github.phil1998n.raidboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
+        versionCode = 13
         versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Ein hängender Test soll scheitern und nicht den ganzen Lauf aufhalten.
@@ -119,6 +119,7 @@ dependencies {
     implementation(libs.core.ktx)
     implementation(libs.biometric)
     implementation(libs.browser)
+    implementation(libs.webkit)
     implementation(libs.apollo.runtime)
     implementation(libs.okhttp)
     implementation(libs.jsch)

@@ -22,9 +22,11 @@ internal fun PluginCommand.toForm(): Map<String, String> = when (this) {
     is PluginCommand.Switch -> mapOf("action" to "setting", "name" to feature.key, "value" to on.toField())
     is PluginCommand.SavePlan -> mapOf(
         "action" to "plan_save", "id" to plan.id, "job" to plan.action.key, "target" to plan.target, "time" to plan.time.format(TIME),
+        "enabled" to plan.enabled.toField(),
         plan.date.let { date -> if (date != null) "date" to date.toString() else "days" to plan.days.map { it.value }.sorted().joinToString(",") },
     )
-    is PluginCommand.SkipPlan -> mapOf("action" to "plan_skip", "id" to id, "value" to skip.toField())
+    is PluginCommand.SkipPlan -> mapOf("action" to "plan_skip", "id" to id, "value" to skip.toField()) +
+        listOfNotNull(next?.let { "next" to it.epochSecond.toString() })
     is PluginCommand.EnablePlan -> mapOf("action" to "plan_enable", "id" to id, "value" to enabled.toField())
     is PluginCommand.RemovePlan -> mapOf("action" to "plan_remove", "id" to id)
 }

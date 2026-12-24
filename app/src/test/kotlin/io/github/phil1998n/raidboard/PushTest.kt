@@ -39,6 +39,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 /** Sofortmeldungen: Verschlüsselung, An- und Abmelden, und dass eine Nachricht nie mehr tut, als angezeigt zu werden. */
 @RunWith(AndroidJUnit4::class)
@@ -76,7 +77,7 @@ class PushTest {
         server = Server("1", "Tower", ServerAddress(unraid.url), apiKey = "secret-key")
         container.store.saveServer(server, activate = false)
         connection = ServerConnection(server, container.scope, { false })
-        connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = server.local)
+        connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = UnencryptedConsent(server.local, 0))
     }
 
     @After fun stop() = unraid.close()
@@ -196,6 +197,28 @@ class PushTest {
         assertTrue(unraid.operations.isEmpty())
         assertEquals(changes, unraid.web.changes.size)
         assertFalse("kein Text im Speicher", "hot" in file.readText())
+    }
+
+    @Test fun messagesWaitUntilNotificationsAreAllowed() = runBlocking {
+        push.connect(connection, PushLevel.ALL)
+        shadowOf(manager).setNotificationsEnabled(false)
+        deliver(message("a"))
+        deliver(message("a"))
+        deliver(message("b", "Disk 4 is hot"))
+        deliver(message("t", "Test", more = ""","test":true"""))
+        push.showWaiting()
+        assertEquals(2, entry()!!.waiting.size)
+        assertFalse("kein Text im Speicher", "hot" in file.readText())
+        val time = Instant.ofEpochSecond(1798063146)
+        val polled = ServerNotification("n1", "Temperature", "Disk 3 is hot", "49 C", Importance.ALERT, time, archived = false)
+        assertEquals("auch die regelmäßige Prüfung hält sie nicht für gezeigt", listOf(polled), push.unseen("1", listOf(polled)))
+        shadowOf(manager).setNotificationsEnabled(true)
+        push.showWaiting()
+        assertEquals(setOf("Disk 3 is hot", "Disk 4 is hot"), shown().map { it.text() }.toSet())
+        assertTrue(entry()!!.waiting.isEmpty())
+        push.showWaiting()
+        deliver(message("a"))
+        assertEquals(2, shown().size)
     }
 
     @Test fun strangersCannotShowAnything() = runBlocking {

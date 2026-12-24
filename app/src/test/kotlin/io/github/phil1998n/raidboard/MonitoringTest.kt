@@ -112,7 +112,7 @@ class MonitoringTest {
         assertNull("ein Fehler gilt nur für diesen Abruf", connection.ups())
         unraid.answers.remove("Plugins")
         assertTrue("sagt, was fehlt", runCatching { connection.ups() }.exceptionOrNull() is ApiFailure.SignInRequired)
-        connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = server.local)
+        connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = UnencryptedConsent(server.local, 0))
         assertEquals(UpsStatus("EATON Ellipse PRO 850", UpsStatus.State.ONLINE, "OL CHRG", 97, 1830, 20, 102), connection.ups())
         unraid.web.nut = ""
         assertEquals("NUT läuft, die USV antwortet nicht", UpsStatus.State.DISCONNECTED, connection.ups()!!.state)
@@ -203,6 +203,30 @@ class MonitoringTest {
         assertEquals(2, batch.done)
         assertEquals(listOf("b"), batch.failed)
         assertTrue(batch.failure is ApiFailure.ServerError)
+    }
+
+    @Test fun updatingAllAndSingleActionsNeverOverlap() = runBlocking {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val updateAll = ServerAction.UpdateAllContainers
+        val single = ServerAction.ContainerAction("c1", "web", Kind.RESTART)
+        unraid.answers["ContainerUpdateAll"] = { gate.await(10, java.util.concurrent.TimeUnit.SECONDS); FakeUnraid.data("""{"docker":{"updateAllContainers":[]}}""") }
+        unraid.answers["ContainerRestart"] = { FakeUnraid.data("""{"docker":{"restart":{"id":"c1"}}}""") }
+        unraid.roles = """["ADMIN"]"""
+        val connection = connection()
+        connection.refreshPermissions()
+        connection.run(updateAll)
+        connection.run(single)
+        connection.run(batch("c1", "c2"))
+        assertEquals(setOf(updateAll.target), connection.running.value)
+        gate.countDown()
+        withTimeout(10_000) { connection.running.first { it.isEmpty() } }
+        assertFalse("ContainerRestart" in unraid.operations)
+        assertNull(run(single).failure)
+        assertTrue("ContainerRestart" in unraid.operations)
+        // Umgekehrt wartet „Alle aktualisieren“, bis einzelne und mehrere fertig sind.
+        assertTrue(updateAll.isBlockedBy(setOf(single.target)) && updateAll.isBlockedBy(setOf(batch("a").target)))
+        assertFalse(updateAll.isBlockedBy(setOf("vm:1", ServerAction.CheckForUpdates.target)))
+        assertFalse(single.isBlockedBy(setOf("container:c2")))
     }
 
     @Test fun aBatchStopsWhenTheKeyIsRejected() = runBlocking {

@@ -10,6 +10,7 @@ import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.failureOrNull
 import io.github.phil1998n.raidboard.domain.ApiFailure
+import io.github.phil1998n.raidboard.domain.Plan
 import io.github.phil1998n.raidboard.domain.PluginAnswer
 import io.github.phil1998n.raidboard.domain.PluginCommand
 import io.github.phil1998n.raidboard.domain.PushLevel
@@ -46,6 +47,13 @@ class PluginViewModel(private val connection: ServerConnection, private val push
     private var waiting: (() -> Unit)? = null
 
     fun run(command: PluginCommand, work: PluginWork) = start(work) { connection.web.plugin(command) }
+
+    fun save(plan: Plan) = start(PluginWork.NEW_PLAN) {
+        val answer = connection.web.plugin(PluginCommand.SavePlan(plan))
+        // Ältere Fassungen des Plugins schalten beim Speichern immer ein. Bei neueren ändert das nichts mehr.
+        if (!plan.enabled) connection.web.plugin(PluginCommand.EnablePlan(plan.id, false))
+        answer
+    }
 
     fun connectPush(level: PushLevel) = start(PluginWork.PUSH) { push?.connect(connection, level); null }
 

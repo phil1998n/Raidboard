@@ -36,6 +36,8 @@ data class PushEntry(
     val received: List<String> = emptyList(),
     /** Was schon auf dem Handy stand, gleich auf welchem Weg es kam. */
     val shown: List<Shown> = emptyList(),
+    /** Nachrichten, die Android noch nicht anzeigen durfte, so verschlüsselt, wie sie ankamen. */
+    val waiting: List<String> = emptyList(),
 ) {
     /** [mark] ist ein Hash, aus dem sich die Meldung nicht zurückgewinnen lässt. */
     @Serializable

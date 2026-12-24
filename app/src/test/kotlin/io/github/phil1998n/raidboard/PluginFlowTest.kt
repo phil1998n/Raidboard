@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.phil1998n.raidboard.data.net.FoundServer
 import io.github.phil1998n.raidboard.data.net.ServerFinder
 import io.github.phil1998n.raidboard.domain.Plan
+import io.github.phil1998n.raidboard.domain.PlanAction
 import io.github.phil1998n.raidboard.domain.Schedule
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
@@ -18,7 +19,10 @@ import io.github.phil1998n.raidboard.ui.navigation.RaidboardApp
 import io.github.phil1998n.raidboard.ui.screens.plugin.PlanActions
 import io.github.phil1998n.raidboard.ui.screens.plugin.PlansScreen
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
@@ -113,6 +117,30 @@ class PluginFlowTest {
         tap("Speichern")
         compose.waitUntil(10_000) { saved.isNotEmpty() }
         assertEquals("container-20", saved.single().target)
+    }
+
+    /** Eine abgeschaltete Aktion darf durch das Ändern nicht unbemerkt wieder laufen. */
+    @Test fun changingAPlanKeepsItSwitchedOff() {
+        val weekly = Plan("00000000000000a1", PlanAction.SHUT_DOWN, "", LocalTime.of(1, 0), setOf(DayOfWeek.MONDAY), enabled = false)
+        val over = Plan("00000000000000a2", PlanAction.STOP, "web", LocalTime.of(1, 0), date = LocalDate.of(2026, 1, 2), enabled = false)
+        val ahead = over.copy(id = "00000000000000a3", target = "db", date = LocalDate.now().plusDays(5))
+        val saved = mutableListOf<Plan>()
+        compose.setContent {
+            RaidboardTheme { PlansScreen(Schedule(ZoneId.systemDefault(), listOf(weekly, over, ahead)), listOf("web", "db"), false, null, PlanActions(saved::add, {}, { _, _ -> }, { _, _ -> }, {})) }
+        }
+        repeat(3) { index ->
+            compose.onAllNodes(hasText("Ändern") and hasClickAction())[index].performScrollTo().performClick()
+            tap("Speichern")
+            compose.waitUntil(10_000) { saved.size == index + 1 }
+            compose.waitForIdle()
+        }
+        assertEquals(mapOf(weekly.id to false, over.id to true, ahead.id to false), saved.associate { it.id to it.enabled })
+        // Ein abgeschalteter Termin, der noch kommt, lässt sich auch ohne Ändern wieder einschalten.
+        compose.onAllNodes(isToggleable()).apply {
+            get(0).assertIsEnabled()
+            get(1).assertIsNotEnabled()
+            get(2).assertIsEnabled()
+        }
     }
 
     @Test fun viewOnlyShowsPlansWithoutButtons() {

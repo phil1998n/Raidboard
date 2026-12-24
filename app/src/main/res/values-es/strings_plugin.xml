@@ -125,6 +125,7 @@
     <string name="plan_remove">Quitar</string>
     <string name="plan_remove_title">¿Quitar esta acción?</string>
     <string name="plan_sheet_text">Hacen falta al menos cinco minutos de antelación.</string>
+    <string name="plan_sheet_text_server">Reiniciar y apagar necesitan al menos quince minutos de antelación.</string>
     <string name="plan_what">Acción</string>
     <string name="plan_container">Contenedor</string>
     <string name="plan_other_container">Elegir otro</string>

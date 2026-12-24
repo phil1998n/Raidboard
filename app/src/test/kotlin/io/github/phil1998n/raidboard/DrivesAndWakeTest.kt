@@ -50,7 +50,7 @@ class DrivesAndWakeTest {
         unraid.close()
     }
 
-    private suspend fun signIn() = connection.web.signIn(web.password, remember = false, allowUnencrypted = ServerAddress(unraid.url))
+    private suspend fun signIn() = connection.web.signIn(web.password, remember = false, allowUnencrypted = UnencryptedConsent(ServerAddress(unraid.url), 0))
 
     private suspend fun run(action: ServerAction): ActionResult = coroutineScope {
         val result = async(start = CoroutineStart.UNDISPATCHED) { connection.results.first() }

@@ -170,7 +170,7 @@ fun DockerScreen(
             block("hint") { AccessHint(state.access, Area.DOCKER) }
         }
         if (chosen != null) BatchBar(
-            chosen, batchRunning || !state.access.isReady, onAction,
+            chosen, !state.access.isEnabled(ServerAction.ContainerBatch(Kind.START, emptyList())), onAction,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = LocalNavigationSpace.current + 10.dp),
         )
     }
@@ -242,7 +242,7 @@ private fun UpdatesCard(updates: List<Container>, access: Access, onAction: (Ser
         val busy = access.isRunning(action.target)
         PillButton(
             stringResource(if (busy) R.string.updates_running else if (single != null) R.string.update_now else R.string.update_all),
-            { onAction(action) }, icon = R.drawable.ic_download_simple, colors = Pills.dark, enabled = access.isReady, busy = busy,
+            { onAction(action) }, icon = R.drawable.ic_download_simple, colors = Pills.dark, enabled = busy || access.isEnabled(action), busy = busy,
         )
     }
 }
@@ -353,7 +353,7 @@ fun ContainerScreen(state: ContainerUiState, name: String, actions: ContainerAct
 private fun ContainerDetails(container: Container, state: ContainerUiState, actions: ContainerActions) = Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
     val update = ServerAction.ContainerAction(container.id, container.name, Kind.UPDATE)
     val canControl = state.access.canControl(Area.DOCKER)
-    val busy = !state.access.isEnabled(update.target)
+    val busy = !state.access.isEnabled(update)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(container.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)

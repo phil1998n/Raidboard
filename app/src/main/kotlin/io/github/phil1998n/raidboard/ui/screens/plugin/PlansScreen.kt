@@ -136,8 +136,7 @@ fun PlansScreen(schedule: Schedule?, containers: List<String>, viewOnly: Boolean
 @Composable
 private fun PlanCard(plan: Plan, zone: ZoneId, viewOnly: Boolean, busy: PluginWork?, actions: PlanActions, onEdit: () -> Unit, onRemove: () -> Unit) = RaidCard(gap = 14.dp) {
     val free = !viewOnly && busy == null
-    // Ein abgelaufener einmaliger Termin lässt sich nur mit einem neuen Tag wieder einschalten.
-    val over = plan.date != null && !plan.enabled
+    val over = plan.isOver(zone, Instant.now())
     SwitchRow(planTitle(plan), repeatText(plan, zone), plan.enabled, free && !over, { actions.onEnable(plan, it) })
     if (plan.next != null) Muted(
         stringResource(if (plan.skipped) R.string.plan_skipped else R.string.plan_next, momentText(plan.next, zone)),
@@ -201,7 +200,7 @@ private fun PlanSheet(old: Plan?, zone: ZoneId, containers: List<String>, onSave
     var date by remember { mutableStateOf(old?.date?.takeIf { it >= today } ?: today) }
     val time = rememberTimePickerState(old?.time?.hour ?: 4, old?.time?.minute ?: 0)
 
-    SheetTitle(stringResource(if (old == null) R.string.plan_add else R.string.plan_edit), stringResource(R.string.plan_sheet_text))
+    SheetTitle(stringResource(if (old == null) R.string.plan_add else R.string.plan_edit), stringResource(if (action.concernsServer) R.string.plan_sheet_text_server else R.string.plan_sheet_text))
     Choices(R.string.plan_what) { PlanAction.entries.forEach { ChoiceChip(stringResource(it.label), it == action) { action = it } } }
     val known = (containers + listOfNotNull(target.takeIf(String::isNotEmpty))).distinct().sortedBy(String::lowercase)
     when {
@@ -240,6 +239,8 @@ private fun PlanSheet(old: Plan?, zone: ZoneId, containers: List<String>, onSave
         val plan = Plan(
             old?.id ?: newPlanId(), action, if (action.concernsServer) "" else target, LocalTime.of(time.hour, time.minute),
             if (once) emptySet() else days, date.takeIf { once },
+            // Abgeschaltet bleibt abgeschaltet. Nur wer einem abgelaufenen Termin einen neuen Tag gibt, will ihn wieder haben.
+            enabled = old == null || old.enabled || old.isOver(zone, Instant.now()),
         )
         close { onDismiss(); onSave(plan) }
     }

@@ -131,6 +131,9 @@ data class Plan(
     val skipped: Boolean = false,
     val last: Outcome? = null,
 ) {
+    /** Ein einmaliger Termin, dessen Zeit vorbei ist. Er lässt sich nur mit einem neuen Tag wieder einschalten. */
+    fun isOver(zone: ZoneId, now: Instant): Boolean = date != null && !enabled && !date.atTime(time).atZone(zone).toInstant().isAfter(now)
+
     data class Outcome(val time: Instant, val result: Result, val reason: String?)
     enum class Result { DONE, SKIPPED, FAILED }
 
@@ -163,7 +166,9 @@ sealed interface PluginCommand {
     class Unregister(val client: String) : PluginCommand
     data class Switch(val feature: PluginFeature, val on: Boolean) : PluginCommand
     data class SavePlan(val plan: Plan) : PluginCommand
-    data class SkipPlan(val id: String, val skip: Boolean) : PluginCommand
+
+    /** [next] ist der Termin, der dabei zu sehen war. Ist inzwischen ein anderer dran, lehnt das Plugin ab. */
+    data class SkipPlan(val id: String, val skip: Boolean, val next: Instant?) : PluginCommand
     data class EnablePlan(val id: String, val enabled: Boolean) : PluginCommand
     data class RemovePlan(val id: String) : PluginCommand
 }

@@ -4,6 +4,7 @@
 
 package io.github.phil1998n.raidboard
 
+import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.net.foundServer
@@ -13,6 +14,7 @@ import io.github.phil1998n.raidboard.data.plugin.parsePluginStatus
 import io.github.phil1998n.raidboard.data.plugin.toForm
 import io.github.phil1998n.raidboard.domain.*
 import io.github.phil1998n.raidboard.ui.screens.plugin.rangeOf
+import io.github.phil1998n.raidboard.ui.state.PluginViewModel
 import java.net.InetAddress
 import java.time.DayOfWeek
 import java.time.Instant
@@ -22,12 +24,16 @@ import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 /** Das freiwillige Plugin: was die App daraus liest, was sie ihm schickt, und dass ohne Plugin alles beim Alten bleibt. */
 @RunWith(AndroidJUnit4::class)
@@ -44,7 +50,7 @@ class PluginTest {
         unraid.close()
     }
 
-    private suspend fun signIn() = connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = ServerAddress(unraid.url))
+    private suspend fun signIn() = connection.web.signIn(unraid.web.password, remember = false, allowUnencrypted = UnencryptedConsent(ServerAddress(unraid.url), 0))
 
     private fun install(time: Long = Instant.now().epochSecond, answer: String = """{"ok":true}""") {
         unraid.web.plugin = { answer }
@@ -110,14 +116,41 @@ class PluginTest {
     @Test fun changesUseTheFieldsOfThePlugin() {
         val plan = Plan("00000000000000a1", PlanAction.RESTART, "web", LocalTime.of(4, 5), setOf(DayOfWeek.SUNDAY, DayOfWeek.MONDAY))
         assertEquals(
-            mapOf("action" to "plan_save", "id" to "00000000000000a1", "job" to "container_restart", "target" to "web", "time" to "04:05", "days" to "1,7"),
+            mapOf("action" to "plan_save", "id" to "00000000000000a1", "job" to "container_restart", "target" to "web", "time" to "04:05", "enabled" to "1", "days" to "1,7"),
             PluginCommand.SavePlan(plan).toForm(),
         )
         val once = plan.copy(action = PlanAction.SHUT_DOWN, target = "", days = emptySet(), date = LocalDate.of(2027, 1, 2))
         assertEquals("2027-01-02" to null, PluginCommand.SavePlan(once).toForm().let { it["date"] to it["days"] })
+        assertEquals("0", PluginCommand.SavePlan(plan.copy(enabled = false)).toForm()["enabled"])
+        assertEquals(
+            mapOf("action" to "plan_skip", "id" to plan.id, "value" to "1", "next" to "1798428600"),
+            PluginCommand.SkipPlan(plan.id, true, Instant.ofEpochSecond(1798428600)).toForm(),
+        )
         assertEquals(mapOf("action" to "setting", "name" to "history", "value" to "0"), PluginCommand.Switch(PluginFeature.HISTORY, false).toForm())
         assertEquals("busy", assertThrows(ApiFailure.PluginRefused::class.java) { parsePluginAnswer("""{"ok":false,"error":"busy"}""") }.reason)
         assertThrows(ApiFailure.NotApplied::class.java) { parsePluginAnswer("<html>") }
+    }
+
+    @Test fun anOlderPluginAlsoKeepsAPlanSwitchedOff() = runBlocking {
+        install()
+        signIn()
+        val plan = Plan("00000000000000a1", PlanAction.SHUT_DOWN, "", LocalTime.of(4, 5), setOf(DayOfWeek.SUNDAY), enabled = false)
+        val changes = PluginViewModel(connection, null) {}
+        changes.save(plan)
+        shadowOf(Looper.getMainLooper()).idle()
+        val result = async(Dispatchers.Default) { changes.results.first() }
+        while (!result.isCompleted) { shadowOf(Looper.getMainLooper()).idle(); delay(10) }
+        assertNull(result.await().failure)
+        assertEquals(listOf("plan_save" to null, "plan_enable" to "0"), unraid.web.changes.map { it.second["action"] to it.second["value"] })
+    }
+
+    @Test fun aSingleDateIsOverOnlyAfterItsTime() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val plan = Plan("00000000000000a1", PlanAction.STOP, "web", LocalTime.of(4, 0), date = LocalDate.of(2027, 1, 2), enabled = false)
+        assertFalse(plan.isOver(zone, Instant.parse("2027-01-02T02:59:00Z")))
+        assertTrue(plan.isOver(zone, Instant.parse("2027-01-02T03:00:00Z")))
+        assertFalse(plan.copy(enabled = true).isOver(zone, Instant.parse("2027-01-03T03:00:00Z")))
+        assertFalse(plan.copy(date = null, days = setOf(DayOfWeek.MONDAY)).isOver(zone, Instant.parse("2027-01-03T03:00:00Z")))
     }
 
     @Test fun withoutThePluginNothingElseIsAsked() = runBlocking {

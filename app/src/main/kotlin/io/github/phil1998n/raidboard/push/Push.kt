@@ -113,7 +113,7 @@ class Push(
             id,
             PushEntry(
                 token, deviceOf(secrets.client), serverKey, level, endpoint, secrets.seal(cipher), registered = false,
-                received = old?.received.orEmpty(), shown = old?.shown.orEmpty(),
+                received = old?.received.orEmpty(), shown = old?.shown.orEmpty(), waiting = usable?.waiting.orEmpty(),
             ),
         )
         try {
@@ -126,6 +126,8 @@ class Push(
             throw e
         }
         store.change(id, token) { it.copy(registered = true) }
+        // Vielleicht hat gerade erst jemand Benachrichtigungen erlaubt.
+        showWaiting()
     }
 
     /** Wirkt sofort und auch ohne Verbindung zum Server. Der vergisst das Handy gleich mit, wenn das ohne neue Anmeldung geht. */
@@ -171,14 +173,34 @@ class Push(
 
     internal suspend fun received(token: String, encrypted: ByteArray) = receiving.withLock {
         val (id, entry) = entryOf(token) ?: return@withLock
-        val keys = entry.open(cipher)?.keys ?: return@withLock
-        val message = decryptPush(encrypted, keys)?.let(::parsePushMessage) ?: return@withLock
+        val message = entry.read(encrypted) ?: return@withLock
+        if (notifier.allowed) return@withLock show(id, message)
+        // Nicht gezeigt heißt nicht erledigt. Sie wartet verschlüsselt, bis Android Benachrichtigungen wieder zulässt.
+        if (message.isTest || message.id in entry.received || entry.waitingMessages().any { it.id == message.id }) return@withLock
+        store.change(id, token) { it.copy(waiting = (it.waiting + Base64.getEncoder().encodeToString(encrypted)).takeLast(MOST_WAITING)) }
+    }
+
+    /** Zeigt nach, was ankam, als Android keine Benachrichtigungen zuließ. */
+    suspend fun showWaiting() = receiving.withLock {
+        if (!notifier.allowed) return@withLock
+        store.read().servers.filterValues { it.waiting.isNotEmpty() }.forEach { (id, entry) ->
+            entry.waitingMessages().forEach { show(id, it) }
+            store.change(id, entry.token) { it.copy(waiting = it.waiting - entry.waiting.toSet()) }
+        }
+    }
+
+    private fun PushEntry.read(encrypted: ByteArray): PushMessage? = open(cipher)?.keys?.let { decryptPush(encrypted, it) }?.let(::parsePushMessage)
+
+    private fun PushEntry.waitingMessages() = waiting.mapNotNull { read(Base64.getDecoder().decode(it)) }
+
+    private suspend fun show(id: String, message: PushMessage) {
+        val entry = store.read().servers[id] ?: return
         val app = app()
-        val server = app.servers.firstOrNull { it.id == id } ?: return@withLock
+        val server = app.servers.firstOrNull { it.id == id } ?: return
         val time = message.time.toEpochMilli()
-        if (message.id in entry.received || !message.isTest && entry.wasShown(message.mark, message.full, time)) return@withLock
+        if (message.id in entry.received || !message.isTest && entry.wasShown(message.mark, message.full, time)) return
         notifier.show(server, message, app.lockEnabled)
-        store.change(id, token) { it.remember(message.mark, time, message.id, message.full) }
+        store.change(id, entry.token) { it.remember(message.mark, time, message.id, message.full) }
     }
 
     private suspend fun entryOf(token: String) = store.read().servers.entries.firstOrNull { it.value.token == token }?.toPair()
@@ -206,6 +228,9 @@ class Push(
     internal suspend fun acknowledge(received: Bundle) = (provider as? GooglePush)?.acknowledge(received)
 
     companion object {
+        /** So viele Nachrichten warten je Server höchstens, die neuesten zählen. */
+        private const val MOST_WAITING = 20
+
         fun deviceOf(client: String) = hash("raidboard-device:$client").take(16)
 
         private fun random(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(24).also(SecureRandom()::nextBytes))

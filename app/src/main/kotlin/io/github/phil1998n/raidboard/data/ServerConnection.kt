@@ -75,7 +75,7 @@ class ServerConnection(
     private val demoPlugin = DemoPlugin()
 
     /** Verwaltung über die Weboberfläche, mit eigener Anmeldung als root. */
-    val web: WebAdmin = if (api is GraphQlUnraidApi) WebSession(api::http, passwords, isViewOnly) else DemoWebAdmin(demoPlugin, isViewOnly)
+    val web: WebAdmin = if (api is GraphQlUnraidApi) WebSession(api::http, passwords, isViewOnly, connectTo = api::httpAt) else DemoWebAdmin(demoPlugin, isViewOnly)
 
     private val permissionState = MutableStateFlow<Permissions?>(null)
     private val runningTargets = MutableStateFlow<Set<String>>(emptySet())
@@ -226,9 +226,10 @@ class ServerConnection(
         }
     }
 
-    /** Startet eine Aktion unabhängig vom sichtbaren Bildschirm. Läuft das Ziel schon, passiert nichts. */
+    /** Startet eine Aktion unabhängig vom sichtbaren Bildschirm. Ist das Ziel schon beschäftigt, passiert nichts. */
     fun run(action: ServerAction) {
-        if (action.target in runningTargets.getAndUpdate { it + action.target }) return
+        val before = runningTargets.getAndUpdate { if (action.isBlockedBy(it)) it else it + action.target }
+        if (action.isBlockedBy(before)) return
         scope.launch {
             var updates: Int? = null
             var batch: BatchOutcome? = null

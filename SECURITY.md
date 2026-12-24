@@ -23,7 +23,10 @@ If you managed the server with the app, also do this on the server:
 - Managing shares, settings, power, mover, disk standby and SMART values needs the root password, because the API does not offer these functions. Root can
   do everything on the server. "View only" in the settings turns these areas off.
 - Over `http`, the root password and the sign-in cookie can be read on the network. The app asks before each such
-  sign-in and never remembers the password in that case. SSH is always encrypted.
+  sign-in and never remembers the password in that case. Such a sign-in ends when the phone changes to another network.
+  SSH is always encrypted.
+- Signing out ends the session at every address of the server that can be reached at that moment. A session at another
+  address expires by itself.
 - The first SSH connection shows the host key fingerprint. Compare it, otherwise a device in between could obtain the
   password. A changed host key is never accepted silently.
 - The SSH key of the phone cannot be copied from it, but the app can use it without asking again. Turn on the app lock.

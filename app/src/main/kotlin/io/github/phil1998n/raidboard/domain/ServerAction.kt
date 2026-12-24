@@ -45,6 +45,12 @@ sealed interface ServerAction {
     /** Aktionen, die Dienste unterbrechen oder Daten gefährden können, brauchen eine Rückfrage. */
     val needsConfirmation: Boolean
 
+    /**
+     * Ob eine der laufenden Aktionen dieser in die Quere käme. „Alle aktualisieren“ hält Container an und legt sie neu an,
+     * daneben darf niemand einzelne anfassen, und umgekehrt.
+     */
+    fun isBlockedBy(running: Set<String>): Boolean = target in running
+
     sealed interface ArrayAction : ServerAction {
         override val area get() = Area.ARRAY
         override val target get() = "array"
@@ -95,15 +101,17 @@ sealed interface ServerAction {
         enum class Kind { START, STOP, RESTART, PAUSE, RESUME, UPDATE }
 
         override val area get() = Area.DOCKER
-        override val target get() = "container:$id"
+        override val target get() = CONTAINER + id
         override val needsConfirmation get() = kind == Kind.STOP || kind == Kind.RESTART || kind == Kind.UPDATE
+        override fun isBlockedBy(running: Set<String>) = target in running || UpdateAllContainers.target in running
     }
 
     /** Dieselbe Aktion für mehrere Container, nacheinander. */
     data class ContainerBatch(val kind: ContainerAction.Kind, val containers: List<ContainerAction>) : ServerAction {
         override val area get() = Area.DOCKER
-        override val target get() = "container-batch"
+        override val target get() = CONTAINER_BATCH
         override val needsConfirmation get() = containers.any { it.needsConfirmation }
+        override fun isBlockedBy(running: Set<String>) = target in running || UpdateAllContainers.target in running
 
         companion object {
             /** Nimmt nur, wofür die Aktion gerade Sinn ergibt. */
@@ -133,6 +141,7 @@ sealed interface ServerAction {
         override val area = Area.DOCKER
         override val target = "containers"
         override val needsConfirmation = true
+        override fun isBlockedBy(running: Set<String>) = running.any { it == target || it == CONTAINER_BATCH || it.startsWith(CONTAINER) }
     }
 
     data class VmAction(val id: String, val name: String, val kind: Kind) : ServerAction {
@@ -155,3 +164,6 @@ sealed interface ServerAction {
         override val needsConfirmation = true
     }
 }
+
+private const val CONTAINER = "container:"
+private const val CONTAINER_BATCH = "container-batch"

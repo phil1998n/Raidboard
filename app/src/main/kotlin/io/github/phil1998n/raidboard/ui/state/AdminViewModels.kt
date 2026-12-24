@@ -138,12 +138,12 @@ internal fun ShareSettings.withDefaultFloor(storage: StorageStatus): ShareSettin
 sealed interface WebUiState {
     data object Loading : WebUiState
     /** Jede neue Anmeldung ergibt ein neues Objekt, die Seite lädt dann erneut. */
-    class Ready(val session: BrowserSession, val networkGeneration: Int) : WebUiState
+    class Ready(val session: BrowserSession) : WebUiState
     data class Failed(val failure: ApiFailure) : WebUiState
 }
 
 /** Sitzung der eingebetteten Weboberfläche. */
-class WebUiViewModel(private val connection: ServerConnection, private val networkGeneration: () -> Int) : ViewModel() {
+class WebUiViewModel(private val connection: ServerConnection) : ViewModel() {
     val serverName = connection.server.name
     private val stateFlow = MutableStateFlow<WebUiState>(WebUiState.Loading)
     val state: StateFlow<WebUiState> = stateFlow.asStateFlow()
@@ -156,9 +156,8 @@ class WebUiViewModel(private val connection: ServerConnection, private val netwo
     fun load() {
         stateFlow.value = WebUiState.Loading
         viewModelScope.launch {
-            val network = networkGeneration()
             val result = attempt { connection.web.browserSession() }
-            stateFlow.value = result.fold({ WebUiState.Ready(it, network) }, { WebUiState.Failed(result.failureOrNull() ?: ApiFailure.NotUnraid()) })
+            stateFlow.value = result.fold({ WebUiState.Ready(it) }, { WebUiState.Failed(result.failureOrNull() ?: ApiFailure.NotUnraid()) })
         }
     }
 

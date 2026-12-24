@@ -125,6 +125,7 @@
     <string name="plan_remove">Entfernen</string>
     <string name="plan_remove_title">Diese Aktion entfernen?</string>
     <string name="plan_sheet_text">Bis zum Termin müssen mindestens fünf Minuten bleiben.</string>
+    <string name="plan_sheet_text_server">Vor einem Neustart oder Herunterfahren müssen mindestens fünfzehn Minuten bleiben.</string>
     <string name="plan_what">Aktion</string>
     <string name="plan_container">Container</string>
     <string name="plan_other_container">Anderen wählen</string>
