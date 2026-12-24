@@ -199,6 +199,16 @@ class GraphQlUnraidApi(
         emptyList()
     }
 
+    override suspend fun lastLogLine(file: String): String? = try {
+        query(LastLogLineQuery(file)).logFile.content.trim().lines().last().ifEmpty { null }
+    } catch (_: ApiFailure.ServerError) {
+        null // So meldet die API auch eine fehlende Datei.
+    } catch (_: ApiFailure.MissingPermission) {
+        null
+    } catch (_: ApiFailure.Unsupported) {
+        null
+    }
+
     override suspend fun alerts() = query(AlertsQuery(NOTIFICATION_LIMIT)).toDomain()
 
     override suspend fun shares() = query(SharesQuery()).toDomain()
@@ -380,7 +390,7 @@ class GraphQlUnraidApi(
     private fun ServerAction.toMutation(): Mutation<*> = when (this) {
         is ServerAction.StartArray -> password?.let(::StartEncryptedArrayMutation) ?: SetArrayStateMutation(ArrayStateInputState.START)
         ServerAction.StopArray -> SetArrayStateMutation(ArrayStateInputState.STOP)
-        is ServerAction.PowerAction, is ServerAction.ContainerBatch -> throw ApiFailure.Unsupported()
+        is ServerAction.PowerAction, is ServerAction.ContainerBatch, ServerAction.StartMover, is ServerAction.SpinDisk, is ServerAction.SpinAllDisks -> throw ApiFailure.Unsupported()
         is ServerAction.StartParityCheck -> ParityStartMutation(correct)
         ServerAction.PauseParityCheck -> ParityPauseMutation()
         ServerAction.ResumeParityCheck -> ParityResumeMutation()

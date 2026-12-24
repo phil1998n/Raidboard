@@ -25,6 +25,12 @@ interface UnraidApi {
     suspend fun ups(): UpsStatus?
     /** Dateinamen der installierten Unraid-Plugins, etwa `nut-dw.plg`. Leer, wenn der Server das nicht verrät. */
     suspend fun plugins(): List<String>
+
+    /**
+     * Letzte Zeile einer Datei aus `/var/log`. Darüber stellt das Raidboard-Plugin seinen Stand bereit.
+     * `null`, wenn es die Datei nicht gibt oder der Schlüssel sie nicht lesen darf.
+     */
+    suspend fun lastLogLine(file: String): String?
     suspend fun shares(): List<Share>
     suspend fun containers(): List<Container>
     suspend fun containerLogs(id: String, lines: Int): List<LogLine>
