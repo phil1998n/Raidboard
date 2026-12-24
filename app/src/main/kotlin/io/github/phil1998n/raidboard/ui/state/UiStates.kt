@@ -18,7 +18,7 @@ data class Access(
 ) {
     enum class Hint { VIEW_ONLY, NO_PERMISSION, PERMISSIONS_UNKNOWN }
 
-    fun canControl(area: Area): Boolean = !viewOnly && (area.needsRoot || permissions.data?.canUpdate?.contains(area) == true)
+    fun canControl(area: Area): Boolean = !viewOnly && (area == Area.POWER || permissions.data?.canUpdate?.contains(area) == true)
     /** Alte Werte dürfen zu sehen sein, aber nichts auslösen. Die Knöpfe bleiben dann stehen und sind nur gesperrt. */
     val isReady: Boolean get() = basisConfirmed && !permissions.outdated
     fun isEnabled(target: String): Boolean = isReady && !isRunning(target)
@@ -50,13 +50,7 @@ data class OverviewUiState(
     val network: Section<List<NetworkInterface>> = Section(),
     /** Daten `null` heißt: keine USV. */
     val ups: Section<UpsStatus?> = Section(),
-    val wake: WakeState = WakeState.UNAVAILABLE,
-    /** Nur ein aktueller Stand, sonst `null`. */
-    val plugin: PluginStatus? = null,
 )
-
-/** Ob sich ein ausgeschalteter Server vom Handy aus wecken lässt. */
-enum class WakeState { UNAVAILABLE, READY, SENDING, WAITING, NO_HOME_NETWORK, NO_ANSWER }
 
 /** Kurzfassung eines Servers, damit man auf der Übersicht zwischen allen blättern kann. */
 data class ServerSummary(
@@ -71,15 +65,7 @@ data class StorageUiState(
     val storage: Section<StorageStatus> = Section(),
     val shares: Section<List<Share>> = Section(),
     val access: Access = Access(),
-    /** Ohne eingerichteten Verwaltungszugang führt jede Laufwerks-Aktion erst zur Anmeldung. */
-    val rootReady: Boolean = false,
-    /** Daten `null` heißt: Der Server verrät es nicht. */
-    val moverRunning: Section<Boolean?> = Section(),
-    val plugin: PluginStatus? = null,
-) {
-    /** Das Plugin hat die Werte auch ohne Anmeldung, und selbst dann, wenn die Platte schläft. */
-    fun hasKeptSmart(disk: Disk) = plugin?.smartOf(disk.name) != null
-}
+)
 
 data class DockerUiState(
     val containers: Section<List<Container>> = Section(),

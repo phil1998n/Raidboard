@@ -10,7 +10,7 @@
     <string name="server_restart_text">No podrás acceder a %1$s hasta que vuelva a arrancar.</string>
     <string name="slide_to_restart">Desliza para reiniciar</string>
     <string name="confirm_server_shut_down">¿Apagar el servidor?</string>
-    <string name="server_shut_down_text">%1$s se queda apagado. Raidboard solo puede volver a encenderlo en la red de casa y si admite Wake-on-LAN.</string>
+    <string name="server_shut_down_text">%1$s se queda apagado. Esta app no puede volver a encenderlo.</string>
     <string name="slide_to_shut_down">Desliza para apagar</string>
     <string name="temperature_gpu">Gráfica</string>
     <string name="temperature_board">Placa base</string>

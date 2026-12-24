@@ -9,16 +9,11 @@ import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerUrl
 import io.github.phil1998n.raidboard.data.net.failureForStatus
 import io.github.phil1998n.raidboard.data.net.toFailure
-import io.github.phil1998n.raidboard.data.plugin.parsePluginAnswer
-import io.github.phil1998n.raidboard.data.plugin.toForm
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.BrowserSession
 import io.github.phil1998n.raidboard.domain.ContainerStats
-import io.github.phil1998n.raidboard.domain.PluginAnswer
-import io.github.phil1998n.raidboard.domain.PluginCommand
 import io.github.phil1998n.raidboard.domain.ShareExport
 import io.github.phil1998n.raidboard.domain.ShareSettings
-import io.github.phil1998n.raidboard.domain.SmartReport
 import io.github.phil1998n.raidboard.domain.UnencryptedConsent
 import io.github.phil1998n.raidboard.domain.UpsStatus
 import io.github.phil1998n.raidboard.domain.WebAdmin
@@ -210,42 +205,7 @@ class WebSession(
     override suspend fun reboot() = power("reboot")
     override suspend fun shutDown() = power("shutdown")
 
-    override suspend fun checkForUpdates() {
-        post("/plugins/dynamix.docker.manager/include/DockerUpdate.php", emptyMap())
-    }
-
-    override suspend fun moverRunning(): Boolean? {
-        requireControl()
-        val http = signedInHttp()
-        val page = get(http, "${http.address.url}/Settings/MoverSettings".toHttpUrl())
-        return withContext(Dispatchers.Default) { parseMoverRunning(page) }
-    }
-
-    override suspend fun startMover() {
-        if (moverRunning() != false) throw ApiFailure.MoverUnavailable()
-        post("/update.htm", mapOf("cmdStartMover" to "Move"))
-    }
-
-    override suspend fun spin(disk: String?, up: Boolean) {
-        val action = if (up) "up" else "down"
-        // So ruft es die Hauptseite auf. Ohne Namen steht die Richtung im Feld für das Gerät.
-        post(
-            "/webGui/include/ToggleState.php",
-            if (disk == null) mapOf("device" to action) else mapOf("device" to "Device", "name" to disk, "action" to action),
-        )
-    }
-
-    override suspend fun smart(disk: String, device: String): SmartReport {
-        suspend fun table(command: String) = post(
-            "/webGui/include/SmartInfo.php", mapOf("cmd" to command, "port" to device, "name" to disk), isAction = false,
-        )
-        val attributes = table("attributes")
-        val report = withContext(Dispatchers.Default) { parseSmart(attributes, "") }
-        // Nur die Frage nach den Werten lässt schlafende Platten sicher in Ruhe. Die nach dem Modell stellt Unraid auch dann.
-        if (report.attributes.isEmpty()) return report
-        val identity = table("identify")
-        return withContext(Dispatchers.Default) { parseSmart(attributes, identity) }
-    }
+    override suspend fun checkForUpdates() = post("/plugins/dynamix.docker.manager/include/DockerUpdate.php", emptyMap())
 
     override suspend fun nutUps(): UpsStatus? {
         requireControl()
@@ -295,32 +255,16 @@ class WebSession(
     }
 
     /** Schickt eine Änderung genau einmal. Der Schutzschlüssel wird vorher frisch gelesen und prüft zugleich die Sitzung. */
-    private suspend fun post(path: String, fields: Map<String, String>, isAction: Boolean = true): String {
-        val page = submit(path, isAction) { fields }
-        if (page.status != 200) throw failureForStatus(page.status) ?: ApiFailure.ServerError("HTTP ${page.status}")
-        return page.body
-    }
-
-    private suspend fun submit(path: String, isAction: Boolean, fields: (token: String) -> Map<String, String>): Page {
+    private suspend fun post(path: String, fields: Map<String, String>) {
         requireControl()
         val http = signedInHttp()
         val token = token(http)
-        val form = FormBody.Builder().apply { fields(token).forEach { (key, value) -> add(key, value) } }.add("csrf_token", token).build()
-        return http.send(
+        val form = FormBody.Builder().apply { fields.forEach { (key, value) -> add(key, value) } }.add("csrf_token", token).build()
+        val page = http.send(
             Request.Builder().url("${http.address.url}$path").header("Cookie", cookieFor(http).orEmpty()).post(form).build(),
-            isAction,
+            isAction = true,
         )
-    }
-
-    override suspend fun plugin(command: PluginCommand): PluginAnswer {
-        // Das Plugin prüft den Schutzschlüssel selbst noch einmal, Unraid reicht ihm sein eigenes Feld nicht weiter.
-        val page = submit("/plugins/raidboard/include/action.php", isAction = true) { token -> command.toForm() + ("raidboard_token" to token) }
-        return when (page.status) {
-            200, 400, 403, 500, 503 -> parsePluginAnswer(page.body)
-            404 -> throw ApiFailure.PluginRefused("missing")
-            in 300..399 -> throw ApiFailure.SignInRequired()
-            else -> throw failureForStatus(page.status) ?: ApiFailure.ServerError("HTTP ${page.status}")
-        }
+        if (page.status != 200) throw failureForStatus(page.status) ?: ApiFailure.ServerError("HTTP ${page.status}")
     }
 
     private fun requireControl() {

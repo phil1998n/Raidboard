@@ -26,8 +26,6 @@ class WatchActions(
     val onTest: () -> Unit,
     /** `null` ohne echten Server. */
     val onUnraidSettings: (() -> Unit)?,
-    /** Mit dem Raidboard-Plugin auf dem Server kommen Meldungen sofort. */
-    val onPlugin: (() -> Unit)? = null,
     val onBack: () -> Unit,
 )
 
@@ -56,13 +54,7 @@ fun WatchScreen(servers: List<Server>, data: WatchData, allowed: Boolean, action
     block("test") {
         SoftButton(stringResource(R.string.watch_test), actions.onTest, Modifier.fillMaxWidth(), R.drawable.ic_bell)
     }
-    if (actions.onPlugin != null) block("plugin") {
-        RaidCard {
-            Text(stringResource(R.string.watch_faster), style = MaterialTheme.typography.titleMedium)
-            Muted(stringResource(R.string.watch_faster_plugin))
-            SoftButton(stringResource(R.string.push), actions.onPlugin, Modifier.fillMaxWidth(), R.drawable.ic_puzzle_piece)
-        }
-    } else if (actions.onUnraidSettings != null) block("faster") {
+    if (actions.onUnraidSettings != null) block("faster") {
         RaidCard {
             Text(stringResource(R.string.watch_faster), style = MaterialTheme.typography.titleMedium)
             Muted(stringResource(R.string.watch_faster_text))

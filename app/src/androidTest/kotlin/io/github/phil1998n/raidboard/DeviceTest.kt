@@ -40,23 +40,17 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.WebViewFeature
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.auth.AuthorizationFlow
-import io.github.phil1998n.raidboard.data.net.LocalWaker
 import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.net.sha256
 import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
-import io.github.phil1998n.raidboard.data.ssh.LogBuffer
-import io.github.phil1998n.raidboard.data.ssh.LogEntry
 import io.github.phil1998n.raidboard.data.ssh.SshAccess
 import io.github.phil1998n.raidboard.data.ssh.SshSettingsStore
 import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.store.KeystoreCipher
-import io.github.phil1998n.raidboard.data.web.parseMoverRunning
-import io.github.phil1998n.raidboard.data.web.parseSmart
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.ArrayState
 import io.github.phil1998n.raidboard.domain.BrowserSession
-import io.github.phil1998n.raidboard.domain.MacAddress
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.ServerAddress
@@ -291,30 +285,6 @@ class DeviceTest {
         } finally {
             runBlocking { container.store.activate(null) }
         }
-    }
-
-    /** Die Textmuster laufen auf Android in einer anderen Bibliothek als im lokalen Test. */
-    @Test fun readsLogsAndSmartValuesOnAndroid() {
-        val lines = LogBuffer().apply {
-            "2026-12-23T21:40:00Z \u001B[31m[ERR] rot\u001B[0m\nlevel=warn x\n0 errors\n".toByteArray().let { add(it, it.size) }
-        }.snapshot()
-        assertEquals(listOf("[ERR] rot", "level=warn x", "0 errors"), lines.map { it.text })
-        assertEquals(listOf(LogEntry.Level.ERROR, LogEntry.Level.WARNING, LogEntry.Level.NORMAL), lines.map { it.level })
-        val report = parseSmart("<tr class='warn'><td>-</td><td>Temperature</td><td colspan='8'>70 Celsius</td></tr>", "")
-        assertEquals("70 Celsius", report.attributes.single().raw)
-        assertEquals(true, parseMoverRunning("<input type=\"submit\" name=\"cmdStartMover\" value=\"Move\" disabled>"))
-        assertEquals("1c:2d:3e:4f:5a:6b", MacAddress.parse("1C-2D-3E-4F-5A-6B").toString())
-    }
-
-    @Test fun sendsTheWakeSignalOnlyIntoTheLocalNetwork() {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        @Suppress("DEPRECATION")
-        val local = connectivity.allNetworks.any {
-            val found = connectivity.getNetworkCapabilities(it) ?: return@any false
-            found.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || found.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-        }
-        val sent = runBlocking(Dispatchers.Main) { LocalWaker(connectivity).wake(listOf(MacAddress.parse("1c:2d:3e:4f:5a:6b")!!)) }
-        assertEquals(local, sent)
     }
 
     @Test fun showsTheWebInterfaceWithTheConfirmedCertificateOnly() = FakeUnraid().use { unraid ->

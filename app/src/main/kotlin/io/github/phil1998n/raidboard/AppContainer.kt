@@ -7,17 +7,12 @@ package io.github.phil1998n.raidboard
 import android.app.Application
 import android.content.res.Configuration
 import android.net.ConnectivityManager
-import android.net.nsd.NsdManager
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.phil1998n.raidboard.data.ServerConnection
-import io.github.phil1998n.raidboard.data.net.LocalWaker
 import io.github.phil1998n.raidboard.data.net.NetworkGeneration
-import io.github.phil1998n.raidboard.data.net.NetworkServerFinder
-import io.github.phil1998n.raidboard.data.net.ServerFinder
 import io.github.phil1998n.raidboard.data.net.ServerProbe
-import io.github.phil1998n.raidboard.data.net.Waker
 import io.github.phil1998n.raidboard.data.ssh.DemoTerminalAccess
 import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
 import io.github.phil1998n.raidboard.data.ssh.SshAccess
@@ -27,8 +22,6 @@ import io.github.phil1998n.raidboard.data.store.KeystoreCipher
 import io.github.phil1998n.raidboard.data.store.LastSeen
 import io.github.phil1998n.raidboard.data.store.SecretCipher
 import io.github.phil1998n.raidboard.domain.Server
-import io.github.phil1998n.raidboard.push.Push
-import io.github.phil1998n.raidboard.push.PushStore
 import io.github.phil1998n.raidboard.watch.WatchStore
 import io.github.phil1998n.raidboard.watch.Watcher
 import io.github.phil1998n.raidboard.widget.WidgetStore
@@ -42,7 +35,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,12 +53,6 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
     val store = AppStore(File(directory, "servers.json"), cipher)
     val lastSeen = LastSeen(File(directory, "last-seen"), cipher)
     val probe = ServerProbe()
-    /** Ohne Android gibt es kein Netz, in das ein Paket gehen könnte. */
-    var waker = Waker { false }
-    /** Sofortmeldungen gibt es nur mit Android. */
-    var push: Push? = null
-    /** Sucht Server im Heimnetz, die sich über das Plugin bemerkbar machen. */
-    var finder: ServerFinder = ServerFinder { flowOf(emptyList()) }
     val connection: StateFlow<ServerConnection?> = current.asStateFlow()
 
     init {
@@ -134,30 +120,17 @@ class RaidboardApplication : Application() {
         private set
     lateinit var watcher: Watcher
         private set
-    lateinit var push: Push
-        private set
 
     override fun onCreate() {
         super.onCreate()
         deleteWebViewData(dataDir, cacheDir)
-        val cipher = KeystoreCipher()
-        container = AppContainer(noBackupFilesDir, cipher)
-        val connectivity = getSystemService(ConnectivityManager::class.java)
-        container.watchNetwork(connectivity)
-        container.waker = LocalWaker(connectivity)
+        container = AppContainer(noBackupFilesDir, KeystoreCipher())
+        container.watchNetwork(getSystemService(ConnectivityManager::class.java))
         widgets = Widgets(this, container, WidgetStore(File(noBackupFilesDir, "widgets.json")))
         widgets.watch()
-        push = Push(this, container, PushStore(File(noBackupFilesDir, "push.json")), cipher)
-        push.watch()
-        container.push = push
-        container.finder = NetworkServerFinder(getSystemService(NsdManager::class.java))
-        watcher = Watcher(this, container, WatchStore(File(noBackupFilesDir, "watch.json")), push = { push })
+        watcher = Watcher(this, container, WatchStore(File(noBackupFilesDir, "watch.json")))
         watcher.watch()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) {
-                push.launch { showWaiting() }
-            }
-
             override fun onStop(owner: LifecycleOwner) {
                 widgets.onAppLeft()
                 watcher.onAppLeft()

@@ -6,7 +6,6 @@ package io.github.phil1998n.raidboard.ui.navigation
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
@@ -26,12 +25,9 @@ import io.github.phil1998n.raidboard.data.ServerConnection
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.failureOrNull
 import io.github.phil1998n.raidboard.domain.ApiFailure
-import io.github.phil1998n.raidboard.domain.Disk
-import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.TerminalTarget
 import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.admin.*
-import io.github.phil1998n.raidboard.ui.screens.storage.canSpin
 import io.github.phil1998n.raidboard.ui.state.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -45,7 +41,6 @@ import kotlinx.serialization.Serializable
 /** [name] fehlt bei einer neuen Freigabe. */
 @Serializable data class ShareRoute(val name: String? = null)
 @Serializable data class TerminalRoute(val kind: TerminalTarget.Kind = TerminalTarget.Kind.SERVER, val container: String? = null)
-@Serializable data class SmartRoute(val diskId: String)
 @Serializable data class WebUiRoute(val path: String, val title: String)
 
 class AdminContext(
@@ -79,10 +74,6 @@ fun NavGraphBuilder.adminScreens(context: AdminContext) {
             OwnerOnly(context, connection) { TerminalPage(context, connection, TerminalTarget(route.kind, route.container)) }
         }
     }
-    page<SmartRoute> { backStack ->
-        val id = backStack.toRoute<SmartRoute>().diskId
-        ForConnection(context) { connection -> Smart(context, connection, id) }
-    }
     page<WebUiRoute> { backStack ->
         val route = backStack.toRoute<WebUiRoute>()
         ForConnection(context) { connection -> OwnerOnly(context, connection) { WebUi(context, connection, route) } }
@@ -90,10 +81,10 @@ fun NavGraphBuilder.adminScreens(context: AdminContext) {
 }
 
 @Composable
-internal fun leave(nav: NavController): () -> Unit = dropUnlessResumed { nav.popBackStack() }
+private fun leave(nav: NavController): () -> Unit = dropUnlessResumed { nav.popBackStack() }
 
 @Composable
-internal fun openPage(nav: NavController): (WebPage) -> Unit {
+private fun openPage(nav: NavController): (WebPage) -> Unit {
     val resources = LocalResources.current
     return { nav.navigate(WebUiRoute(it.path, resources.getString(it.title))) }
 }
@@ -105,7 +96,7 @@ private class OpenedFor : ViewModel() {
 
 /** Hält den Bildschirm an dem Server fest, für den er geöffnet wurde. Wechselt der, schließt er sich, spätestens bei der Rückkehr. */
 @Composable
-internal fun ForConnection(context: AdminContext, content: @Composable (ServerConnection) -> Unit) {
+private fun ForConnection(context: AdminContext, content: @Composable (ServerConnection) -> Unit) {
     val current by context.container.connection.collectAsStateWithLifecycle()
     val opened = viewModel { OpenedFor() }
     val connection = opened.connection ?: current?.also { opened.connection = it } ?: return
@@ -205,36 +196,6 @@ private fun ShareEditor(context: AdminContext, connection: ServerConnection, nam
 }
 
 @Composable
-private fun Smart(context: AdminContext, connection: ServerConnection, diskId: String) {
-    val storage by context.viewModel.storageScreen.collectAsStateWithLifecycle()
-    // Zwischen zwei Abfragen kann der Speicher kurz unbekannt sein. Die Seite bleibt dann bei ihrer Platte.
-    var disk by remember { mutableStateOf<Disk?>(null) }
-    storage.storage.data?.allDisks?.firstOrNull { it.id == diskId }?.let { disk = it }
-    val back = leave(context.nav)
-    val shown = disk
-    val device = shown?.device
-    if (shown == null || device == null) return ScreenList {
-        block("header") { SubpageHeader(stringResource(R.string.smart_values), back) }
-        block("state") { LoadingCard() }
-    }
-    val viewModel = viewModel(key = "smart") { SmartViewModel(connection, shown.name, device) }
-    val report by viewModel.report.collectAsStateWithLifecycle()
-    // Nach dem Aufwecken gibt es Werte, die vorher fehlten.
-    var wasAsleep by remember { mutableStateOf(shown.spinning == false) }
-    LaunchedEffect(shown.spinning) {
-        if (wasAsleep && shown.spinning == true) viewModel.load()
-        wasAsleep = shown.spinning == false
-    }
-    val wake = ServerAction.SpinDisk(shown.name, up = true)
-    SmartScreen(
-        shown, report, viewModel::load, context.onCheckCertificate, back,
-        onWake = { context.viewModel.request(wake) }.takeIf { shown.spinning == false && storage.storage.data?.canSpin == true },
-        waking = storage.access.isRunning(wake.target),
-    )
-    if (report.failure.needsSignIn) SignInSheet(connection.server.name, connection.web, context.platform::protectScreen, viewModel::load, back)
-}
-
-@Composable
 private fun TerminalPage(context: AdminContext, connection: ServerConnection, target: TerminalTarget) {
     val viewModel = viewModel(key = "terminal") { TerminalViewModel(connection, target, context.container.scope) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -245,26 +206,11 @@ private fun TerminalPage(context: AdminContext, connection: ServerConnection, ta
         viewModel.returned()
         onStopOrDispose { viewModel.left() }
     }
-    val resources = LocalResources.current
-    val contentResolver = LocalContext.current.contentResolver
     TerminalScreen(
         viewModel.serverName, target, state,
         TerminalActions(
             viewModel::connect, viewModel::signIn, viewModel::trustHost, viewModel::setPort,
             onTurnOnSsh = { context.nav.navigate(WebUiRoute(AdminPages.managementAccess.path, title)) },
-            onSaveLog = { file ->
-                viewModel.saveLog({ contentResolver.openOutputStream(file, "wt") }) { complete ->
-                    context.showMessage(
-                        resources.getString(
-                            when (complete) {
-                                true -> R.string.log_saved
-                                false -> R.string.log_saved_partly
-                                null -> R.string.download_failed
-                            },
-                        ),
-                    )
-                }
-            },
             onBack = leave(context.nav),
         ),
     )

@@ -110,7 +110,6 @@ fun ActionConfirmation(
             )
             else -> ask(stringResource(R.string.confirm_vm_stop, action.name), null, R.string.shut_down, R.drawable.ic_power)
         }
-        ServerAction.StartMover -> ask(stringResource(R.string.confirm_mover), R.string.confirm_mover_text, R.string.mover_start, R.drawable.ic_play)
         ServerAction.ArchiveAllNotifications ->
             ask(stringResource(R.string.confirm_archive_all), null, R.string.archive_all, R.drawable.ic_archive)
         else -> ask(stringResource(R.string.confirm_yes), null, R.string.confirm_yes, R.drawable.ic_check)

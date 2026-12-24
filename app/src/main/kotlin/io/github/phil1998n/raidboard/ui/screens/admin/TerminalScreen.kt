@@ -5,7 +5,6 @@
 package io.github.phil1998n.raidboard.ui.screens.admin
 
 import android.content.ClipboardManager
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -52,8 +51,6 @@ class TerminalActions(
     val onPort: (Int) -> Unit,
     /** Öffnet die Seite, auf der Unraid SSH einschaltet. */
     val onTurnOnSsh: () -> Unit,
-    /** Schreibt das vollständige Log in die gewählte Datei. */
-    val onSaveLog: (Uri) -> Unit,
     val onBack: () -> Unit,
 )
 
@@ -63,18 +60,15 @@ private val TerminalText = Color(0xFFF6F4F3)
 @Composable
 fun TerminalScreen(serverName: String, target: TerminalTarget, state: TerminalState, actions: TerminalActions, modifier: Modifier = Modifier) {
     val title = target.container ?: "SSH · $serverName"
-    if (state is TerminalState.Open) return OpenTerminal(title, state, actions, modifier)
-    if (state is TerminalState.Log) return LogView(title, state, actions, modifier)
+    if (state is TerminalState.Open) return OpenTerminal(title, state, interactive = target.kind != TerminalTarget.Kind.CONTAINER_LOG, actions, modifier)
     ScreenList(modifier.imePadding()) {
         block("header") { SubpageHeader(title, actions.onBack) }
         block("state") {
             when (state) {
-                TerminalState.Connecting, is TerminalState.Open, is TerminalState.Log -> LoadingCard(stringResource(R.string.terminal_connecting))
+                TerminalState.Connecting, is TerminalState.Open -> LoadingCard(stringResource(R.string.terminal_connecting))
                 is TerminalState.ConfirmHost -> ConfirmHost(state, actions)
                 is TerminalState.Login -> Login(serverName, state, actions)
-                is TerminalState.Ended -> MessageCard(
-                    R.drawable.ic_terminal_window, null, stringResource(if (state.noShell) R.string.container_no_shell else R.string.terminal_ended),
-                ) {
+                TerminalState.Ended -> MessageCard(R.drawable.ic_terminal_window, null, stringResource(R.string.terminal_ended)) {
                     PillButton(stringResource(R.string.terminal_reconnect), actions.onConnect, icon = R.drawable.ic_arrow_clockwise)
                 }
                 is TerminalState.Failed -> Failed(state, actions)
@@ -173,7 +167,7 @@ private class StickyKeys : ModifierManager {
 }
 
 @Composable
-private fun OpenTerminal(title: String, state: TerminalState.Open, actions: TerminalActions, modifier: Modifier) {
+private fun OpenTerminal(title: String, state: TerminalState.Open, interactive: Boolean, actions: TerminalActions, modifier: Modifier) {
     val sticky = remember { StickyKeys() }
     val focus = remember { FocusRequester() }
     val context = LocalContext.current
@@ -191,9 +185,9 @@ private fun OpenTerminal(title: String, state: TerminalState.Open, actions: Term
         Terminal(
             state.emulator, Modifier.weight(1f).fillMaxWidth(), initialFontSize = 13.sp,
             backgroundColor = TerminalBackground, foregroundColor = TerminalText,
-            keyboardEnabled = true, focusRequester = focus, modifierManager = sticky, onPasteRequest = paste,
+            keyboardEnabled = interactive, focusRequester = focus, modifierManager = sticky, onPasteRequest = paste,
         )
-        KeyBar(state.emulator, sticky, paste)
+        if (interactive) KeyBar(state.emulator, sticky, paste)
     }
 }
 

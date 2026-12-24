@@ -68,12 +68,6 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
         TemperatureReading("t2", "Mainboard", 34.0, TemperatureReading.Level.NORMAL, TemperatureReading.Kind.BOARD),
     )
 
-    /** Schläft eine Platte, fehlt wie am echten Server die Temperatur. */
-    private var asleep = setOf("disk2", "disk5")
-
-    private fun spinnable(name: String, device: String, size: Long, used: Long?, temp: Int, health: DiskHealth = DiskHealth.OK, errors: Long = 0) =
-        disk(name, device, size, used, temp.takeIf { name !in asleep }, spinning = name !in asleep, health = health, errors = errors)
-
     override suspend fun storage(): StorageStatus = lock.withLock {
         StorageStatus(
             state = if (arrayStarted) ArrayState.STARTED else ArrayState.STOPPED,
@@ -81,13 +75,13 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
             totalBytes = 60 * tb,
             usedBytes = 37 * tb,
             freeBytes = 23 * tb,
-            parities = listOf(spinnable("parity", "sdb", 12 * tb, null, 38)),
+            parities = listOf(disk("parity", "sdb", 12 * tb, null, 38, spinning = true)),
             disks = listOf(
-                spinnable("disk1", "sdc", 12 * tb, 9 * tb, 37),
-                spinnable("disk2", "sdd", 12 * tb, 8 * tb, 35),
-                spinnable("disk3", "sde", 12 * tb, 4 * tb, 49, health = DiskHealth.WARNING, errors = 3),
-                spinnable("disk4", "sdf", 12 * tb, 10 * tb, 36),
-                spinnable("disk5", "sdg", 12 * tb, 6 * tb, 35),
+                disk("disk1", "sdc", 12 * tb, 9 * tb, 37, spinning = true),
+                disk("disk2", "sdd", 12 * tb, 8 * tb, null, spinning = false),
+                disk("disk3", "sde", 12 * tb, 4 * tb, 49, spinning = true, health = DiskHealth.WARNING, errors = 3),
+                disk("disk4", "sdf", 12 * tb, 10 * tb, 36, spinning = true),
+                disk("disk5", "sdg", 12 * tb, 6 * tb, null, spinning = false),
             ),
             pools = listOf(disk("cache", "nvme0n1", 2 * tb, 640 * gb, 42, spinning = true, rotational = false, fs = "zfs")),
             parity = parity,
@@ -113,7 +107,6 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
     override suspend fun ups() = UpsStatus("Back-UPS ES 700G", UpsStatus.State.ONLINE, "ONLINE", 100, 41 * 60, 18, 73)
 
     override suspend fun plugins() = emptyList<String>()
-    override suspend fun lastLogLine(file: String) = null
     override suspend fun alerts() = notifications(archived = false).filter { it.importance != Importance.INFO }
 
     override suspend fun shares() = listOf(
@@ -183,9 +176,6 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
                 is ServerAction.ArchiveNotification -> notifications = notifications.map {
                     if (it.id == action.id) it.copy(archived = true) else it
                 }
-                ServerAction.StartMover -> Unit
-                is ServerAction.SpinDisk -> asleep = if (action.up) asleep - action.name else asleep + action.name
-                is ServerAction.SpinAllDisks -> asleep = if (action.up) emptySet() else setOf("parity", "disk1", "disk2", "disk3", "disk4", "disk5")
                 ServerAction.ArchiveAllNotifications -> notifications = notifications.map { it.copy(archived = true) }
             }
         }

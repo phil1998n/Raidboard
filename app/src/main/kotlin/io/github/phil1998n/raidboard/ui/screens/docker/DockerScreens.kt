@@ -455,20 +455,13 @@ private fun Usage(label: String, value: String, modifier: Modifier) = Column(mod
 
 /** Neueste Zeile zuerst, damit der Grund für ein Problem oben steht. */
 @Composable
-fun LogScreen(
-    state: ContainerUiState, name: String, onBack: () -> Unit, onRetry: () -> Unit,
-    /** Führt zum vollständigen Log über SSH. */
-    onFullLog: (() -> Unit)?, modifier: Modifier = Modifier,
-) = ScreenList(modifier, gap = 10.dp) {
+fun LogScreen(state: ContainerUiState, name: String, onBack: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) = ScreenList(modifier, gap = 10.dp) {
     block("header") { SubpageHeader(stringResource(R.string.log_title, name), onBack, Modifier.padding(bottom = 10.dp)) }
     val lines = state.logs.data
     if (lines.isNullOrEmpty() || state.logs.failure != null) block("section") {
         SectionContent(state.logs, onRetry) { if (it.isEmpty()) MessageCard(R.drawable.ic_terminal_window, stringResource(R.string.log_empty), stringResource(R.string.log_empty_reason)) }
     }
     if (!lines.isNullOrEmpty()) block("limits") { Muted(stringResource(R.string.log_limits)) }
-    if (onFullLog != null) block("full") {
-        SoftButton(stringResource(R.string.container_live_log), onFullLog, Modifier.fillMaxWidth(), R.drawable.ic_archive)
-    }
     items(lines.orEmpty().asReversed()) { line ->
         Text(line.message, Modifier.gutter(), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
     }

@@ -28,15 +28,6 @@ type Query {
   display: InfoDisplay!
   parityHistory: [ParityCheck!]!
   upsDevices: [UPSDevice!]!
-  """Nur Dateien direkt in `/var/log`. Fehlt die Datei, antwortet die API mit einem Fehler."""
-  logFile(path: String!, lines: Int, startLine: Int): LogFileContent!
-}
-
-type LogFileContent {
-  path: String!
-  content: String!
-  totalLines: Int!
-  startLine: Int
 }
 
 type Subscription {
@@ -107,7 +98,6 @@ type InfoNetworkInterface {
   """Mbit/s"""
   speed: Int
   ipAddress: String
-  macAddress: String
 }
 
 type InfoCpu { id: PrefixedID! brand: String }

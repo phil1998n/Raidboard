@@ -13,7 +13,6 @@ import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.ui.navigation.Platform
 import io.github.phil1998n.raidboard.ui.navigation.RaidboardApp
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
-import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -49,8 +48,6 @@ class ServerSwitchTest {
 
     private fun fake() = FakeUnraid().apply {
         server.start()
-        web.plugin = { """{"ok":true}""" }
-        logFiles["raidboard.json"] = PluginTest.status(Instant.now().epochSecond)
     }
 
     @Before fun start() {
@@ -93,30 +90,6 @@ class ServerSwitchTest {
     private fun back() {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         settle()
-    }
-
-    @Test fun thePluginPageClosesInsteadOfChangingTheOldServer() {
-        compose.onNodeWithContentDescription("Einstellungen").performClick()
-        tap("Raidboard-Plugin")
-        waitFor("Plugin läuft")
-        tap("Geplante Aktionen")
-        waitFor("Das Plugin führt diese Aktionen aus")
-        openNotifications("2")
-        fun onOverview() = compose.onAllNodes(hasContentDescription("Einstellungen") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
-        repeat(4) {
-            assertEquals("Schritt $it zurück", false, isShown("Plugin läuft"))
-            if (!onOverview()) back()
-        }
-        // Neu geöffnet gehört die Seite zu Beta.
-        signIn(beta)
-        waitFor("Beta")
-        compose.onNodeWithContentDescription("Einstellungen").performClick()
-        tap("Raidboard-Plugin")
-        waitFor("Plugin läuft")
-        compose.onAllNodes(isToggleable()).onFirst().performScrollTo().performClick()
-        repeat(20) { if (beta.web.changes.isEmpty()) settle() }
-        assertEquals(listOf("setting"), beta.web.changes.map { it.second["action"] })
-        assertEquals(emptyList<Any>(), alpha.web.changes.toList())
     }
 
     @Test fun anOpenShareClosesToo() {

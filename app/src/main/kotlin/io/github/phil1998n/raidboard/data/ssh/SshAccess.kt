@@ -42,7 +42,7 @@ class SshAccess(
             if (login is TerminalLogin.Password && login.installKey && connection.authorize(key())) {
                 store.write(store.read().copy(keyInstalled = true))
             }
-            return connection.openTerminal(target.command, columns, rows, target.exportCommand)
+            return connection.openTerminal(target.command, columns, rows)
         } catch (e: Exception) {
             connection.close()
             throw e.asFailure()

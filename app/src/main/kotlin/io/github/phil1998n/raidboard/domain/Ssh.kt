@@ -5,7 +5,6 @@
 package io.github.phil1998n.raidboard.domain
 
 import androidx.annotation.Keep
-import java.io.OutputStream
 
 /** SSH-Zugang eines Servers. */
 data class SshSettings(
@@ -30,16 +29,12 @@ data class TerminalTarget(val kind: Kind, val container: String? = null) {
     val command: String? get() = when (kind) {
         Kind.SERVER -> null
         Kind.CONTAINER_SHELL -> "docker exec -it -e TERM=xterm-256color $container sh -c 'command -v bash >/dev/null 2>&1 && exec bash || exec sh'"
-        Kind.CONTAINER_LOG -> "docker logs --timestamps --tail $LOG_TAIL --follow $container"
+        Kind.CONTAINER_LOG -> "docker logs --tail 500 --follow $container"
     }
-
-    /** Alles, was Docker noch hat, zum Speichern in eine Datei. */
-    val exportCommand: String? get() = if (kind == Kind.CONTAINER_LOG) "docker logs --timestamps $container 2>&1" else null
 
     companion object {
         /** So erlaubt es Docker. Damit kann ein Name keinen Befehl einschleusen. */
         val CONTAINER_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_.-]*")
-        const val LOG_TAIL = 5000
     }
 }
 
@@ -68,12 +63,6 @@ interface TerminalSession {
     suspend fun read(onData: (ByteArray, Int) -> Unit)
     suspend fun write(bytes: ByteArray)
     suspend fun resize(columns: Int, rows: Int)
-
-    /** Rückgabewert, sobald [read] zu Ende ist. `null`, wenn die Verbindung abriss. */
-    suspend fun exitStatus(): Int? = null
-
-    /** Schreibt das vollständige Log neben der laufenden Sitzung nach [target]. `false`, wenn der Server es nicht ganz liefert. */
-    suspend fun export(target: OutputStream): Boolean = false
     suspend fun close()
 }
 

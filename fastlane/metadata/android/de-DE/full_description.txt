@@ -5,19 +5,17 @@ SPEICHER
 • Belegung, Temperatur und Lesefehler jeder Platte
 • Array starten und stoppen, auch verschlüsselt
 • Parität prüfen und frühere Prüfungen ansehen
-• Mover starten, Platten schlafen legen, SMART-Werte mit Erklärung
 • Schlafende Platten schlafen weiter
 
 CONTAINER UND VMS
 • Starten, stoppen, neu starten und pausieren
 • Auf Wunsch mehrere Container auf einmal
 • Container einzeln oder alle auf einmal aktualisieren
-• Logs durchsuchen und speichern, Konsole im Container
-• Weboberfläche eines Containers öffnen
+• Logs lesen und die Weboberfläche eines Containers öffnen
 
 DEINEN SERVER VERWALTEN
 • Netzwerk und USV im Blick, auch am NUT-Plugin
-• Server neu starten, herunterfahren oder im Heimnetz einschalten (Wake-on-LAN)
+• Server neu starten oder herunterfahren
 • Freigaben anlegen und bearbeiten
 • Terminal über SSH, mit geprüftem Schlüssel des Servers
 • Einstellungen, Plugins und Apps über die Weboberfläche deines Servers, direkt in der App
@@ -30,14 +28,6 @@ MELDUNGEN
 • Warnungen von Unraid lesen und archivieren
 • Auf Wunsch Benachrichtigungen bei Warnungen, Alarmen und Ausfällen, etwa alle 15 Minuten geprüft
 
-MIT DEM FREIWILLIGEN RAIDBOARD-PLUGIN
-• Sofortmeldungen, verschlüsselt für dein Handy
-• Verlauf über Tage und Wochen
-• Container und Server zu geplanten Zeiten schalten
-• Grafikkarte, Lüfter und ZFS in der Übersicht
-• Letzte SMART-Werte auch bei schlafenden Platten
-• Verfügbare Plugin-Updates sehen, Server im Heimnetz finden
-
 SICHERHEIT
 • Riskante Aktionen musst du bestätigen, den Array-Stopp per Schieberegler
 • „Nur ansehen“ blendet alles aus, was den Server verändert
@@ -45,7 +35,7 @@ SICHERHEIT
 • Zugangsdaten liegen verschlüsselt auf deinem Handy
 
 PRIVAT
-Raidboard verbindet sich nur mit den Servern, die du einträgst. Verbindest du das Handy für Sofortmeldungen, stellt Google sie verschlüsselt zu. Öffnest du die Weboberfläche von Unraid, können deren Seiten wie im Browser Bilder von anderen Servern laden, etwa bei Apps und Plugins. Kein Konto, keine Werbung, kein Tracking. Der Quellcode ist offen und steht unter der GPL 3.0.
+Raidboard verbindet sich nur mit den Servern, die du einträgst. Öffnest du die Weboberfläche von Unraid, können deren Seiten wie im Browser Bilder von anderen Servern laden, etwa bei Apps und Plugins. Kein Konto, keine Werbung, kein Tracking. Der Quellcode ist offen und steht unter der GPL 3.0.
 
 VORAUSSETZUNGEN
 • Unraid 7.2 oder neuer

@@ -18,7 +18,6 @@ import io.github.phil1998n.raidboard.background.meansOffline
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.store.AppData
 import io.github.phil1998n.raidboard.domain.Server
-import io.github.phil1998n.raidboard.push.Push
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -42,8 +41,6 @@ class Watcher(
     network: HomeNetwork = HomeNetwork(context.getSystemService(ConnectivityManager::class.java)),
     private val notifier: WatchNotifier = WatchNotifier(context),
     private val now: () -> Long = System::currentTimeMillis,
-    /** `null` ohne Sofortmeldungen. */
-    private val push: () -> Push? = { null },
 ) {
     private val access = BackgroundAccess(network, container.networkGeneration)
     private val askedJobs = AskedJobs(context, network)
@@ -119,12 +116,7 @@ class Watcher(
         if (app.servers.none { it.id == server.id } || server.id !in store.read().servers) return
         // Erst melden, dann merken: Bricht Android hier ab, kommt eine Meldung höchstens noch einmal an, aber nie gar nicht.
         if (unread != null) notifier.keepOnly(server.id, unread.map { it.id }.toSet())
-        events.forEach { event ->
-            if (event !is WatchEvent.News) return@forEach notifier.show(server, event, app.lockEnabled)
-            val news = push()?.unseen(server.id, event.items) ?: event.items
-            if (news.isNotEmpty()) notifier.show(server, WatchEvent.News(news), app.lockEnabled)
-            push()?.remember(server.id, news)
-        }
+        events.forEach { notifier.show(server, it, app.lockEnabled) }
         store.update { current ->
             current.changed(server.id) {
                 next.copy(

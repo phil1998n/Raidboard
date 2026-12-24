@@ -10,7 +10,7 @@
     <string name="server_restart_text">%1$s will be unreachable until it has started again.</string>
     <string name="slide_to_restart">Slide to restart</string>
     <string name="confirm_server_shut_down">Shut down the server?</string>
-    <string name="server_shut_down_text">%1$s stays off. Raidboard can only turn it back on in your home network, and only if it supports Wake-on-LAN.</string>
+    <string name="server_shut_down_text">%1$s stays off. This app cannot turn it back on.</string>
     <string name="slide_to_shut_down">Slide to shut down</string>
     <string name="temperature_gpu">Graphics</string>
     <string name="temperature_board">Mainboard</string>

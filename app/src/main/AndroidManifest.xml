@@ -8,11 +8,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Nur für die freiwilligen Sofortmeldungen des Raidboard-Plugins: Die Play-Dienste stellen sie zu. -->
-    <queries>
-        <package android:name="com.google.android.gms" />
-    </queries>
-
     <application
         android:name=".RaidboardApplication"
         android:allowBackup="false"
@@ -74,19 +69,5 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
-        <!--
-            Sofortmeldungen über die Play-Dienste. Ab Werk aus, die App schaltet ihn erst mit dem ersten verbundenen Server ein.
-            Senden darf nur, wer Googles Recht dafür hat, und angezeigt wird nur, was der eigene Server verschlüsselt hat.
-        -->
-        <receiver
-            android:name=".push.PushReceiver"
-            android:enabled="false"
-            android:exported="true"
-            android:permission="com.google.android.c2dm.permission.SEND">
-            <intent-filter>
-                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
-                <action android:name="com.google.android.c2dm.intent.REGISTRATION" />
-            </intent-filter>
-        </receiver>
     </application>
 </manifest>

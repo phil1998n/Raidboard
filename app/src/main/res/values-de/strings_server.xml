@@ -10,7 +10,7 @@
     <string name="server_restart_text">%1$s ist nicht erreichbar, bis er wieder hochgefahren ist.</string>
     <string name="slide_to_restart">Zum Neustarten schieben</string>
     <string name="confirm_server_shut_down">Server herunterfahren?</string>
-    <string name="server_shut_down_text">%1$s bleibt aus. Wieder einschalten kann Raidboard ihn nur im Heimnetz und nur, wenn er Wake-on-LAN unterstützt.</string>
+    <string name="server_shut_down_text">%1$s bleibt aus. Einschalten kannst du ihn mit dieser App nicht.</string>
     <string name="slide_to_shut_down">Zum Ausschalten schieben</string>
     <string name="temperature_gpu">Grafik</string>
     <string name="temperature_board">Mainboard</string>

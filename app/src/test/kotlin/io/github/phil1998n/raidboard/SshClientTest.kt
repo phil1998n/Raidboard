@@ -114,20 +114,6 @@ class SshClientTest {
         connection.close()
     }
 
-    @Test fun savesTheWholeLogNextToTheOpenTerminal() = runBlocking {
-        val connection = client(hostKey()).connect(SshLogin.Password("rootpass"))
-        val terminal = connection.openTerminal("echo a; exit 127", 80, 24, exportCommand = "seq 1 20000; echo Ende >&2")
-        withTimeout(20_000) { terminal.read { _, _ -> } }
-        assertEquals(127, terminal.exitStatus())
-        val file = ByteArrayOutputStream()
-        assertTrue(withTimeout(20_000) { terminal.export(file) })
-        assertEquals(20_000, file.toString().trim().lines().count { it != "Ende" })
-        connection.close()
-        val broken = client(hostKey()).connect(SshLogin.Password("rootpass"))
-        assertFalse("ein Fehler auf dem Server zählt nicht als vollständig", broken.openTerminal("true", 80, 24, "echo a; exit 1").export(ByteArrayOutputStream()))
-        broken.close()
-    }
-
     @Test fun tellsClosedPortsApart() {
         val free = ServerSocket(0).use { it.localPort }
         failure<SshFailure.Refused> { client(port = free).connect(SshLogin.Password("x")) }
@@ -179,6 +165,6 @@ class SshClientTest {
             assertTrue(it, runCatching { TerminalTarget(TerminalTarget.Kind.CONTAINER_LOG, it) }.isFailure)
             assertTrue(it, runCatching { AdminPages.containerPath(it) }.isFailure)
         }
-        assertEquals("docker logs --timestamps --tail 5000 --follow ad-guard_1.x", TerminalTarget(TerminalTarget.Kind.CONTAINER_LOG, "ad-guard_1.x").command)
+        assertEquals("docker logs --tail 500 --follow ad-guard_1.x", TerminalTarget(TerminalTarget.Kind.CONTAINER_LOG, "ad-guard_1.x").command)
     }
 }

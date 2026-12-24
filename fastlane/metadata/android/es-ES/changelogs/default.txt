@@ -1,13 +1,9 @@
-Novedades de la 1.2:
+Novedades de la 1.1:
 
-• Busca y guarda el registro completo del contenedor, consola incluida
-• Inicia el mover, suspende discos, valores SMART
-• Enciende el servidor en casa (Wake-on-LAN)
-
-Con el plugin de Raidboard, opcional, en Unraid:
-• Mensajes instantáneos cifrados
-• Historial de semanas
-• Acciones programadas
-• Tarjeta gráfica, ventiladores y ZFS
-• SMART de discos en reposo, actualizaciones de plugins
-• Encuentra el servidor en la red
+• Notificaciones en el móvil para avisos, alertas y caídas
+• Inicia, detén o actualiza varios contenedores a la vez
+• Red, SAI (también con el plugin NUT) e historial de paridad
+• Inicia un array cifrado
+• Se ve que la búsqueda de actualizaciones está en marcha y cuándo fue la última
+• Tema claro u oscuro y resumen a tu medida
+• Los últimos valores nada más abrir la app

@@ -1,13 +1,9 @@
-Neu in 1.2:
+Neu in 1.1:
 
-• Ganzes Container-Log durchsuchen und speichern, Konsole im Container
-• Mover starten, Platten schlafen legen, SMART-Werte
-• Server im Heimnetz einschalten (Wake-on-LAN)
-
-Mit dem freiwilligen Raidboard-Plugin in Unraid:
-• Verschlüsselte Sofortmeldungen
-• Verlauf über Wochen
-• Geplante Aktionen
-• Grafikkarte, Lüfter und ZFS
-• SMART-Werte schlafender Platten, Plugin-Updates
-• Server im Heimnetz finden
+• Benachrichtigungen aufs Handy bei Warnungen, Alarmen und Ausfällen
+• Mehrere Container auf einmal starten, stoppen oder aktualisieren
+• Netzwerk, USV (auch am NUT-Plugin) und Paritätsverlauf
+• Verschlüsseltes Array starten
+• Sichtbar, dass die Suche nach Updates läuft, und wann zuletzt gesucht wurde
+• Helles oder dunkles Design und Übersicht nach Wunsch
+• Letzte Werte sofort beim Öffnen
