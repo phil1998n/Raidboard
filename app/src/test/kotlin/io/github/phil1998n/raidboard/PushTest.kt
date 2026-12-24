@@ -269,7 +269,9 @@ class PushTest {
         assertEquals(1, shown().size)
         push.watch()
         container.store.removeServer("1")
-        withTimeout(5_000) { while (entry() != null || shown().isNotEmpty()) delay(20) }
+        // Hier nur den Speicher der App fragen: Ein zweiter Leser der Datei kann ihr das laufende Schreiben abbrechen.
+        withTimeout(5_000) { while (push.data.value?.servers?.isEmpty() != true || shown().isNotEmpty()) delay(20) }
+        assertNull(entry())
     }
 
     @Test fun aNewAddressReachesTheServerOrIsReported() = runBlocking {
