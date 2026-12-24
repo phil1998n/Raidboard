@@ -57,9 +57,20 @@ find_on_home() {
 }
 
 # Tippt in das Eingabefeld und schickt ab. Vorher muss alles angekommen sein, die App darf keine Zeichen verlieren.
+# Der langsame Emulator verschluckt selten das erste Zeichen, solange die Tastatur noch aufgeht. Deshalb erst tippen,
+# wenn das Feld den Fokus hat, und genau ein zweiter Versuch. Verliert die App selbst Zeichen, scheitert auch der.
 enter() {
+  wait_for 'class="android.widget.EditText"[^>]* focused="true"'
+  sleep 1
   adb shell input text "$1"
-  wait_for "=\"$1\""
+  if ! wait_for "=\"$1\"" 2>/dev/null; then
+    echo "Eingabe unvollständig, zweiter Versuch: $1" >&2
+    # shellcheck disable=SC2046
+    adb shell input keyevent KEYCODE_MOVE_END $(printf 'KEYCODE_DEL %.0s' $(seq 1 60))
+    sleep 1
+    adb shell input text "$1"
+    wait_for "=\"$1\""
+  fi
   adb shell input keyevent KEYCODE_ENTER
 }
 
