@@ -1,6 +1,6 @@
 # Privacy policy for Raidboard
 
-[Deutsch](#datenschutzerklärung-für-raidboard) · [Español](#política-de-privacidad-de-raidboard) · Last updated: 23 December 2026
+[Deutsch](#datenschutzerklärung-für-raidboard) · [Español](#política-de-privacidad-de-raidboard) · Last updated: 24 December 2026
 
 Raidboard is a free, open source Android app for Unraid® servers, published by the GitHub user
 [phil1998n](https://github.com/phil1998n). This policy covers the app `io.github.phil1998n.raidboard`.
@@ -99,7 +99,7 @@ do not post API keys, addresses or logs there. Report security problems as descr
 
 # Datenschutzerklärung für Raidboard
 
-Stand: 23. Dezember 2026
+Stand: 24. Dezember 2026
 
 Raidboard ist eine kostenlose, quelloffene Android-App für Unraid®-Server, veröffentlicht vom GitHub-Nutzer
 [phil1998n](https://github.com/phil1998n). Diese Erklärung gilt für die App `io.github.phil1998n.raidboard`.
@@ -203,7 +203,7 @@ bitte veröffentliche dort keine API-Schlüssel, Adressen oder Protokolle. Siche
 
 # Política de privacidad de Raidboard
 
-Última actualización: 23 de diciembre de 2026
+Última actualización: 24 de diciembre de 2026
 
 Raidboard es una app de Android gratuita y de código abierto para servidores Unraid®, publicada por el usuario de GitHub
 [phil1998n](https://github.com/phil1998n). Esta política se aplica a la app `io.github.phil1998n.raidboard`.

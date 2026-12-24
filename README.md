@@ -36,8 +36,9 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 - **Several servers**, and a demo server with made-up data for trying it out
 
 **Tested:** Raidboard runs on a real phone with a real server (Unraid 7.4.1), including saving shares, stopping the array,
-restart, shutdown, the mover, disk standby, SMART values and Wake-on-LAN. Starting an encrypted array and the functions of
-the plugin have only been tested with simulated servers so far.
+restart, shutdown, the mover, disk standby, SMART values, Wake-on-LAN, and the plugin with instant messages and a planned
+action. Starting an encrypted array, planned restarts and shutdowns, and ZFS values have only been tested with simulated
+servers so far.
 
 Raidboard is an independent project and is not made or endorsed by Lime Technology, Inc. Unraid® is a registered trademark
 of Lime Technology, Inc.

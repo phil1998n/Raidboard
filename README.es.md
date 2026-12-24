@@ -38,8 +38,9 @@ Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible 
 - **Varios servidores** y un servidor de demostración con datos inventados para probar
 
 **Probado:** Raidboard funciona en un teléfono real con un servidor real (Unraid 7.4.1), también al guardar recursos
-compartidos, detener el array, reiniciar, apagar, el mover, el reposo de los discos, los valores SMART y Wake-on-LAN. Iniciar un array
-cifrado y las funciones del plugin solo se han probado hasta ahora con servidores simulados.
+compartidos, detener el array, reiniciar, apagar, el mover, el reposo de los discos, los valores SMART, Wake-on-LAN y el
+plugin con mensajes instantáneos y una acción programada. Iniciar un array cifrado, los reinicios y apagados programados y
+los valores de ZFS solo se han probado hasta ahora con servidores simulados.
 
 Raidboard es un proyecto independiente. No lo desarrolla ni lo respalda Lime Technology, Inc. Unraid® es una marca
 registrada de Lime Technology, Inc.
