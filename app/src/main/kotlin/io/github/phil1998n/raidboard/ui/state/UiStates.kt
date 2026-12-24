@@ -26,6 +26,8 @@ data class Access(
     /** Für Aktionen, die sich auf [section] beziehen. */
     fun on(section: Section<*>): Access = copy(basisConfirmed = section.isConfirmed)
     fun isRunning(target: String): Boolean = target in running
+    /** Auch dann nicht, wenn eine andere laufende Aktion im Weg ist. */
+    fun isEnabled(action: ServerAction): Boolean = isReady && !action.isBlockedBy(running)
 
     /** Erklärung, warum in diesem Bereich Schaltflächen fehlen. */
     fun hint(area: Area): Hint? = when {

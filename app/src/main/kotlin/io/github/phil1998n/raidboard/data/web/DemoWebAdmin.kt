@@ -12,6 +12,7 @@ import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.domain.ShareExport
 import io.github.phil1998n.raidboard.domain.ShareSettings
+import io.github.phil1998n.raidboard.domain.UnencryptedConsent
 import io.github.phil1998n.raidboard.domain.WebAdmin
 import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -36,8 +37,8 @@ class DemoWebAdmin(private val isViewOnly: () -> Boolean = { false }) : WebAdmin
     )
 
     override val signedIn = MutableStateFlow(true)
-    override suspend fun address() = Server.demo().local
-    override suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: ServerAddress?) = Unit
+    override suspend fun address() = UnencryptedConsent(Server.demo().local, 0)
+    override suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: UnencryptedConsent?) = Unit
     override suspend fun requireSignIn() = control()
     override suspend fun signOut() = Unit
     override suspend fun reboot() = control()

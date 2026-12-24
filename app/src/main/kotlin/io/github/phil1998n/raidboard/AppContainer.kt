@@ -7,11 +7,11 @@ package io.github.phil1998n.raidboard
 import android.app.Application
 import android.content.res.Configuration
 import android.net.ConnectivityManager
-import android.net.Network
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.phil1998n.raidboard.data.ServerConnection
+import io.github.phil1998n.raidboard.data.net.NetworkGeneration
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.ssh.DemoTerminalAccess
 import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,10 +45,10 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val current = MutableStateFlow<ServerConnection?>(null)
 
-    private val networkCounter = MutableStateFlow(0)
+    private val networks = NetworkGeneration()
     /** Zählt bei jedem neuen Netz weiter. */
-    val network: StateFlow<Int> = networkCounter.asStateFlow()
-    val networkGeneration: () -> Int = networkCounter::value
+    val network: StateFlow<Int> = networks.changes
+    val networkGeneration: () -> Int = networks::current
 
     val store = AppStore(File(directory, "servers.json"), cipher)
     val lastSeen = LastSeen(File(directory, "last-seen"), cipher)
@@ -104,13 +103,7 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
         withContext(Dispatchers.IO) { runCatching { sshKeys.delete(id) } }
     }
 
-    fun watchNetwork(connectivity: ConnectivityManager) {
-        connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                networkCounter.update { it + 1 }
-            }
-        })
-    }
+    fun watchNetwork(connectivity: ConnectivityManager) = networks.watch(connectivity)
 }
 
 /**

@@ -65,7 +65,7 @@ class ServerSwitchTest {
         beta.close()
     }
 
-    private fun signIn(unraid: FakeUnraid) = runBlocking { container.connection.value!!.let { it.web.signIn(unraid.web.password, false, it.server.local) } }
+    private fun signIn(unraid: FakeUnraid) = runBlocking { container.connection.value!!.let { it.web.signIn(unraid.web.password, false, it.web.address()) } }
     private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), 10_000)
     private fun isShown(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 

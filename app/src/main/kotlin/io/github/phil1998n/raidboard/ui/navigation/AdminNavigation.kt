@@ -218,14 +218,14 @@ private fun TerminalPage(context: AdminContext, connection: ServerConnection, ta
 
 @Composable
 private fun WebUi(context: AdminContext, connection: ServerConnection, route: WebUiRoute) {
-    val viewModel = viewModel(key = "web") { WebUiViewModel(connection, context.container.networkGeneration) }
+    val viewModel = viewModel(key = "web") { WebUiViewModel(connection) }
     val back = leave(context.nav)
     val state = viewModel.state.collectAsStateWithLifecycle().value
     if (state is WebUiState.Ready) {
         WebUiScreen(
             route.title, route.path, state.session,
             WebUiActions(viewModel::sessionExpired, { context.platform.openWebPage(it) }, viewModel::download, viewModel::load, back),
-            awaitNetworkChange = { context.container.network.first { it != state.networkGeneration } },
+            awaitNetworkChange = { context.container.network.first { it != state.session.network } },
         )
         return
     }

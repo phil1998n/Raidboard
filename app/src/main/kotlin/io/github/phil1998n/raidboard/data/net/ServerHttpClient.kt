@@ -8,6 +8,7 @@ import android.annotation.SuppressLint
 import io.github.phil1998n.raidboard.domain.CertificateInfo
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import java.net.Proxy
+import java.net.Socket
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.CertificateException
@@ -19,6 +20,7 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 import okhttp3.ConnectionPool
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.internal.tls.OkHostnameVerifier
 
@@ -61,8 +63,12 @@ internal class PinningTrustManager(
     override fun getAcceptedIssuers(): Array<X509Certificate> = system.acceptedIssuers
 }
 
-/** HTTP-Zugang zu genau einer Serveradresse. */
-class ServerHttpClient(val address: ServerAddress) {
+/**
+ * HTTP-Zugang zu genau einer Serveradresse. Ohne TLS gilt er nur in dem Netz, für das er entstand: Danach baut er keine
+ * Verbindung mehr auf, weil unter derselben Adresse ein anderes Gerät stehen kann.
+ */
+class ServerHttpClient(val address: ServerAddress, private val networkGeneration: () -> Int = { 0 }, val network: Int = networkGeneration()) {
+    private val plainSockets = PlainSocketFactory { networkGeneration() == network }
     private val hostnameMismatch = AtomicReference<X509Certificate?>()
 
     private val verifier = HostnameVerifier { hostname, session ->
@@ -96,12 +102,8 @@ class ServerHttpClient(val address: ServerAddress) {
                     dns(PrivateOnlyDns())
                     // Ein Proxy im WLAN bekäme den Schlüssel sonst im Klartext.
                     proxy(Proxy.NO_PROXY)
-                    // OkHttp löst IP-Adressen ohne DNS auf, deshalb hier noch einmal die echte Verbindung prüfen.
-                    addNetworkInterceptor { chain ->
-                        val target = chain.connection()?.route()?.socketAddress?.address
-                        if (target?.isPrivate() != true) throw PublicAddressException(address.url)
-                        chain.proceed(chain.request())
-                    }
+                    // OkHttp löst IP-Adressen ohne DNS auf, deshalb prüft auch der Verbindungsaufbau das Ziel.
+                    socketFactory(plainSockets)
                 }
             }
             .build()
@@ -113,6 +115,13 @@ class ServerHttpClient(val address: ServerAddress) {
         .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
         .readTimeout(10, TimeUnit.MINUTES)
         .build()
+
+    /** Eine Verbindung ohne TLS mit denselben Prüfungen, für die eingebettete Weboberfläche. */
+    fun connectPlain(): Socket {
+        check(!address.isEncrypted)
+        val url = address.url.toHttpUrl()
+        return plainSockets.connect(url.host, url.port, 5_000)
+    }
 
     /** Zertifikat, dessen Name nicht zur Adresse passte, seit dem letzten Aufruf. */
     fun takeHostnameMismatch(): CertificateInfo? = hostnameMismatch.getAndSet(null)?.toInfo()

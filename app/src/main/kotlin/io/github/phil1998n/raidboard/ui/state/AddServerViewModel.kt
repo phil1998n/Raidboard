@@ -176,7 +176,7 @@ class AddServerViewModel(
 
     private suspend fun verify(address: ServerAddress, key: String, save: suspend (hostname: String?) -> Unit) {
         state.update { it.copy(busy = true, failure = null) }
-        val api = GraphQlUnraidApi(Server("check", "", address, apiKey = key))
+        val api = GraphQlUnraidApi(Server("check", "", address, apiKey = key), container.networkGeneration)
         val result = try {
             attempt { save(api.identity().hostname?.takeIf(String::isNotBlank)) }
         } finally {

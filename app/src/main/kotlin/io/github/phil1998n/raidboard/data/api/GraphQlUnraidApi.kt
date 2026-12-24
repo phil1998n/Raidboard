@@ -60,33 +60,42 @@ class GraphQlUnraidApi(
     server: Server,
     /** Zählt bei jedem Netzwechsel hoch. Danach kann unter derselben Adresse ein anderes Gerät stehen. */
     private val networkGeneration: () -> Int = { 0 },
+    /** Nur in diesem Netz darf etwas über http hinaus. `null` heißt: in jedem, in dem die Adresse wie eine Unraid-API antwortet. */
+    private val onlyInNetwork: Int? = null,
     /** Unraid meldet sonst zweimal je Sekunde. */
     private val statsTimeout: Duration = 10.seconds,
 ) : UnraidApi {
-    private class Endpoint(val http: ServerHttpClient, val queries: ApolloClient, val actions: ApolloClient) {
+    /** Zugang in einem bestimmten Netz. Über http wird er nach jedem Wechsel neu geprüft und neu angelegt. */
+    private class Access(val http: ServerHttpClient, val queries: ApolloClient, val actions: ApolloClient) {
+        @Volatile var checked = http.address.isEncrypted
+    }
+
+    private class Endpoint(val address: ServerAddress, @Volatile var access: Access) {
         val checking = Mutex()
-        @Volatile var checkedGeneration: Int? = null
     }
 
     private data class Active(val endpoint: Endpoint, val generation: Int)
 
     private val hasKey = server.apiKey != null
-    private val endpoints = server.addresses.map { address ->
-        val http = ServerHttpClient(address)
+    private val apiKey = server.apiKey.orEmpty()
+    private val endpoints = server.addresses.map { Endpoint(it, access(it)) }
+
+    private fun access(address: ServerAddress): Access {
+        val http = ServerHttpClient(address, networkGeneration)
         fun client(okHttp: okhttp3.OkHttpClient) = ApolloClient.Builder()
             .serverUrl("${address.url}/graphql")
             .okHttpClient(okHttp)
-            .addHttpHeader("x-api-key", server.apiKey.orEmpty())
+            .addHttpHeader("x-api-key", apiKey)
             .httpExposeErrorBody(true)
             .subscriptionNetworkTransport(
                 WebSocketNetworkTransport.Builder()
                     .serverUrl("${address.url}/graphql")
                     .webSocketEngine(WebSocketEngine(okHttp))
-                    .wsProtocol(GraphQLWsProtocol { mapOf("x-api-key" to server.apiKey.orEmpty()) })
+                    .wsProtocol(GraphQLWsProtocol { mapOf("x-api-key" to apiKey) })
                     .build(),
             )
             .build()
-        Endpoint(http, client(http.queries), client(http.actions))
+        return Access(http, client(http.queries), client(http.actions))
     }
 
     private val probe = ServerProbe()
@@ -100,7 +109,7 @@ class GraphQlUnraidApi(
     private val active: Endpoint? get() = lastWorking?.takeIf { it.generation == networkGeneration() }?.endpoint
 
     /** Die Adresse, die zuletzt geantwortet hat. `null`, wenn die letzte Abfrage an allen Adressen scheiterte. */
-    val answeredBy: ServerAddress? get() = lastWorking?.endpoint?.http?.address
+    val answeredBy: ServerAddress? get() = lastWorking?.endpoint?.address
 
     /**
      * Darf von jedem Thread kommen, auch aus einer abgebrochenen Coroutine. Das Schließen von TLS-Verbindungen
@@ -108,7 +117,7 @@ class GraphQlUnraidApi(
      */
     fun close() {
         CoroutineScope(Dispatchers.IO).launch {
-            endpoints.forEach {
+            endpoints.map { it.access }.forEach {
                 it.queries.close()
                 it.actions.close()
                 it.http.queries.connectionPool.evictAll()
@@ -152,7 +161,7 @@ class GraphQlUnraidApi(
 
     @OptIn(FlowPreview::class)
     override fun containerStats() = flow {
-        val endpoint = endpoint().also { it.checkBeforeSendingKey() }
+        val endpoint = endpoint().ready()
         endpoint.queries.subscription(ContainerStatsSubscription()).toFlow().collect { response ->
             response.exception?.let { throw endpoint.http.translate(it, isAction = false) }
             response.errors?.firstOrNull()?.let {
@@ -219,11 +228,11 @@ class GraphQlUnraidApi(
     override suspend fun run(action: ServerAction) {
         val mutation = action.toMutation()
         // Erst eine Abfrage, damit die Adresse feststeht. Die Aktion selbst geht genau einmal raus.
-        val endpoint = endpoint()
-        if (action is ServerAction.StartArray && action.password != null && !endpoint.http.address.isEncrypted &&
-            action.allowUnencrypted != UnencryptedConsent(endpoint.http.address, networkGeneration())
+        val access = endpoint().ready()
+        if (action is ServerAction.StartArray && action.password != null && !access.http.address.isEncrypted &&
+            action.allowUnencrypted != UnencryptedConsent(access.http.address, access.http.network)
         ) throw ApiFailure.PasswordUnencrypted()
-        val succeeded = when (val data = endpoint.execute(mutation)) {
+        val succeeded = when (val data = access.execute(mutation)) {
             is CheckForUpdatesMutation.Data -> data.refreshDockerDigests
             is VmStartMutation.Data -> data.vm.start
             is VmStopMutation.Data -> data.vm.stop
@@ -237,7 +246,10 @@ class GraphQlUnraidApi(
     }
 
     /** Zugang zur Adresse, die gerade antwortet, für die Anmeldung an der Weboberfläche und für SSH. */
-    suspend fun http(): ServerHttpClient = endpoint().also { it.checkBeforeSendingKey() }.http
+    suspend fun http(): ServerHttpClient = endpoint().ready().http
+
+    /** Zugang zu einer bestimmten Adresse des Servers, gleich welche gerade benutzt wird. */
+    suspend fun httpAt(url: String): ServerHttpClient? = endpoints.firstOrNull { it.address.url == url }?.ready()?.http
 
     private suspend fun endpoint(): Endpoint {
         if (!hasKey) throw ApiFailure.KeyUnreadable()
@@ -257,10 +269,10 @@ class GraphQlUnraidApi(
         var failure: ApiFailure? = null
         for (endpoint in listOfNotNull(first) + endpoints.filter { it !== first }) {
             try {
-                return endpoint.execute(query).also { lastWorking = Active(endpoint, generation) }
+                return endpoint.ready().execute(query).also { lastWorking = Active(endpoint, generation) }
             } catch (e: ApiFailure) {
                 if (!e.concernsAddressOnly()) throw e
-                endpoint.checkedGeneration = null
+                if (!endpoint.address.isEncrypted) endpoint.access.checked = false
                 // "Nicht erreichbar" ist die am wenigsten hilfreiche Meldung.
                 if (failure == null || failure is ApiFailure.Unreachable) failure = e
             }
@@ -279,23 +291,33 @@ class GraphQlUnraidApi(
 
     /**
      * HTTP beweist nicht, wer antwortet. Bevor der Schlüssel offen übertragen wird, muss die Adresse in diesem
-     * Netz wie eine Unraid-API antworten. Gegen ein Gerät, das sich gezielt als Unraid ausgibt, hilft nur HTTPS.
+     * Netz wie eine Unraid-API antworten. Der Zugang verbindet sich danach nur noch in diesem Netz. Gegen ein Gerät,
+     * das sich gezielt als Unraid ausgibt, hilft nur HTTPS.
      */
-    private suspend fun Endpoint.checkBeforeSendingKey() {
-        if (http.address.isEncrypted || checkedGeneration == networkGeneration()) return
-        checking.withLock {
-            val generation = networkGeneration()
-            if (checkedGeneration == generation) return
-            probe.check(http.address)
-            checkedGeneration = generation
+    private suspend fun Endpoint.ready(): Access {
+        fun Access.isReady() = address.isEncrypted || checked && http.network == networkGeneration()
+        if (!hasKey) throw ApiFailure.KeyUnreadable()
+        access.takeIf { it.isReady() }?.let { return it }
+        return checking.withLock {
+            access.takeIf { it.isReady() }?.let { return it }
+            // Zuerst anlegen: Wechselt das Netz während der Prüfung, gilt sie nicht für das neue.
+            val next = access.takeIf { it.http.network == networkGeneration() } ?: access(address)
+            if (onlyInNetwork != null && next.http.network != onlyInNetwork) throw ApiFailure.Unreachable()
+            probe.check(address)
+            next.checked = true
+            if (next !== access) {
+                val old = access
+                access = next
+                withContext(Dispatchers.IO) { old.http.queries.connectionPool.evictAll() }
+            }
+            next
         }
     }
 
     /** Läuft ganz abseits des Haupt-Threads: Apollo liest den Inhalt von Fehlerantworten erst beim Aufrufer. */
     @OptIn(ApolloExperimental::class)
-    private suspend fun <D : Operation.Data> Endpoint.execute(operation: Operation<D>): D = withContext(Dispatchers.IO) {
+    private suspend fun <D : Operation.Data> Access.execute(operation: Operation<D>): D = withContext(Dispatchers.IO) {
         if (!hasKey) throw ApiFailure.KeyUnreadable()
-        checkBeforeSendingKey()
         val isAction = operation is Mutation<*>
         @Suppress("UNCHECKED_CAST")
         val response = when (operation) {

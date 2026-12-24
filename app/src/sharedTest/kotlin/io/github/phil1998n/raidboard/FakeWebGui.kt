@@ -98,7 +98,7 @@ class FakeWebGui {
         if (fields["csrf_token"] != token) return FakeUnraid.json("""{"error":"wrong csrf_token"}""", 403)
         changes += path to fields - "csrf_token"
         changeAnswer?.let { return it() }
-        if (ignoresChanges || path != "/update.htm") return html("")
+        if (ignoresChanges || path != "/update.htm" || "shareName" !in fields) return html("")
         val name = fields.getValue("shareName")
         if ("cmdEditShare" in fields) shares[name] = shares[name].orEmpty() + mapOf(
             "name" to name, "nameOrig" to name, "comment" to fields["shareComment"].orEmpty(), "allocator" to fields["shareAllocator"].orEmpty(),

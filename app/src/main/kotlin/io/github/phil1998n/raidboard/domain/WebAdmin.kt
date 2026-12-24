@@ -5,6 +5,7 @@
 package io.github.phil1998n.raidboard.domain
 
 import java.io.OutputStream
+import java.net.Socket
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -16,15 +17,16 @@ interface WebAdmin {
     /** Ob ohne neue Eingabe des Passworts gearbeitet werden kann. */
     val signedIn: StateFlow<Boolean>
 
-    /** Die Adresse, an die das Passwort ginge. Die Oberfläche warnt damit vor unverschlüsselten Verbindungen. */
-    suspend fun address(): ServerAddress
+    /** Die Adresse samt Netz, an die das Passwort ginge. Die Oberfläche warnt damit vor unverschlüsselten Verbindungen. */
+    suspend fun address(): UnencryptedConsent
 
     /**
      * Meldet als root an. Nach drei falschen Passwörtern sperrt Unraid die Anmeldung für 15 Minuten.
-     * [allowUnencrypted] ist die HTTP-Adresse, für die es ein ausdrückliches Ja gibt. Für eine andere gilt es nicht.
+     * [allowUnencrypted] ist die HTTP-Adresse, für die es ein ausdrückliches Ja gibt. Für eine andere oder nach einem
+     * Netzwechsel gilt es nicht.
      * Gemerkt wird das Passwort nur bei HTTPS.
      */
-    suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: ServerAddress? = null)
+    suspend fun signIn(password: String, remember: Boolean, allowUnencrypted: UnencryptedConsent? = null)
 
     /** Wirft [ApiFailure.SignInRequired], wenn erst das Passwort eingegeben werden muss. */
     suspend fun requireSignIn()
@@ -64,7 +66,14 @@ interface WebAdmin {
     suspend fun download(url: String, target: OutputStream)
 }
 
-class BrowserSession(val address: ServerAddress, val cookie: String) {
+class BrowserSession(
+    val address: ServerAddress,
+    val cookie: String,
+    /** Über http gilt die Sitzung nur in diesem Netz. */
+    val network: Int = 0,
+    /** Baut geprüfte Verbindungen zum Server auf. Nur bei http, dort darf die Webansicht nicht selbst verbinden. */
+    val connect: (() -> Socket)? = null,
+) {
     // Das Cookie ist so viel wert wie das Passwort.
     override fun toString() = "BrowserSession(${address.url})"
 }

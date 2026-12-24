@@ -21,7 +21,7 @@ import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.failureOrNull
 import io.github.phil1998n.raidboard.domain.ApiFailure
-import io.github.phil1998n.raidboard.domain.ServerAddress
+import io.github.phil1998n.raidboard.domain.UnencryptedConsent
 import io.github.phil1998n.raidboard.domain.WebAdmin
 import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.setup.InputField
@@ -37,7 +37,7 @@ fun SignInSheet(serverName: String, web: WebAdmin, protectScreen: (Boolean) -> U
     var password by remember(web) { mutableStateOf("") }
     var remember by remember(web) { mutableStateOf(false) }
     var busy by remember(web) { mutableStateOf(false) }
-    var address by remember(web) { mutableStateOf<ServerAddress?>(null) }
+    var address by remember(web) { mutableStateOf<UnencryptedConsent?>(null) }
     var failure by remember(web) { mutableStateOf<ApiFailure?>(null) }
 
     ProtectScreen(protectScreen)
@@ -47,7 +47,7 @@ fun SignInSheet(serverName: String, web: WebAdmin, protectScreen: (Boolean) -> U
     }
     FloatingSheet(onDismiss) { close ->
         SheetTitle(stringResource(R.string.sign_in_title), stringResource(R.string.sign_in_text))
-        val target = address
+        val target = address?.address
         val unencrypted = target != null && !target.isEncrypted
         IconRow(
             serverName, if (unencrypted) stringResource(R.string.sign_in_unencrypted) else target?.url?.substringAfter("://"),
@@ -59,7 +59,7 @@ fun SignInSheet(serverName: String, web: WebAdmin, protectScreen: (Boolean) -> U
                 busy = true
                 failure = null
                 scope.launch {
-                    val result = attempt { web.signIn(password, remember, allowUnencrypted = target.takeIf { unencrypted }) }
+                    val result = attempt { web.signIn(password, remember, allowUnencrypted = address.takeIf { unencrypted }) }
                     busy = false
                     failure = result.failureOrNull()
                     if (result.isSuccess) close(onSignedIn) else password = ""

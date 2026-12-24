@@ -89,6 +89,10 @@ class ArrayPasswordAndBatchTest {
                 withTimeout(15_000) { model.access.first { it.permissions.data != null } }
                 model.request(ServerAction.StartArray())
                 assertTrue(withTimeout(15_000) { model.confirmation.first { it?.checking == false } }!!.unencryptedConnection)
+                val before = connectivity.activeNetwork
+                @Suppress("DEPRECATION")
+                shadowOf(connectivity).setActiveNetworkInfo(connectivity.getNetworkInfo(ConnectivityManager.TYPE_WIFI))
+                assertNotEquals(before, connectivity.activeNetwork)
                 shadowOf(connectivity).networkCallbacks.forEach { it.onAvailable(connectivity.activeNetwork!!) }
                 val results = container.connection.value!!.results
                 val result = async(start = CoroutineStart.UNDISPATCHED) { runCatching { withTimeout(8_000) { results.first() } } }

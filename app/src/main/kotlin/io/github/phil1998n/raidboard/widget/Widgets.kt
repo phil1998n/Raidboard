@@ -153,7 +153,7 @@ class Widgets(
             draw()
             val fresh = coroutineScope {
                 shown.groupBy({ it.first }, { it.second }).map { (server, http) ->
-                    async { server.id to load(server, server.id == asked && stillAsked(), http.any { it }, data) }
+                    async { server.id to load(server, { server.id == asked && stillAsked() }, http.any { it }, data) }
                 }.awaitAll()
             }.toMap()
             store.update { old ->
@@ -167,7 +167,7 @@ class Widgets(
         }
     }
 
-    private suspend fun load(server: Server, asked: Boolean, httpInBackground: Boolean, data: WidgetData): (WidgetServer) -> WidgetServer {
+    private suspend fun load(server: Server, asked: () -> Boolean, httpInBackground: Boolean, data: WidgetData): (WidgetServer) -> WidgetServer {
         val answer = access.ask(server, data.salt, asked, httpInBackground, data.servers[server.id]?.network) { api ->
             snapshotOf(api.storage(), attempt { api.temperatures() }.getOrNull().orEmpty(), now())
         } ?: return { it } // Der alte Stand bleibt mit seiner Uhrzeit stehen.

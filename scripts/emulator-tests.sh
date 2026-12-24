@@ -21,14 +21,14 @@ results=app/build/outputs/androidTest-results
 rm -rf "$results"
 timeout -k 30 900 ./gradlew connectedDebugAndroidTest --console=plain || {
   status=1
-  # Der Bericht liegt nur im Artefakt, die Fehler gehören aber lesbar ins Protokoll.
-  find "$results" -name '*.xml' -exec python3 scripts/print-test-failures.py {} +
   adb logcat -d -b crash | tail -80
   adb logcat -d -s DeviceTest | tail -600
 }
 # Gradle meldet auch dann Erfolg, wenn sich die App nicht installieren ließ und kein einziger Test lief.
 count=$(find "$results" -name 'TEST-*.xml' -exec grep -ohE '<testcase ' {} + | wc -l)
 echo "Tests auf dem Gerät: $count"
+# Der Bericht liegt nur im Artefakt. Im Protokoll muss stehen, was scheiterte und was dieses Gerät übersprang.
+find "$results" -name 'TEST-*.xml' -exec python3 scripts/print-test-failures.py {} +
 [ "$count" -gt 0 ] || status=1
 ./scripts/smoke-release.sh "$1" || status=1
 exit $status
