@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
 /** Schließt das Blatt mit Animation und führt danach die übergebene Aktion aus. */
 typealias CloseSheet = (then: () -> Unit) -> Unit
 
-/** Blatt, das mit Abstand zum Rand am unteren Ende schwebt. */
+/** Blatt, das mit Abstand zum Rand am unteren Ende schwebt. Es bleibt unter der Statusleiste und über der Tastatur, was nicht passt, lässt sich scrollen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FloatingSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(close: CloseSheet) -> Unit) {
@@ -52,10 +52,9 @@ fun FloatingSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(close
     ModalBottomSheet(
         onDismiss, sheetState = state, shape = RectangleShape, containerColor = Color.Transparent,
         contentColor = Raid.colors.text, dragHandle = null, scrimColor = Color(0x990C0A0A),
-        contentWindowInsets = { WindowInsets(0) },
     ) {
         Column(
-            Modifier.navigationBarsPadding().padding(10.dp).fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
+            Modifier.padding(10.dp).fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
                 .background(Raid.colors.card).verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
