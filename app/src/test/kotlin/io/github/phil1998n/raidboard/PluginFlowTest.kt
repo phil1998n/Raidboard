@@ -9,15 +9,21 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.phil1998n.raidboard.data.net.FoundServer
 import io.github.phil1998n.raidboard.data.net.ServerFinder
+import io.github.phil1998n.raidboard.domain.Plan
+import io.github.phil1998n.raidboard.domain.Schedule
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAddress
 import io.github.phil1998n.raidboard.ui.navigation.Platform
 import io.github.phil1998n.raidboard.ui.navigation.RaidboardApp
+import io.github.phil1998n.raidboard.ui.screens.plugin.PlanActions
+import io.github.phil1998n.raidboard.ui.screens.plugin.PlansScreen
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -90,6 +96,23 @@ class PluginFlowTest {
         waitFor("Server herunterfahren, ")
         compose.onAllNodes(hasText("Entfernen") and hasClickAction()).onLast().performClick()
         compose.waitUntilDoesNotExist(hasText("Server herunterfahren"), 10_000)
+    }
+
+    /** Tag und Uhrzeit bleiben auch bei vielen Containern in der Nähe. */
+    @Test fun aLongContainerListShrinksAfterTheChoice() {
+        val names = (1..20).map { "container-$it" }
+        val saved = mutableListOf<Plan>()
+        compose.setContent { RaidboardTheme { PlansScreen(Schedule(ZoneId.of("Europe/Berlin"), emptyList()), names, false, null, PlanActions(saved::add, {}, { _, _ -> }, { _, _ -> }, {})) } }
+        tap("Aktion planen")
+        tap("container-7")
+        compose.onNodeWithText("container-8").assertDoesNotExist()
+        compose.onNodeWithText("container-7").assertIsSelected()
+        tap("Anderen wählen")
+        tap("container-20")
+        compose.onNodeWithText("container-7").assertDoesNotExist()
+        tap("Speichern")
+        compose.waitUntil(10_000) { saved.isNotEmpty() }
+        assertEquals("container-20", saved.single().target)
     }
 
     @Test fun viewOnlyShowsPlansWithoutButtons() {

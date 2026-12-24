@@ -127,6 +127,7 @@
     <string name="plan_sheet_text">Bis zum Termin müssen mindestens fünf Minuten bleiben.</string>
     <string name="plan_what">Aktion</string>
     <string name="plan_container">Container</string>
+    <string name="plan_other_container">Anderen wählen</string>
     <string name="plan_no_containers">Auf diesem Server gibt es keine Container.</string>
     <string name="plan_server_hint">Dabei stoppen das Array und alle Container. Läuft gerade eine Paritätsprüfung oder der Mover, fällt es aus. Nach dem Herunterfahren muss der Server wieder eingeschaltet werden.</string>
     <string name="plan_label_start">Container starten</string>

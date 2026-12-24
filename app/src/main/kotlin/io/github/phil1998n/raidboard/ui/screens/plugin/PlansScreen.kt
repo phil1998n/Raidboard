@@ -186,12 +186,16 @@ private fun Chip(text: String, selected: Boolean, modifier: Modifier) = Box(
 /** So weit im Voraus bietet die App einmalige Termine an. */
 private const val DAYS_AHEAD = 14L
 
+/** Ab mehr Containern schrumpft die Liste nach der Auswahl, damit Tag und Uhrzeit nicht weit unten liegen. */
+private const val FEW_CONTAINERS = 6
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlanSheet(old: Plan?, zone: ZoneId, containers: List<String>, onSave: (Plan) -> Unit, onDismiss: () -> Unit) = FloatingSheet(onDismiss) { close ->
     val today = remember { LocalDate.now(zone) }
     var action by remember { mutableStateOf(old?.action ?: PlanAction.RESTART) }
     var target by remember { mutableStateOf(old?.target.orEmpty()) }
+    var choosing by remember { mutableStateOf(false) }
     var once by remember { mutableStateOf(old?.date != null) }
     var days by remember { mutableStateOf(old?.days.orEmpty().ifEmpty { setOf(today.dayOfWeek) }) }
     var date by remember { mutableStateOf(old?.date?.takeIf { it >= today } ?: today) }
@@ -203,7 +207,11 @@ private fun PlanSheet(old: Plan?, zone: ZoneId, containers: List<String>, onSave
     when {
         action.concernsServer -> Muted(stringResource(R.string.plan_server_hint))
         known.isEmpty() -> Muted(stringResource(R.string.plan_no_containers))
-        else -> Choices(R.string.plan_container) { known.forEach { ChoiceChip(it, it == target) { target = it } } }
+        else -> Choices(R.string.plan_container) {
+            val brief = !choosing && target.isNotEmpty() && known.size > FEW_CONTAINERS
+            (if (brief) listOf(target) else known).forEach { ChoiceChip(it, it == target) { target = it; choosing = false } }
+            if (brief) SoftButton(stringResource(R.string.plan_other_container), { choosing = true })
+        }
     }
     Tabs(listOf(stringResource(R.string.plan_repeated), stringResource(R.string.plan_single)), if (once) 1 else 0, { once = it == 1 })
     if (once) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {

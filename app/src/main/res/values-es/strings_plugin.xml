@@ -127,6 +127,7 @@
     <string name="plan_sheet_text">Hacen falta al menos cinco minutos de antelación.</string>
     <string name="plan_what">Acción</string>
     <string name="plan_container">Contenedor</string>
+    <string name="plan_other_container">Elegir otro</string>
     <string name="plan_no_containers">En este servidor no hay contenedores.</string>
     <string name="plan_server_hint">Esto detiene el array y todos los contenedores. Si hay una comprobación de paridad o el mover en marcha, se omite. Después de apagarlo hay que volver a encender el servidor.</string>
     <string name="plan_label_start">Iniciar contenedor</string>

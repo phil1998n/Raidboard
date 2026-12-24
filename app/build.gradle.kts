@@ -22,7 +22,7 @@ android {
         applicationId = "io.github.phil1998n.raidboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
+        versionCode = 12
         versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Ein hängender Test soll scheitern und nicht den ganzen Lauf aufhalten.

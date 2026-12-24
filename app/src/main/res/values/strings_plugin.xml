@@ -129,6 +129,7 @@
     <string name="plan_sheet_text">It needs at least five minutes of lead time.</string>
     <string name="plan_what">Action</string>
     <string name="plan_container">Container</string>
+    <string name="plan_other_container">Choose another</string>
     <string name="plan_no_containers">There are no containers on this server.</string>
     <string name="plan_server_hint">This stops the array and all containers. If a parity check or the mover is running, it is left out. After shutting down, the server has to be switched on again.</string>
     <string name="plan_label_start">Start container</string>
