@@ -29,6 +29,9 @@ import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
@@ -219,6 +222,41 @@ class SshConnection internal constructor(private val session: Session) {
             }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { channel.disconnect() }
+        }
+    }
+
+    /**
+     * Führt [command] aus, schreibt fortlaufend nach [output] und füttert ihn über [input]. Liefert den Rückgabewert oder
+     * `null` bei abgerissener Verbindung. Ein Abbruch schließt den Kanal, denn das Schreiben lässt sich sonst nicht unterbrechen.
+     */
+    suspend fun run(command: String, output: OutputStream, errors: OutputStream, input: ((OutputStream) -> Unit)? = null): Int? = coroutineScope {
+        val channel = withContext(Dispatchers.IO) { session.openChannel("exec") as ChannelExec }
+        val guard = launch {
+            try {
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { channel.disconnect() }
+            }
+        }
+        try {
+            runInterruptible(Dispatchers.IO) {
+                channel.setCommand(command)
+                channel.setErrStream(errors)
+                val stream = channel.inputStream
+                val sink = if (input == null) null else channel.outputStream
+                channel.connect(10_000)
+                if (sink != null && input != null) try {
+                    sink.use(input)
+                } catch (e: SourceFailure) {
+                    throw e
+                } catch (_: IOException) {
+                    // Der Befehl hat vorher aufgegeben, etwa bei vollem Laufwerk. Der Rückgabewert sagt, warum.
+                }
+                stream.copyTo(output, 32 * 1024)
+                channel.awaitExit()
+            }
+        } finally {
+            guard.cancel()
         }
     }
 

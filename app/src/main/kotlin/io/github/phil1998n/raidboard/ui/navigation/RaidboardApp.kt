@@ -77,6 +77,7 @@ import io.github.phil1998n.raidboard.ui.state.readyStatus
 import io.github.phil1998n.raidboard.ui.theme.Raid
 import io.github.phil1998n.raidboard.watch.Watcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -133,6 +134,10 @@ interface Platform {
     /** Manche Startbildschirme nehmen Widgets nur aus ihrer eigenen Auswahl an. */
     val canAddWidget: Boolean get() = false
     fun addWidget() = Unit
+
+    /** Ab Android 13 bietet das System die Kachel auf Nachfrage an. */
+    val canAddTile: Boolean get() = false
+    fun addTile() = Unit
 
     /** Benachrichtigungen aufs Handy. `null` blendet sie aus. */
     val watcher: Watcher? get() = null
@@ -195,6 +200,22 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                 container.notificationsOpened()
                 nav.navigate(NotificationsRoute) { launchSingleTop = true }
             }
+        }
+    }
+
+    val shared by container.filesToUpload.collectAsStateWithLifecycle()
+    var choosingServer by remember { mutableStateOf(false) }
+    val openFiles = { nav.navigate(FilesRoute) { launchSingleTop = true } }
+    LaunchedEffect(shared, entry == null) {
+        when {
+            shared == null || entry == null -> choosingServer = false
+            data.activeServer == null || data.viewOnly -> {
+                container.uploadLater(null)
+                snackbar.showSnackbar(resources.getString(if (data.viewOnly) R.string.admin_view_only else R.string.share_no_server))
+            }
+            // Nichts soll auf dem falschen Server landen, auch nicht nur in der Demo.
+            data.servers.any { it.id != data.activeServer?.id } -> choosingServer = true
+            else -> openFiles()
         }
     }
 
@@ -273,6 +294,8 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                                 onLog = { nav.navigate(LogRoute(route.id, route.name)) },
                                 onTerminal = { kind -> nav.navigate(TerminalRoute(kind, route.name)) },
                                 onEdit = { nav.navigate(WebUiRoute(AdminPages.containerPath(route.name), route.name)) },
+                                onPin = { viewModel.setPinned(route.name, it) },
+                                onSize = { viewModel.containerSize(route.id) },
                                 onSignIn = { settingUpAccess = true },
                                 onBack = onBack,
                                 onRetry = viewModel::refresh,
@@ -307,6 +330,7 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
                             onTheme = platform::setTheme,
                             onOverview = { nav.navigate(OverviewEditRoute) },
                             onAddWidget = if (platform.canAddWidget) platform::addWidget else null,
+                            onAddTile = if (platform.canAddTile) platform::addTile else null,
                             onWatch = if (platform.watcher != null) ({ nav.navigate(WatchRoute) }) else null,
                             onPlugin = if (server != null) ({ nav.navigate(PluginRoute) }) else null,
                             onCredits = { nav.navigate(CreditsRoute) },
@@ -365,6 +389,20 @@ fun RaidboardApp(container: AppContainer, platform: Platform) {
             onDismiss = { sheetOpen = false },
         )
     }
+    if (choosingServer) ActionSheet(
+        stringResource(R.string.share_target),
+        data.servers.map { choice ->
+            SheetAction(if (choice.id == server?.id) R.drawable.ic_check else R.drawable.ic_hard_drives, choice.name) {
+                // Erst auf der Seite des richtigen Servers gibt es ein Ziel.
+                scope.launch {
+                    if (choice.id != server?.id) viewModel.activate(choice.id)
+                    container.connection.first { it?.server?.id == choice.id }
+                    openFiles()
+                }
+            }
+        },
+        { choosingServer = false },
+    )
     if (settingUpAccess) {
         val connection = container.connection.collectAsStateWithLifecycle().value
         if (connection == null) settingUpAccess = false

@@ -21,6 +21,8 @@ import org.apache.sshd.server.shell.ProcessShellFactory
 class FakeSsh(private val home: File) : AutoCloseable {
     val password = "rootpass"
     val passwordsSeen = CopyOnWriteArrayList<String>()
+    /** Was das Profil des Servers vor jedem Befehl ausgibt. */
+    @Volatile var greeting = ""
     val authorizedKeys = File(home, ".ssh/authorized_keys")
     private val shell = listOf("/bin/sh", "/system/bin/sh").first { File(it).exists() }
     var hostKeys = ecKeys()
@@ -43,12 +45,14 @@ class FakeSsh(private val home: File) : AutoCloseable {
                 .any { KeyUtils.compareKeys(it.resolvePublicKey(null, null), key) }
         }
         setCommandFactory { channel, command ->
-            val script = File.createTempFile("command", ".sh", home).apply { writeText("export HOME=${home.path}\n$command") }
+            val script = File.createTempFile("command", ".sh", home).apply { writeText("export HOME=${home.path}\n${greeting()}$command") }
             Shell(shell, script.path).createShell(channel)
         }
         shellFactory = Shell(shell, "-i")
         start()
     }
+
+    private fun greeting() = if (greeting.isEmpty()) "" else "printf '" + greeting.replace("\u0000", "\\000") + "'\n"
 
     val port get() = server.port
     val fingerprint: String get() = KeyUtils.getFingerPrint(hostKeys.public)

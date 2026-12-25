@@ -15,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -22,6 +24,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -48,11 +51,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
@@ -80,11 +85,11 @@ fun GutterBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() ->
 
 /** Grundgerüst der scrollenden Screens. Abschnitte setzen ihren Seitenabstand selbst mit [block] oder [gutter]. */
 @Composable
-fun ScreenList(modifier: Modifier = Modifier, gap: Dp = 16.dp, bottomSpace: Dp = 0.dp, content: LazyListScope.() -> Unit) {
+fun ScreenList(modifier: Modifier = Modifier, gap: Dp = 16.dp, bottomSpace: Dp = 0.dp, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     GutterBox(modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize(), state,
             contentPadding = PaddingValues(
                 top = insets.calculateTopPadding() + 16.dp,
                 bottom = insets.calculateBottomPadding() + LocalNavigationSpace.current + bottomSpace + 24.dp,
@@ -325,10 +330,8 @@ fun ScreenHeader(
 fun SubpageHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) =
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         RoundButton(R.drawable.ic_arrow_left, stringResource(R.string.back), onBack)
-        Text(
-            title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        // Lange Titel rücken erst zusammen, bevor etwas abgeschnitten wird.
+        FittingText(title, MaterialTheme.typography.headlineMedium, Modifier.weight(1f).semantics { heading() }, smallest = .55f)
         actions()
     }
 
@@ -373,9 +376,16 @@ fun Fact(label: String, value: String, modifier: Modifier = Modifier, valueColor
     modifier.clip(RoundedCornerShape(22.dp)).background(Raid.colors.soft).padding(horizontal = 18.dp, vertical = 14.dp),
     Arrangement.spacedBy(2.dp),
 ) {
-    Muted(label)
-    Text(value, color = valueColor, style = MaterialTheme.typography.titleMedium)
+    FittingText(label, MaterialTheme.typography.bodySmall, color = Raid.colors.muted)
+    FittingText(value, MaterialTheme.typography.titleMedium, color = valueColor)
 }
+
+/** Bleibt auf einer Zeile und wird dafür kleiner, statt mitten im Wort umzubrechen. */
+@Composable
+fun FittingText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified, smallest: Float = .6f) = Text(
+    text, modifier, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * smallest, maxFontSize = style.fontSize, stepSize = .5.sp),
+)
 
 @Composable
 fun SwitchRow(title: String, text: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) = Row(

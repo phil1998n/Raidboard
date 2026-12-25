@@ -310,6 +310,9 @@ private fun portText(publicPort: Int?, privatePort: Int?, type: String): String?
 private fun containerName(names: List<String>, id: String) =
     names.firstOrNull()?.removePrefix("/")?.takeIf { it.isNotBlank() } ?: id.takeLast(12)
 
+internal fun ContainerSizesQuery.Data.toDomain(): Map<String, ContainerSize> =
+    docker?.containers.orEmpty().associate { it.id to ContainerSize(it.sizeRootFs, it.sizeRw, it.sizeLog) }
+
 internal fun ContainersQuery.Data.toDomain(): List<Container> = docker?.containers.orEmpty()
     .map {
         Container(

@@ -160,6 +160,19 @@ class GraphQlUnraidApiTest {
         assertEquals(listOf("8080 → 80/tcp"), containers[1].ports)
     }
 
+    @Test fun readsTheSpaceContainersNeed() = runBlocking {
+        unraid.answers["ContainerSizes"] = { FakeUnraid.data("""{"docker":{"id":"d","containers":[{"id":"c1","sizeRootFs":"1500000000","sizeRw":20,"sizeLog":600000000},{"id":"c2","sizeRootFs":null,"sizeRw":null,"sizeLog":null}]}}""") }
+        val sizes = api.containerSizes()
+        assertEquals(ContainerSize(1_500_000_000, 20, 600_000_000), sizes["c1"])
+        assertTrue(sizes.getValue("c1").isLogLarge)
+        assertEquals(ContainerSize.NONE, sizes["c2"])
+        unraid.answers["ContainerSizes"] = {
+            FakeUnraid.json("""{"errors":[{"message":"Cannot query field \"sizeRw\"","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}""", status = 400)
+        }
+        assertFails<ApiFailure.Unsupported> { api.containerSizes() }
+        assertTrue("die Liste fragt nie danach", api.containers().isNotEmpty() && unraid.operations.count { it == "ContainerSizes" } == 2)
+    }
+
     @Test fun fallsBackToBasicContainersOnOldApi() = runBlocking {
         unraid.answers["Containers"] = {
             FakeUnraid.json(

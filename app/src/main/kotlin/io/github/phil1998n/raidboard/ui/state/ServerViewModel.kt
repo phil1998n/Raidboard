@@ -23,6 +23,7 @@ import io.github.phil1998n.raidboard.data.store.Part
 import io.github.phil1998n.raidboard.domain.*
 import java.time.Instant
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -77,6 +78,15 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
         connection.plugin().also { if (it is PluginInfo.Ready) finishPush(connection) }
     }
     private val freshPlugin = plugin.map { section -> section.readyStatus?.takeUnless { section.isStale || it.isStale(now()) } }.distinctUntilChanged()
+
+    /** Aus dem Verlauf des Plugins. Ohne ihn gibt es keine Prognose. */
+    private val forecasts: StateFlow<List<Forecast>> = combine(container.connection, freshPlugin.map { it?.isOk(PluginFeature.HISTORY) == true }.distinctUntilChanged()) { connection, measured ->
+        connection?.takeIf { measured }
+    }.distinctUntilChanged().flatMapLatest { connection ->
+        if (connection == null) flowOf(emptyList())
+        else poll(6.hours) { connection.history(HistorySpan.WEEKS) }.map { section -> section.data?.let { forecasts(it, now()) }.orEmpty() }
+    }.state(emptyList())
+
     private var pushFinished: ServerConnection? = null
 
     /** Einmal je Verbindung genügt. Ohne gemerktes Passwort bleibt es bei einem Hinweis auf der Seite des Plugins. */
@@ -132,15 +142,18 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
         .combine(ups) { state, ups -> state.copy(ups = ups) }
         .combine(wakeState) { state, wake -> state.copy(wake = wake) }
         .combine(freshPlugin) { state, plugin -> state.copy(plugin = plugin) }
+        .combine(forecasts) { state, forecasts -> state.copy(forecasts = forecasts) }
         .state(OverviewUiState(system.value, temperatures.value, storage.value, containers.value, vms.value, currentAccess().on(storage.value), false, network.value, ups.value))
     val storageScreen = combine(storage, shares, access, powerSupported, moverRunning) { storage, shares, access, rootReady, mover ->
         StorageUiState(storage, shares, access.on(storage), rootReady, mover)
     }.combine(freshPlugin) { state, plugin -> state.copy(plugin = plugin) }
+        .combine(forecasts) { state, forecasts -> state.copy(forecasts = forecasts) }
         .state(StorageUiState(storage.value, shares.value, currentAccess().on(storage.value)))
     val parityScreen = combine(parityHistory, storage) { history, storage -> ParityUiState(history, storage.data?.parity) }.state(ParityUiState())
     private val updatesCheckedAt = app.map { data -> data?.activeServer?.let { data.updatesCheckedAt[it.id] } }
-    val docker = combine(containers, containerStats, access, updatesCheckedAt) { all, stats, access, checked ->
-        DockerUiState(all, stats, access.on(all), checked)
+    private val pinned = app.map { data -> data?.activeServer?.let { data.pinned[it.id] }.orEmpty() }.distinctUntilChanged()
+    val docker = combine(containers, containerStats, access, updatesCheckedAt, pinned) { all, stats, access, checked, pinned ->
+        DockerUiState(all, stats, access.on(all), checked, pinned)
     }.state(DockerUiState(containers.value, access = currentAccess().on(containers.value)))
     val vmScreen = combine(vms, access) { vms, access -> VmsUiState(vms, access.on(vms)) }.state(VmsUiState(vms.value, currentAccess().on(vms.value)))
     val notifications = combine(unreadList, archiveList, access) { unread, archive, access -> NotificationsUiState(unread, archive, access.on(unread)) }
@@ -187,10 +200,16 @@ class ServerViewModel(private val container: AppContainer, private val now: () -
         val logs = container.connection.filterNotNull().flatMapLatest { connection ->
             poll(5.seconds, refresh) { connection.api.containerLogs(id, LOG_LINES) }
         }
-        return combine(containers, logs, containerStats, access) { all, log, stats, access ->
-            ContainerUiState(all.data?.firstOrNull { it.id == id }, all, log, stats, access.on(all))
+        return combine(containers, logs, containerStats, access, pinned) { all, log, stats, access, pinned ->
+            ContainerUiState(all.data?.firstOrNull { it.id == id }, all, log, stats, access.on(all), pinned)
         }
     }
+
+    fun setPinned(container: String, pinned: Boolean) = edit { app.value?.activeServer?.let { this.container.store.setPinned(it.id, container, pinned) } }
+
+    /** Zählt den Platzbedarf einmal je Aufruf. Beim nächsten Mal zählt der Server neu. */
+    suspend fun containerSize(id: String): Result<ContainerSize> =
+        container.connection.value?.let { connection -> attempt { connection.api.containerSizes()[id] ?: ContainerSize.NONE } } ?: Result.failure(ApiFailure.Unreachable())
 
     /** Verlauf vom Plugin. Neue Werte kommen dort höchstens alle fünf Minuten dazu. */
     fun history(span: HistorySpan): Flow<Section<History?>> = container.connection.filterNotNull().flatMapLatest { connection ->

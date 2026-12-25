@@ -39,6 +39,8 @@ sealed interface TerminalState {
     /** [entries] sind die neuesten Zeilen, die letzte zuletzt. [ended] heißt, dass nichts mehr nachkommt. */
     data class Log(val entries: List<LogEntry>, val ended: Boolean = false, val keyNotInstalled: Boolean = false, val saving: Boolean = false) : TerminalState
     /** [noShell]: Im Container gibt es kein Programm für eine Konsole. */
+    /** Der Dateimanager ist verbunden, siehe [FilesViewModel]. */
+    data object Files : TerminalState
     data class Ended(val noShell: Boolean = false) : TerminalState
     data class Failed(val failure: SshFailure, val port: Int) : TerminalState
 }
@@ -75,26 +77,11 @@ class AwayLimit(
     }
 }
 
-/** Ein Terminal zum Server, der beim Öffnen gewählt war. Es endet, sobald der Bildschirm verlassen wird. */
-class TerminalViewModel(
-    connection: ServerConnection,
-    private val target: TerminalTarget,
-    private val cleanup: CoroutineScope,
-    private val createEmulator: (onInput: (ByteArray) -> Unit, onResize: (Int, Int) -> Unit) -> TerminalEmulator = ::terminalEmulator,
-) : ViewModel() {
-    val serverName = connection.server.name
-    private val access = connection.terminal
-    private val stateFlow = MutableStateFlow<TerminalState>(TerminalState.Connecting)
+/** Der gemeinsame Weg zu einer root-Verbindung: Hostschlüssel bestätigen, anmelden, Fehler zeigen. */
+abstract class SshViewModel(protected val access: TerminalAccess) : ViewModel() {
+    protected val stateFlow = MutableStateFlow<TerminalState>(TerminalState.Connecting)
     val state: StateFlow<TerminalState> = stateFlow.asStateFlow()
-    private var job: Job? = null
-    private val away = AwayLimit(viewModelScope) { if (stateFlow.value is TerminalState.Open || stateFlow.value is TerminalState.Log) job?.cancel() }
-
-    fun left() = away.left()
-    fun returned() = away.returned()
-
-    init {
-        connect()
-    }
+    protected var job: Job? = null
 
     fun connect() = run {
         val settings = access.settings()
@@ -133,9 +120,32 @@ class TerminalViewModel(
         }
     }
 
-    private suspend fun open(login: TerminalLogin) {
+    /** Bleibt so lange, wie die Verbindung gebraucht wird. */
+    protected abstract suspend fun open(login: TerminalLogin)
+
+    protected suspend fun keyNotInstalled(login: TerminalLogin) = login is TerminalLogin.Password && login.installKey && !access.settings().keyInstalled
+}
+
+/** Ein Terminal zum Server, der beim Öffnen gewählt war. Es endet, sobald der Bildschirm verlassen wird. */
+class TerminalViewModel(
+    connection: ServerConnection,
+    private val target: TerminalTarget,
+    private val cleanup: CoroutineScope,
+    private val createEmulator: (onInput: (ByteArray) -> Unit, onResize: (Int, Int) -> Unit) -> TerminalEmulator = ::terminalEmulator,
+) : SshViewModel(connection.terminal) {
+    val serverName = connection.server.name
+    private val away = AwayLimit(viewModelScope) { if (stateFlow.value is TerminalState.Open || stateFlow.value is TerminalState.Log) job?.cancel() }
+
+    fun left() = away.left()
+    fun returned() = away.returned()
+
+    init {
+        connect()
+    }
+
+    override suspend fun open(login: TerminalLogin) {
         val session = access.open(login, target, COLUMNS, ROWS)
-        val keyNotInstalled = login is TerminalLogin.Password && login.installKey && !access.settings().keyInstalled
+        val keyNotInstalled = keyNotInstalled(login)
         if (target.kind == TerminalTarget.Kind.CONTAINER_LOG) return showLog(session, keyNotInstalled)
         var typed = false
         val input = Channel<suspend () -> Unit>(Channel.UNLIMITED)

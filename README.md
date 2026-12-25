@@ -21,14 +21,15 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 
 ## What it does
 
-- **Overview:** server status, free space, CPU, memory, temperatures, network and UPS (apcupsd or the NUT plugin). The most important values also as a home screen widget
+- **Overview:** server status, free space, CPU, memory, temperatures, network and UPS (apcupsd or the NUT plugin). The most important values also as a home screen widget and a Quick Settings tile
 - **Storage:** array, pools, shares and every disk with usage, temperature and read errors. Start and stop the array, also an encrypted one,
   check parity and see past checks, start the mover, put disks to sleep, read SMART values
-- **Containers and VMs:** start, stop and restart, several containers at once, update containers, search and save full logs, console inside a container, open web interfaces
+- **Containers and VMs:** start, stop and restart, several containers at once, update containers, pin favorites, see how much space a container and its log need, search and save full logs, console inside a container, open web interfaces
 - **Manage:** edit shares, restart or shut down the server, turn it on over the home network (Wake-on-LAN), SSH terminal, and settings, plugins and apps through Unraid's
   own web interface inside the app
+- **Files:** browse your shares over SSH, view, upload, download, rename, move and delete files, with a trash. Share files from other apps straight into a share
 - **Notifications:** read and archive Unraid's warnings, optionally also as notifications on your phone
-- **With the optional [Raidboard plugin](https://github.com/phil1998n/Raidboard_plugin) on your server:** encrypted instant messages, history over weeks,
+- **With the optional [Raidboard plugin](https://github.com/phil1998n/Raidboard_plugin) on your server:** encrypted instant messages, history over weeks, a forecast when space runs low,
   planned actions, values for graphics card, fans and ZFS, SMART values without waking disks, available plugin updates, finding the server in the home network.
   Everything else works without it
 - **Safety:** confirmations that name the server, view-only mode, app lock with fingerprint, face or screen lock
@@ -37,7 +38,7 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 
 **Tested:** Raidboard runs on a real phone with a real server (Unraid 7.4.1), including saving shares, stopping the array,
 restart, shutdown, the mover, disk standby, SMART values, Wake-on-LAN, and the plugin with instant messages and a planned
-action. Starting an encrypted array, planned restarts and shutdowns, and ZFS values have only been tested with simulated
+action. The file manager, starting an encrypted array, planned restarts and shutdowns, and ZFS values have only been tested with simulated
 servers so far.
 
 Raidboard is an independent project and is not made or endorsed by Lime Technology, Inc. Unraid® is a registered trademark
@@ -76,7 +77,7 @@ the WebGUI, which creates a separate API key for the app, or paste a key yoursel
   same network can then read the key. After every network change the app first checks without the key that an Unraid
   API answers, but a device that imitates one can still obtain the key. Prefer HTTPS.
 - The API cannot edit shares, change settings, restart the server, start the mover, switch disk standby or read SMART values. For that you can sign in with the root password, which
-  is only remembered over HTTPS and if you want it. A UPS on the NUT plugin needs this sign-in too. The terminal uses SSH with a confirmed host key.
+  is only remembered over HTTPS and if you want it. A UPS on the NUT plugin needs this sign-in too. The terminal and the file manager use SSH with a confirmed host key.
 - For access away from home use Tailscale or WireGuard. Do not expose your server to the internet.
 - Instant messages are off until you connect the phone. Your server encrypts them for this phone, Google only delivers them.
 - Sleeping disks stay asleep: the app only uses queries that do not spin them up. You wake a disk yourself.
@@ -111,6 +112,9 @@ JDK 21 and the Android SDK are required.
 | `background` | Queries without the open app, shared by widget and notifications |
 | `watch` | Phone notifications |
 | `push` | Instant messages of the optional plugin: registration, decryption |
+| `transfer` | File transfers, sharing from other apps |
+| `work` | Transfers and updates in the notification shade |
+| `tile` | Quick Settings tile |
 | `widget` | Home screen widget: values, background refresh, setup |
 
 `app/src/main/graphql/schema.graphqls` contains only the part of the Unraid API that the app uses.

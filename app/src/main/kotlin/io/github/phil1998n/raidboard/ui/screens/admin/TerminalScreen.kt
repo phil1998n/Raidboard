@@ -65,11 +65,17 @@ fun TerminalScreen(serverName: String, target: TerminalTarget, state: TerminalSt
     val title = target.container ?: "SSH · $serverName"
     if (state is TerminalState.Open) return OpenTerminal(title, state, actions, modifier)
     if (state is TerminalState.Log) return LogView(title, state, actions, modifier)
+    SshConnectScreen(serverName, title, state, actions, modifier)
+}
+
+/** Alles, was vor einer root-Verbindung und nach ihrem Ende zu sehen ist. */
+@Composable
+fun SshConnectScreen(serverName: String, title: String, state: TerminalState, actions: TerminalActions, modifier: Modifier = Modifier) {
     ScreenList(modifier.imePadding()) {
         block("header") { SubpageHeader(title, actions.onBack) }
         block("state") {
             when (state) {
-                TerminalState.Connecting, is TerminalState.Open, is TerminalState.Log -> LoadingCard(stringResource(R.string.terminal_connecting))
+                TerminalState.Connecting, TerminalState.Files, is TerminalState.Open, is TerminalState.Log -> LoadingCard(stringResource(R.string.terminal_connecting))
                 is TerminalState.ConfirmHost -> ConfirmHost(state, actions)
                 is TerminalState.Login -> Login(serverName, state, actions)
                 is TerminalState.Ended -> MessageCard(

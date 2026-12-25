@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dateimanager, Übertragungen, Teilen an Raidboard -->
+    <string name="files">Files</string>
+    <string name="files_text">Browse shares, copy, move, delete</string>
+    <string name="files_search">Search this folder</string>
+    <string name="files_sort">Sort by</string>
+    <string name="files_sort_name">Name</string>
+    <string name="files_sort_newest">Newest first</string>
+    <string name="files_sort_largest">Largest first</string>
+    <string name="files_refresh">Refresh</string>
+    <string name="files_empty">This folder is empty.</string>
+    <string name="files_upload">Upload</string>
+    <string name="files_new_folder">New folder</string>
+    <string name="files_name">Name</string>
+    <string name="files_create">Create</string>
+    <string name="files_name_invalid">This name is not possible.</string>
+    <string name="files_rename">Rename</string>
+    <string name="files_move">Move</string>
+    <string name="files_download">Save to phone</string>
+    <string name="files_download_short">Download</string>
+    <string name="files_open_with">Open in another app</string>
+    <string name="files_share">Share</string>
+    <string name="files_view">View</string>
+    <string name="files_trash">Trash</string>
+    <string name="files_to_trash">Move to trash</string>
+    <string name="files_delete_short">Delete</string>
+    <string name="files_to_trash_text">You can restore it from the trash until you empty it. Until then it still takes up space.</string>
+    <string name="files_care">Containers and VMs keep their data here. Stop them before you change anything.</string>
+    <string name="files_read_only">Unraid stores Docker and VMs in here. Raidboard only shows this share.</string>
+    <string name="files_link">Link</string>
+    <string name="files_name_unreadable">Name not readable, view only</string>
+    <string name="files_more">More for %1$s</string>
+    <string name="files_more_actions">More actions</string>
+    <string name="files_select_hint">Tap entries and choose an action below</string>
+    <string name="files_choose_folder">Choose a folder</string>
+    <string name="files_choose_share">Open a share first</string>
+    <string name="files_move_here">Move here</string>
+    <string name="files_upload_here">Upload here</string>
+    <string name="files_move_note">Between shares, files stay on their current drive until the mover or you move them.</string>
+    <string name="files_trash_empty">The trash is empty.</string>
+    <string name="files_trash_note">Only things deleted in Raidboard end up here. Nothing is removed automatically.</string>
+    <string name="files_restore">Restore</string>
+    <string name="files_restored">Restored to %1$s</string>
+    <string name="files_delete_forever">Delete permanently</string>
+    <string name="files_delete_forever_title">Delete %1$s permanently?</string>
+    <string name="files_delete_forever_text">This cannot be undone.</string>
+    <string name="files_empty_trash">Empty trash</string>
+    <string name="files_empty_trash_title">Empty the trash of all shares?</string>
+    <string name="files_from">from %1$s</string>
+    <string name="files_done">Done</string>
+    <string name="files_partly">%1$d of %2$d done. Not done: %3$s.</string>
+    <string name="files_cut">Only the beginning is shown.</string>
+    <string name="files_no_preview">Raidboard can\'t show this file.</string>
+    <string name="files_no_app">No app on this phone opens this file.</string>
+    <string name="files_no_folders">Folders can\'t be downloaded. Choose files only.</string>
+    <string name="files_phone_full">Not enough space on the phone.</string>
+    <string name="files_not_found">That no longer exists.</string>
+    <string name="files_exists">The name is already taken.</string>
+    <string name="files_outside">This link leads out of the share. Raidboard doesn\'t follow it.</string>
+    <string name="files_not_mounted">No shares found. Is the array stopped?</string>
+    <string name="files_no_space">No space left on the server.</string>
+    <string name="files_protected">Raidboard doesn\'t change anything here.</string>
+    <string name="files_lost">The connection was interrupted.</string>
+    <string name="files_failed">That didn\'t work: %1$s</string>
+    <string name="files_source_failed">The file can\'t be read or saved on the phone.</string>
+    <string name="transfer_uploading">Uploading %1$s</string>
+    <string name="transfer_downloading">Downloading %1$s</string>
+    <string name="transfer_position">%1$d of %2$d</string>
+    <string name="transfer_amount">%1$s of %2$s</string>
+    <string name="transfer_cancel">Cancel transfer</string>
+    <string name="transfer_cancelled">Transfer cancelled</string>
+    <string name="transfer_failed">Transfer failed</string>
+    <string name="transfer_running">Transfer running</string>
+    <string name="transfer_channel">Transfers and updates</string>
+    <string name="share_target">Upload to server</string>
+    <string name="share_nothing">There is no file to upload.</string>
+    <string name="share_no_server">Connect a server first.</string>
+    <plurals name="files_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="files_trash_title">
+        <item quantity="one">Move %d item to the trash?</item>
+        <item quantity="other">Move %d items to the trash?</item>
+    </plurals>
+    <plurals name="files_trashed">
+        <item quantity="one">%d item moved to the trash</item>
+        <item quantity="other">%d items moved to the trash</item>
+    </plurals>
+    <plurals name="files_moved">
+        <item quantity="one">%d item moved</item>
+        <item quantity="other">%d items moved</item>
+    </plurals>
+    <plurals name="files_to_upload">
+        <item quantity="one">Upload %d file</item>
+        <item quantity="other">Upload %d files</item>
+    </plurals>
+    <plurals name="files_to_move">
+        <item quantity="one">Move %d item</item>
+        <item quantity="other">Move %d items</item>
+    </plurals>
+    <plurals name="transfer_uploaded">
+        <item quantity="one">%d file uploaded</item>
+        <item quantity="other">%d files uploaded</item>
+    </plurals>
+    <plurals name="transfer_downloaded">
+        <item quantity="one">%d file saved</item>
+        <item quantity="other">%d files saved</item>
+    </plurals>
+</resources>

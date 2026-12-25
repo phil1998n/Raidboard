@@ -55,6 +55,12 @@ jobs:
       # Der Rauchtest erwartet, dass auf Port 22 nichts antwortet.
       - name: Free the SSH port
         run: sudo systemctl stop ssh.socket ssh.service || true
+      # Für den Dateimanager im Rauchtest, dessen nachgestellter Server auf diesem Rechner läuft.
+      - name: Create a share
+        run: |
+          sudo mkdir -p /mnt/user/media
+          sudo chown -R "$USER" /mnt/user
+          echo Raidboard-Probe > /mnt/user/media/hello.txt
       - name: Test on Android ${{ matrix.api-level }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
@@ -77,5 +83,6 @@ jobs:
             smoke-dark.png
             smoke-widget.png
             smoke-server.png
+            smoke-files.png
             smoke-server.log
             app/build/reports/androidTests/

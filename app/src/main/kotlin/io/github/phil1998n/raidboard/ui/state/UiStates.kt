@@ -53,6 +53,7 @@ data class OverviewUiState(
     val wake: WakeState = WakeState.UNAVAILABLE,
     /** Nur ein aktueller Stand, sonst `null`. */
     val plugin: PluginStatus? = null,
+    val forecasts: List<Forecast> = emptyList(),
 )
 
 /** Ob sich ein ausgeschalteter Server vom Handy aus wecken lässt. */
@@ -76,6 +77,7 @@ data class StorageUiState(
     /** Daten `null` heißt: Der Server verrät es nicht. */
     val moverRunning: Section<Boolean?> = Section(),
     val plugin: PluginStatus? = null,
+    val forecasts: List<Forecast> = emptyList(),
 ) {
     /** Das Plugin hat die Werte auch ohne Anmeldung, und selbst dann, wenn die Platte schläft. */
     fun hasKeptSmart(disk: Disk) = plugin?.smartOf(disk.name) != null
@@ -87,6 +89,8 @@ data class DockerUiState(
     val stats: Section<ContainerStatsMap> = Section(),
     val access: Access = Access(),
     val updatesCheckedAt: Instant? = null,
+    /** Namen der angehefteten Container. */
+    val pinned: Set<String> = emptySet(),
 )
 
 data class ParityUiState(val history: Section<List<ParityRun>> = Section(), val current: ParityStatus? = null)
@@ -97,6 +101,7 @@ data class ContainerUiState(
     val logs: Section<List<LogLine>>,
     val stats: Section<ContainerStatsMap>,
     val access: Access,
+    val pinned: Set<String> = emptySet(),
 )
 
 data class VmsUiState(val vms: Section<List<VirtualMachine>> = Section(), val access: Access = Access())

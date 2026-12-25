@@ -13,7 +13,14 @@ CONTAINERS AND VMS
 • Several containers at once if you like
 • Update containers one by one or all at once
 • Search and save logs, console inside the container
+• Pin favorites, see how much space a container needs
 • Open a container's web interface
+
+FILES
+• Browse your shares, view, rename and move files
+• Upload and download, even after you leave the app
+• Share from other apps straight into a share
+• Deleted files go to a trash first
 
 MANAGE YOUR SERVER
 • Keep an eye on network and UPS, also through the NUT plugin
@@ -23,7 +30,7 @@ MANAGE YOUR SERVER
 • Settings, plugins and apps through your server's web interface, right in the app
 
 WIDGET
-• Status, free space and temperatures on your home screen, in three sizes
+• Status, free space and temperatures on your home screen, in three sizes, plus a Quick Settings tile
 • With app lock on, it stays empty until you allow the values
 
 NOTIFICATIONS
@@ -32,7 +39,7 @@ NOTIFICATIONS
 
 WITH THE OPTIONAL RAIDBOARD PLUGIN
 • Instant messages, encrypted for your phone
-• History over days and weeks
+• History over days and weeks, a forecast when space runs low
 • Switch containers and the server at planned times
 • Graphics card, fans and ZFS in the overview
 • Latest SMART values even for sleeping disks

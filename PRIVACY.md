@@ -1,6 +1,6 @@
 # Privacy policy for Raidboard
 
-[Deutsch](#datenschutzerklärung-für-raidboard) · [Español](#política-de-privacidad-de-raidboard) · Last updated: 24 December 2026
+[Deutsch](#datenschutzerklärung-für-raidboard) · [Español](#política-de-privacidad-de-raidboard) · Last updated: 25 December 2026
 
 Raidboard is a free, open source Android app for Unraid® servers, published by the GitHub user
 [phil1998n](https://github.com/phil1998n). This policy covers the app `io.github.phil1998n.raidboard`.
@@ -18,10 +18,11 @@ encrypted through Google. The developer receives no data.**
 | Root password, only if you turn on "Remember password" (offered over HTTPS only) | Signing in to Unraid again for shares, settings, power actions, mover, disk standby and SMART values and, if the API cannot do it, container usage and the search for container updates, and the values of a UPS connected through the NUT plugin | On your phone, encrypted with a key from the Android Keystore |
 | Root password you type for signing in or for SSH | Signing in once | In memory only, not saved |
 | Sign-in cookie of Unraid | Staying signed in while the app runs | In memory. While a page of the web interface is open, also in Android's web component. Deleted on closing, or at the next start if Android ended the app in between |
-| SSH port, public host key of the server and whether a key is set up | Terminal over SSH | In the app's private storage on your phone |
-| SSH key of this phone, only if you set it up | Signing in to the terminal without a password | Private part in the Android Keystore, which never releases it. Public part on your server |
+| SSH port, public host key of the server and whether a key is set up | Terminal and file manager over SSH | In the app's private storage on your phone |
+| SSH key of this phone, only if you set it up | Signing in to the terminal and the file manager without a password | Private part in the Android Keystore, which never releases it. Public part on your server |
 | Terminal input and output, files you upload or download in the web interface | Carrying out what you do there | Not saved by the app. A download goes where you choose |
-| Settings such as app lock and view-only mode, and for each server the time of the last search for container updates | Running the app | In the app's private storage on your phone |
+| Names, sizes and dates of the files in your shares, files you view, upload or download in the file manager | Browsing your shares and carrying out what you do there | In memory only. A download goes where you choose. If you open or share a file in another app, a copy stays in the app's private cache until Raidboard starts again. What you delete goes to the folder `.Raidboard-Trash` of its share on your server until you delete it for good |
+| Settings such as app lock, view-only mode and pinned containers, and for each server the time of the last search for container updates | Running the app | In the app's private storage on your phone |
 | Container logs, SMART values and notifications of your server | Showing them to you | In memory only. A log you save goes where you choose |
 | Hardware (MAC) addresses of the server's network cards, reported by the server or typed by you | Turning the server on over your home network (Wake-on-LAN) | In the app's private storage on your phone |
 | Last values of each server: status, disks including serial numbers, shares, containers, virtual machines, network, UPS and what the API key may do, with the time | Showing something right after opening the app, until your server has answered | Encrypted in the app's private storage on your phone, with a key from the Android Keystore. Replaced by newer values, deleted when you remove the server |
@@ -58,6 +59,13 @@ App lock uses the Android system dialog. The app never receives your fingerprint
   network where the server last answered over `http` when you asked it to or left the app. Android receives the text of
   the notifications and can show it to apps you gave access to notifications. With app lock on,
   and on a lock screen that hides sensitive content, they only say that there is news. Google or other push services are not involved in this check.
+- If you share files from another app with Raidboard, it reads exactly these files and sends them only to the server and folder you choose.
+  If you open or share a file from your server in another app, that app receives a copy of this file.
+- While files are transferred or containers updated, Android shows a notification with the name of the file, container and server.
+  With app lock on, and on a lock screen that hides sensitive content, it contains no names.
+- If you add the Quick Settings tile, Android receives the name of the chosen server and its state, and Raidboard asks the server
+  each time you open the Quick Settings. It does not do so while the phone is locked or app lock is on. Over unencrypted `http` it asks only where you
+  already allowed that for the widget or the notifications.
 - If you connect the phone for instant messages, the app registers it through the Google Play services on your phone and gets a
   delivery address. Your server receives this address, a public key, the model name of your phone and the level you chose. It encrypts
   each message for your phone and hands it to Google (`fcm.googleapis.com`). Google sees the delivery address, the time, the approximate size,
@@ -74,6 +82,7 @@ If you install the app from an app store, that store processes data under its ow
 
 - **Internet** and **network state**: connect to your server and notice when the network changes.
 - **Biometrics**: optional app lock.
+- **Foreground service** and **user-initiated jobs**: finishing a transfer you started after you leave the app.
 - **Notifications** and **run at startup**: optional phone notifications, and continuing the checks after a restart.
 - **Hide overlay windows**: keeps other apps from covering confirmation prompts.
 
@@ -99,7 +108,7 @@ do not post API keys, addresses or logs there. Report security problems as descr
 
 # Datenschutzerklärung für Raidboard
 
-Stand: 24. Dezember 2026
+Stand: 25. Dezember 2026
 
 Raidboard ist eine kostenlose, quelloffene Android-App für Unraid®-Server, veröffentlicht vom GitHub-Nutzer
 [phil1998n](https://github.com/phil1998n). Diese Erklärung gilt für die App `io.github.phil1998n.raidboard`.
@@ -117,10 +126,11 @@ einschalten kannst, werden verschlüsselt über Google zugestellt. Der Entwickle
 | Root-Passwort, nur wenn du „Passwort merken“ einschaltest (nur über HTTPS möglich) | Erneute Anmeldung an Unraid für Freigaben, Einstellungen, Neustart, Herunterfahren, Mover, Plattenschlaf und SMART-Werte und, falls die API es nicht kann, die Auslastung der Container und die Suche nach Container-Updates, dazu die Werte einer USV am NUT-Plugin | Auf deinem Handy, verschlüsselt mit einem Schlüssel aus dem Android Keystore |
 | Root-Passwort, das du zum Anmelden oder für SSH eintippst | Einmalige Anmeldung | Nur im Arbeitsspeicher, wird nicht gespeichert |
 | Anmelde-Cookie von Unraid | Angemeldet bleiben, solange die App läuft | Im Arbeitsspeicher. Solange eine Seite der Weboberfläche offen ist, auch in der Webansicht von Android. Gelöscht beim Schließen, oder beim nächsten Start, falls Android die App vorher beendet hat |
-| SSH-Port, öffentlicher Schlüssel des Servers und ob ein Schlüssel eingerichtet ist | Terminal über SSH | Im geschützten Speicher der App auf deinem Handy |
-| SSH-Schlüssel dieses Handys, nur wenn du ihn einrichtest | Anmeldung am Terminal ohne Passwort | Privater Teil im Android Keystore, der ihn nie herausgibt. Öffentlicher Teil auf deinem Server |
+| SSH-Port, öffentlicher Schlüssel des Servers und ob ein Schlüssel eingerichtet ist | Terminal und Dateimanager über SSH | Im geschützten Speicher der App auf deinem Handy |
+| SSH-Schlüssel dieses Handys, nur wenn du ihn einrichtest | Anmeldung an Terminal und Dateimanager ohne Passwort | Privater Teil im Android Keystore, der ihn nie herausgibt. Öffentlicher Teil auf deinem Server |
 | Ein- und Ausgaben im Terminal, Dateien, die du in der Weboberfläche hoch- oder herunterlädst | Ausführen, was du dort tust | Die App speichert sie nicht. Ein Download landet dort, wo du es auswählst |
-| Einstellungen wie App-Sperre und „Nur ansehen“, dazu je Server der Zeitpunkt der letzten Suche nach Container-Updates | Betrieb der App | Im geschützten Speicher der App auf deinem Handy |
+| Namen, Größen und Daten der Dateien in deinen Freigaben, Dateien, die du im Dateimanager ansiehst, hoch- oder herunterlädst | Freigaben durchsuchen und ausführen, was du dort tust | Nur im Arbeitsspeicher. Ein Download landet dort, wo du es auswählst. Öffnest oder teilst du eine Datei in einer anderen App, bleibt eine Kopie im geschützten Zwischenspeicher, bis Raidboard neu startet. Was du löschst, liegt auf deinem Server im Ordner `.Raidboard-Trash` der Freigabe, bis du es endgültig löschst |
+| Einstellungen wie App-Sperre, „Nur ansehen“ und angeheftete Container, dazu je Server der Zeitpunkt der letzten Suche nach Container-Updates | Betrieb der App | Im geschützten Speicher der App auf deinem Handy |
 | Container-Protokolle, SMART-Werte und Meldungen deines Servers | Anzeige für dich | Nur im Arbeitsspeicher. Ein Protokoll, das du speicherst, landet dort, wo du es auswählst |
 | Hardware-Adressen (MAC) der Netzwerkkarten des Servers, vom Server gemeldet oder von dir eingetragen | Einschalten des Servers über dein Heimnetz (Wake-on-LAN) | Im geschützten Speicher der App auf deinem Handy |
 | Letzte Werte jedes Servers: Zustand, Platten samt Seriennummern, Freigaben, Container, virtuelle Maschinen, Netzwerk, USV und was der API-Schlüssel darf, mit Uhrzeit | Anzeige direkt nach dem Öffnen der App, bis dein Server geantwortet hat | Verschlüsselt im geschützten Speicher der App auf deinem Handy, mit einem Schlüssel aus dem Android Keystore. Neuere Werte ersetzen sie, mit dem Entfernen des Servers werden sie gelöscht |
@@ -159,6 +169,13 @@ Die App-Sperre nutzt den Systemdialog von Android. Fingerabdruck, Gesichtsdaten 
   gegeben hast. Bei eingeschalteter App-Sperre und auf einem Sperrbildschirm, der vertrauliche Inhalte
   ausblendet, steht dort nur, dass es Neues gibt. Google oder
   andere Push-Dienste sind an dieser Prüfung nicht beteiligt.
+- Teilst du Dateien aus einer anderen App mit Raidboard, liest es genau diese Dateien und schickt sie nur an den Server und in den Ordner, den du auswählst.
+  Öffnest oder teilst du eine Datei von deinem Server in einer anderen App, erhält diese App eine Kopie der Datei.
+- Solange Dateien übertragen oder Container aktualisiert werden, zeigt Android eine Benachrichtigung mit dem Namen der Datei, des Containers und des Servers.
+  Bei eingeschalteter App-Sperre und auf einem Sperrbildschirm, der vertrauliche Inhalte ausblendet, stehen darin keine Namen.
+- Fügst du die Kachel in den Schnelleinstellungen hinzu, erhält Android den Namen des gewählten Servers und seinen Zustand, und Raidboard fragt den
+  Server jedes Mal, wenn du die Schnelleinstellungen öffnest. Bei gesperrtem Handy und bei eingeschalteter App-Sperre nicht. Über unverschlüsseltes `http`
+  fragt sie nur, wo du das schon für das Widget oder die Benachrichtigungen erlaubt hast.
 - Verbindest du das Handy für Sofortmeldungen, meldet die App es über die Google-Play-Dienste auf deinem Handy an und bekommt
   eine Zustelladresse. Dein Server erhält diese Adresse, einen öffentlichen Schlüssel, den Modellnamen deines Handys und die gewählte
   Stufe. Er verschlüsselt jede Meldung für dein Handy und übergibt sie Google (`fcm.googleapis.com`). Google sieht die Zustelladresse,
@@ -176,6 +193,7 @@ Installierst du die App über einen App-Store, verarbeitet dieser Daten nach sei
 
 - **Internet** und **Netzwerkstatus**: Verbindung zu deinem Server und Erkennen eines Netzwechsels.
 - **Biometrie**: freiwillige App-Sperre.
+- **Vordergrunddienst** und **vom Nutzer gestartete Aufträge**: eine begonnene Übertragung zu Ende bringen, wenn du die App verlässt.
 - **Benachrichtigungen** und **Start beim Hochfahren**: freiwillige Benachrichtigungen, und dass die Prüfungen nach einem Neustart weiterlaufen.
 - **Überlagerungen ausblenden**: Andere Apps können Rückfragen nicht verdecken.
 
@@ -203,7 +221,7 @@ bitte veröffentliche dort keine API-Schlüssel, Adressen oder Protokolle. Siche
 
 # Política de privacidad de Raidboard
 
-Última actualización: 24 de diciembre de 2026
+Última actualización: 25 de diciembre de 2026
 
 Raidboard es una app de Android gratuita y de código abierto para servidores Unraid®, publicada por el usuario de GitHub
 [phil1998n](https://github.com/phil1998n). Esta política se aplica a la app `io.github.phil1998n.raidboard`.
@@ -221,10 +239,11 @@ se entregan cifrados a través de Google. El desarrollador no recibe ningún dat
 | Contraseña de root, solo si activas «Recordar contraseña» (solo posible con HTTPS) | Volver a iniciar sesión en Unraid para recursos compartidos, ajustes, reinicio, apagado, mover, reposo de los discos y valores SMART y, si la API no puede hacerlo, el uso de los contenedores y la búsqueda de sus actualizaciones, además de los valores de un SAI conectado mediante el plugin NUT | En tu teléfono, cifrada con una clave de Android Keystore |
 | Contraseña de root que escribes para iniciar sesión o para SSH | Iniciar sesión una vez | Solo en la memoria, no se guarda |
 | Cookie de sesión de Unraid | Mantener la sesión mientras la app está en marcha | En la memoria. Mientras hay una página de la interfaz web abierta, también en el componente web de Android. Se borra al cerrarla, o en el siguiente inicio si Android cerró antes la app |
-| Puerto SSH, clave pública del servidor y si hay una clave configurada | Terminal por SSH | En el almacenamiento privado de la app en tu teléfono |
-| Clave SSH de este teléfono, solo si la configuras | Entrar en el terminal sin contraseña | La parte privada en Android Keystore, que nunca la entrega. La parte pública en tu servidor |
+| Puerto SSH, clave pública del servidor y si hay una clave configurada | Terminal y gestor de archivos por SSH | En el almacenamiento privado de la app en tu teléfono |
+| Clave SSH de este teléfono, solo si la configuras | Entrar en el terminal y el gestor de archivos sin contraseña | La parte privada en Android Keystore, que nunca la entrega. La parte pública en tu servidor |
 | Entrada y salida del terminal, archivos que subes o descargas en la interfaz web | Ejecutar lo que haces allí | La app no los guarda. Una descarga se guarda donde tú elijas |
-| Ajustes como el bloqueo de la app y «Solo ver», y por servidor la hora de la última búsqueda de actualizaciones de contenedores | Funcionamiento de la app | En el almacenamiento privado de la app en tu teléfono |
+| Nombres, tamaños y fechas de los archivos de tus recursos compartidos, archivos que ves, subes o descargas en el gestor de archivos | Explorar tus recursos compartidos y ejecutar lo que haces allí | Solo en la memoria. Una descarga se guarda donde tú elijas. Si abres o compartes un archivo en otra app, queda una copia en la caché privada de la app hasta que Raidboard vuelva a iniciarse. Lo que eliminas queda en la carpeta `.Raidboard-Trash` del recurso compartido, en tu servidor, hasta que lo elimines definitivamente |
+| Ajustes como el bloqueo de la app, «Solo ver» y los contenedores fijados, y por servidor la hora de la última búsqueda de actualizaciones de contenedores | Funcionamiento de la app | En el almacenamiento privado de la app en tu teléfono |
 | Registros de contenedores, valores SMART y avisos de tu servidor | Mostrártelos | Solo en la memoria. Un registro que guardes va a donde tú elijas |
 | Direcciones de hardware (MAC) de las tarjetas de red del servidor, indicadas por el servidor o por ti | Encender el servidor por tu red de casa (Wake-on-LAN) | En el almacenamiento privado de la app en tu teléfono |
 | Últimos valores de cada servidor: estado, discos con números de serie, recursos compartidos, contenedores, máquinas virtuales, red, SAI y lo que permite la clave de API, con la hora | Mostrarte algo nada más abrir la app, hasta que responda tu servidor | Cifrados en el almacenamiento privado de la app en tu teléfono, con una clave de Android Keystore. Los valores nuevos los sustituyen y se borran al quitar el servidor |
@@ -262,6 +281,13 @@ El bloqueo de la app usa el diálogo del sistema Android. La app nunca recibe tu
   la red en la que respondió por `http` por última vez a petición tuya o al salir de la app. Android recibe el texto de
   las notificaciones y puede mostrarlo a apps a las que diste acceso a las notificaciones. Con el bloqueo de la app activado, y en una
   pantalla de bloqueo que oculta el contenido sensible, solo dicen que hay novedades. En esta comprobación no intervienen Google ni otros servicios push.
+- Si compartes archivos de otra app con Raidboard, lee exactamente esos archivos y los envía solo al servidor y a la carpeta que elijas.
+  Si abres o compartes un archivo de tu servidor en otra app, esa app recibe una copia del archivo.
+- Mientras se transfieren archivos o se actualizan contenedores, Android muestra una notificación con el nombre del archivo, del contenedor y del servidor.
+  Con el bloqueo de la app activado, y en una pantalla de bloqueo que oculta el contenido sensible, no contiene nombres.
+- Si añades el mosaico de los ajustes rápidos, Android recibe el nombre del servidor elegido y su estado, y Raidboard pregunta al servidor cada vez que
+  abres los ajustes rápidos. No lo hace con el teléfono bloqueado ni con el bloqueo de la app activado. Con `http` sin cifrar solo pregunta donde
+  ya lo permitiste para el widget o las notificaciones.
 - Si conectas el teléfono para los avisos al instante, la app lo registra mediante los servicios de Google Play de tu teléfono y recibe una
   dirección de entrega. Tu servidor recibe esa dirección, una clave pública, el nombre del modelo de tu teléfono y el nivel elegido. Cifra cada
   aviso para tu teléfono y se lo entrega a Google (`fcm.googleapis.com`). Google ve la dirección de entrega, la hora, el tamaño aproximado, la
@@ -280,6 +306,7 @@ Google Play.
 
 - **Internet** y **estado de la red**: conectar con tu servidor y detectar cambios de red.
 - **Biometría**: bloqueo opcional de la app.
+- **Servicio en primer plano** y **trabajos iniciados por el usuario**: terminar una transferencia que iniciaste aunque salgas de la app.
 - **Notificaciones** y **ejecutarse al inicio**: notificaciones opcionales, y que las comprobaciones sigan tras reiniciar el teléfono.
 - **Ocultar ventanas superpuestas**: impide que otras apps tapen las preguntas de confirmación.
 

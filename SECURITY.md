@@ -27,6 +27,9 @@ If you managed the server with the app, also do this on the server:
   SSH is always encrypted.
 - Signing out ends the session at every address of the server that can be reached at that moment. A session at another
   address expires by itself.
+- The file manager works as root over SSH, so share permissions do not limit it. It only changes files inside shares, does not follow links out of a
+  share and leaves the share `system` alone. Deleted files go to a trash that only root can open. "View only" turns the file manager off.
+- Raidboard only accepts files from other apps, never instructions. They are uploaded after you choose the folder, behind the app lock.
 - The first SSH connection shows the host key fingerprint. Compare it, otherwise a device in between could obtain the
   password. A changed host key is never accepted silently.
 - The SSH key of the phone cannot be copied from it, but the app can use it without asking again. Turn on the app lock.

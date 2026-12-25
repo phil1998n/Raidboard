@@ -39,6 +39,7 @@ import io.github.phil1998n.raidboard.data.store.OverviewArea
 import io.github.phil1998n.raidboard.domain.*
 import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.plugin.*
+import io.github.phil1998n.raidboard.ui.screens.storage.ForecastCard
 import io.github.phil1998n.raidboard.ui.screens.storage.ParityCard
 import io.github.phil1998n.raidboard.ui.state.OverviewUiState
 import io.github.phil1998n.raidboard.ui.state.ServerSummary
@@ -176,6 +177,8 @@ private fun LazyListScope.attention(state: OverviewUiState, statusHidden: Boolea
     if (statusHidden && storage != null && storage.hasProblems) block("status") { StatusRows(storage, actions) }
     // Läuft der Server auf Akku, ist das gerade das Wichtigste.
     state.currentUps?.takeIf { it.state != UpsStatus.State.ONLINE }?.let { block("ups") { UpsCard(it) } }
+    // Steht nur da, wenn der Platz wirklich knapp wird.
+    if (state.forecasts.isNotEmpty()) block("forecast") { ForecastCard(state.forecasts, onClick = actions.onStorage) }
     state.plugin?.brokenPools.orEmpty().forEach { block("pool/${it.name}") { BrokenPoolCard(it) } }
     if (state.storage.failure != null && state.system.failure == null) block("storageFailure") {
         SectionContent(state.storage, actions.onRetry) {}

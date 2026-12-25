@@ -7,6 +7,7 @@ package io.github.phil1998n.raidboard
 import android.app.Application
 import android.content.res.Configuration
 import android.net.ConnectivityManager
+import android.net.Uri
 import android.net.nsd.NsdManager
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -29,10 +30,14 @@ import io.github.phil1998n.raidboard.data.store.SecretCipher
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.push.Push
 import io.github.phil1998n.raidboard.push.PushStore
+import io.github.phil1998n.raidboard.transfer.SharedCopies
+import io.github.phil1998n.raidboard.transfer.Transfers
 import io.github.phil1998n.raidboard.watch.WatchStore
 import io.github.phil1998n.raidboard.watch.Watcher
 import io.github.phil1998n.raidboard.widget.WidgetStore
 import io.github.phil1998n.raidboard.widget.Widgets
+import io.github.phil1998n.raidboard.work.ContainerUpdates
+import io.github.phil1998n.raidboard.work.OngoingWork
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,9 +94,22 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
         val isViewOnly = { store.data.value?.viewOnly != false }
         return ServerConnection(
             server, scope, isViewOnly, networkGeneration, passwords = store.passwords(server.id),
-            terminal = if (server.isDemo) DemoTerminalAccess(isViewOnly) else SshAccess(server, store.sshSettings(server.id), sshKeys, isViewOnly),
+            terminal = if (server.isDemo) DemoTerminalAccess(isViewOnly) else SshAccess(server, store.sshSettings(server.id), sshKeys, isViewOnly = isViewOnly),
             onUpdatesChecked = { store.setUpdatesChecked(server.id, it) },
+            onAction = { action, result -> updates.report(server, action, result) },
         )
+    }
+
+    /** Hoch- und Herunterladen im Dateimanager. */
+    val transfers = Transfers(scope) { store.data.value?.viewOnly != false }
+    val updates = ContainerUpdates()
+
+    private val sharedFiles = MutableStateFlow<List<Uri>?>(null)
+    /** Von einer anderen App geteilt und noch ohne Ziel. */
+    val filesToUpload: StateFlow<List<Uri>?> = sharedFiles.asStateFlow()
+
+    fun uploadLater(files: List<Uri>?) {
+        sharedFiles.value = files
     }
 
     private val notificationsWish = MutableStateFlow<String?>(null)
@@ -112,6 +130,7 @@ class AppContainer(directory: File, cipher: SecretCipher, private val sshKeys: S
 
     /** Entfernt mit dem Server auch den SSH-Schlüssel dieses Handys. */
     suspend fun removeServer(id: String) {
+        transfers.cancelFor(id)
         store.removeServer(id)
         saveLastSeen()
         withContext(Dispatchers.IO) { runCatching { sshKeys.delete(id) } }
@@ -136,6 +155,8 @@ class RaidboardApplication : Application() {
         private set
     lateinit var push: Push
         private set
+    lateinit var work: OngoingWork
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -153,6 +174,10 @@ class RaidboardApplication : Application() {
         container.finder = NetworkServerFinder(getSystemService(NsdManager::class.java))
         watcher = Watcher(this, container, WatchStore(File(noBackupFilesDir, "watch.json")), push = { push })
         watcher.watch()
+        // Was andere Apps daraus lesen durften, haben sie längst gelesen.
+        container.scope.launch(Dispatchers.IO) { SharedCopies.clear(this@RaidboardApplication) }
+        work = OngoingWork(this, container)
+        work.watch()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 push.launch { showWaiting() }

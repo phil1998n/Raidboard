@@ -50,6 +50,7 @@ class SettingsActions(
     val onPlugin: (() -> Unit)? = null,
     /** `null`, wenn der Startbildschirm das nicht unterstützt. */
     val onAddWidget: (() -> Unit)? = null,
+    val onAddTile: (() -> Unit)? = null,
     val onPrivacy: () -> Unit,
     val onLicenses: () -> Unit,
     val onBack: () -> Unit,
@@ -135,6 +136,12 @@ fun SettingsScreen(
                     Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button) { choosingAreas = true },
                     leading = { IconDisc(R.drawable.ic_eye) },
                     trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
+                )
+                if (actions.onAddTile != null) IconRow(
+                    stringResource(R.string.tile_add), stringResource(R.string.tile_add_text),
+                    Modifier.clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = actions.onAddTile),
+                    leading = { IconDisc(R.drawable.ic_hard_drives) },
+                    trailing = { RaidIcon(R.drawable.ic_plus, tint = Raid.colors.muted, size = 20.dp) },
                 )
                 if (actions.onAddWidget != null) IconRow(
                     stringResource(R.string.widget_add), stringResource(R.string.widget_add_text),

@@ -175,6 +175,26 @@ tap "android.widget.EditText"
 adb shell input text "rootpass"
 adb shell input keyevent KEYCODE_ENTER
 wait_for "=\"Esc"
+# Dateien über dieselbe Verbindung. Der Rechner hat dafür in emulator.yml eine Freigabe bekommen.
+if [ -d /mnt/user/media ]; then
+  # Der erste Druck schließt oft nur die Tastatur.
+  for _ in 1 2 3; do
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml >"$dump" 2>/dev/null || true
+    grep -q '="Files' "$dump" && break
+  done
+  tap "Files"
+  wait_for "=\"Sign in over SSH"
+  tap "android.widget.EditText"
+  adb shell input text "rootpass"
+  adb shell input keyevent KEYCODE_ENTER
+  tap "media"
+  tap "hello.txt"
+  wait_for "Raidboard-Probe"
+  adb exec-out screencap -p >smoke-files.png
+fi
 
 if adb logcat -d -b crash | grep -q "$package"; then
   adb logcat -d -b crash >&2

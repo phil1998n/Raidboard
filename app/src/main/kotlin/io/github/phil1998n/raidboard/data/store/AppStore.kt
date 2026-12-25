@@ -64,6 +64,8 @@ data class AppData(
     val updatesCheckedAt: Map<String, Instant> = emptyMap(),
     /** Womit sich ein ausgeschalteter Server wecken lässt. */
     val wake: Map<String, WakeSettings> = emptyMap(),
+    /** Angeheftete Container je Server nach Namen: Bei einem Update bekommt der Container eine neue Kennung. */
+    val pinned: Map<String, Set<String>> = emptyMap(),
 ) {
     val activeServer: Server?
         get() = if (activeServerId == Server.DEMO_ID) Server.demo()
@@ -102,6 +104,7 @@ private data class StoredData(
     val hiddenAreas: Set<String> = emptySet(),
     val overviewOrder: List<String> = emptyList(),
     val hiddenOverview: Set<String> = emptySet(),
+    val pinned: Map<String, Set<String>> = emptyMap(),
 )
 
 /** Server und Einstellungen in einer Datei. API-Schlüssel und Passwörter stehen darin nur verschlüsselt. */
@@ -154,6 +157,7 @@ class AppStore(file: File, private val cipher: SecretCipher) {
             old.copy(
                 servers = old.servers.filterNot { it.id == id },
                 active = old.active.takeUnless { it == id },
+                pinned = old.pinned - id,
             )
         }
         // Wer einen Server entfernt, erwartet, dass auch in der beiseitegelegten Datei kein Schlüssel bleibt.
@@ -211,6 +215,11 @@ class AppStore(file: File, private val cipher: SecretCipher) {
     suspend fun setAreaVisible(area: NavigationArea, visible: Boolean) =
         update { it.copy(hiddenAreas = if (visible) it.hiddenAreas - area.name else it.hiddenAreas + area.name) }
 
+    suspend fun setPinned(serverId: String, container: String, pinned: Boolean) = update { old ->
+        val names = old.pinned[serverId].orEmpty().let { if (pinned) it + container else it - container }
+        old.copy(pinned = if (names.isEmpty()) old.pinned - serverId else old.pinned + (serverId to names))
+    }
+
     suspend fun setOverviewOrder(order: List<OverviewArea>) = update { old -> old.copy(overviewOrder = order.map { it.name }) }
 
     suspend fun setOverviewVisible(area: OverviewArea, visible: Boolean) =
@@ -256,6 +265,7 @@ class AppStore(file: File, private val cipher: SecretCipher) {
         hiddenAreas = NavigationArea.entries.filter { it.name in hiddenAreas }.toSet(),
         overviewOrder = OverviewArea.ordered(overviewOrder),
         hiddenOverview = OverviewArea.entries.filter { it.name in hiddenOverview }.toSet(),
+        pinned = pinned,
         ssh = servers.associate { server ->
             server.id to (server.ssh?.let { SshSettings(it.port, it.hostKey, it.keyInstalled) } ?: SshSettings())
         },

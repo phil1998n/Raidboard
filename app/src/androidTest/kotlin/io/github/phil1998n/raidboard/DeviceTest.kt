@@ -4,6 +4,9 @@
 
 package io.github.phil1998n.raidboard
 
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -44,6 +47,7 @@ import io.github.phil1998n.raidboard.data.net.LocalWaker
 import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.net.sha256
+import io.github.phil1998n.raidboard.data.ssh.DemoFiles
 import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
 import io.github.phil1998n.raidboard.data.ssh.LogBuffer
 import io.github.phil1998n.raidboard.data.ssh.LogEntry
@@ -56,6 +60,7 @@ import io.github.phil1998n.raidboard.data.web.parseSmart
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.ArrayState
 import io.github.phil1998n.raidboard.domain.BrowserSession
+import io.github.phil1998n.raidboard.domain.FilePath
 import io.github.phil1998n.raidboard.domain.MacAddress
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
@@ -64,16 +69,22 @@ import io.github.phil1998n.raidboard.domain.SshFailure
 import io.github.phil1998n.raidboard.domain.SshSettings
 import io.github.phil1998n.raidboard.domain.TerminalLogin
 import io.github.phil1998n.raidboard.domain.TerminalTarget
+import io.github.phil1998n.raidboard.transfer.SharedFiles
+import io.github.phil1998n.raidboard.transfer.UploadSource
 import io.github.phil1998n.raidboard.ui.components.FloatingSheet
 import io.github.phil1998n.raidboard.ui.screens.admin.ServerBrowser
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiActions
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiScreen
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
+import io.github.phil1998n.raidboard.work.TransferJob
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Socket
 import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -274,6 +285,36 @@ class DeviceTest {
             keys.delete("ssh-test")
             home.deleteRecursively()
         }
+    }
+
+    /** Ab Android 14 ein Auftrag, davor ein Dienst. Beides lässt Android nur unter eigenen Bedingungen zu. */
+    @Test fun aTransferShowsItsNotificationUntilItEnds() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val container = (context.applicationContext as RaidboardApplication).container
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        fun shown() = notifications.activeNotifications.filter { it.notification.extras.getString(Notification.EXTRA_TITLE) == string(R.string.transfer_uploading, "urlaub.jpg") }
+        fun held() = if (Build.VERSION.SDK_INT >= 34) TransferJob.isRunning else shown().any { it.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0 }
+        val gate = CountDownLatch(1)
+        val files = SharedFiles(DemoFiles(), container.scope)
+        waitFor(string(R.string.app_name))
+        val source = UploadSource("urlaub.jpg", 5) { object : ByteArrayInputStream("hallo".toByteArray()) {
+            override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+                gate.await(60, TimeUnit.SECONDS)
+                return super.read(bytes, offset, length)
+            }
+        } }
+        try {
+            container.transfers.upload("demo", files, FilePath(listOf("media")), listOf(source))
+            compose.waitUntil(20_000) { shown().isNotEmpty() }
+            compose.waitUntil(20_000) { held() }
+        } finally {
+            gate.countDown()
+        }
+        compose.waitUntil(20_000) { container.transfers.active.value.isEmpty() && shown().isEmpty() && !held() }
+        assertTrue("urlaub.jpg" in runBlocking { files.list(FilePath(listOf("media"))) }.map { it.name })
+        files.release()
     }
 
     @Test fun theDemoTerminalAnswers() {

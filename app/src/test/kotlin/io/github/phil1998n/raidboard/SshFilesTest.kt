@@ -1,0 +1,299 @@
+// SPDX-FileCopyrightText: 2026 Philipp Niebler
+// SPDX-License-Identifier: GPL-3.0-only
+// Zusatzregeln nach Abschnitt 7 der GPL: siehe ADDITIONAL-TERMS.md
+
+package io.github.phil1998n.raidboard
+
+import io.github.phil1998n.raidboard.data.ssh.SshClient
+import io.github.phil1998n.raidboard.data.ssh.SshFiles
+import io.github.phil1998n.raidboard.data.ssh.SshLogin
+import io.github.phil1998n.raidboard.domain.FileEntry
+import io.github.phil1998n.raidboard.domain.FileFailure
+import io.github.phil1998n.raidboard.domain.FilePath
+import io.github.phil1998n.raidboard.domain.SshFailure
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
+import kotlin.random.Random
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** Führt die Shell-Befehle wirklich aus, in einem nachgebauten /mnt. */
+class SshFilesTest {
+    @get:Rule val folder = TemporaryFolder()
+    private lateinit var ssh: FakeSsh
+    private lateinit var files: SshFiles
+    private lateinit var mnt: File
+    private val media get() = File(mnt, "user/media")
+    private val appdata get() = File(mnt, "cache/appdata")
+
+    @Before fun start() = runBlocking {
+        val base = folder.root.canonicalFile
+        ssh = FakeSsh(File(base, "home").apply { mkdirs() })
+        mnt = File(base, "mnt")
+        media.mkdirs()
+        // Exklusive Freigaben sind in Unraid Verknüpfungen direkt auf den Pool.
+        appdata.mkdirs()
+        Files.createSymbolicLink(File(mnt, "user/appdata").toPath(), appdata.toPath())
+        File(mnt, "user/system").mkdirs()
+        val known = runCatching { SshClient(listOf("127.0.0.1"), ssh.port, null).connect(SshLogin.Password("rootpass")) }
+            .exceptionOrNull().let { (it as SshFailure.HostKeyUnknown).hostKey }
+        files = SshFiles(SshClient(listOf("127.0.0.1"), ssh.port, known).connect(SshLogin.Password("rootpass")), File(mnt, "user").path)
+    }
+
+    @After fun stop() = runBlocking {
+        files.close()
+        ssh.close()
+    }
+
+    private fun path(text: String) = FilePath(text.split('/').filter(String::isNotEmpty))
+    private fun run(block: suspend () -> Unit) = runBlocking { withTimeout(60_000) { block() } }
+
+    private inline fun <reified T : Throwable> fails(crossinline block: suspend () -> Any?) {
+        val error = runCatching { runBlocking { withTimeout(20_000) { block() } } }.exceptionOrNull()
+        assertTrue("expected ${T::class.simpleName}, got $error", error is T)
+    }
+
+    private suspend fun upload(target: String, name: String, bytes: ByteArray) = files.upload(path(target), name, ByteArrayInputStream(bytes))
+    private suspend fun download(file: String) = ByteArrayOutputStream().also { files.download(path(file), it) }.toByteArray()
+
+    private val awkward = listOf("a b.txt", "it's; rm -rf ~.txt", "\$(touch pwned)", "`id`", "*", "?.txt", "back\\slash", "-rf", "neue\nZeile", "tab\there", "Größe 日本 🎬.mkv", " ", "\"quote\"")
+
+    @Test fun listsSharesAndFolders() = run {
+        File(media, "Filme").mkdirs()
+        File(media, "a.txt").writeText("hallo")
+        File(mnt, "user/lose-datei").writeText("x")
+        assertEquals(setOf("media", "appdata", "system"), files.list(FilePath()).map { it.name }.toSet())
+        assertTrue(files.list(FilePath()).all { it.kind == FileEntry.Kind.FOLDER })
+        val entries = files.list(path("media")).associateBy { it.name }
+        assertEquals(FileEntry.Kind.FOLDER, entries["Filme"]!!.kind)
+        assertEquals(5L, entries["a.txt"]!!.sizeBytes)
+        assertNotNull(entries["a.txt"]!!.modifiedAt)
+        fails<FileFailure.NotFound> { files.list(path("media/weg")) }
+    }
+
+    @Test fun treatsEveryNameAsAName() = run {
+        awkward.forEach { name ->
+            assertEquals(name, upload("media", name, name.toByteArray()))
+            assertEquals(name, String(download2(name)))
+        }
+        assertEquals(awkward.toSet(), files.list(path("media")).map { it.name }.toSet())
+        files.createFolder(path("media"), "it's * here")
+        awkward.forEach { files.move(FilePath(listOf("media", it)), FilePath(listOf("media", "it's * here", it))) }
+        assertEquals(awkward.toSet(), files.list(path("media/it's * here")).map { it.name }.toSet())
+        awkward.forEach { files.moveToTrash(FilePath(listOf("media", "it's * here", it))) }
+        assertEquals(awkward.toSet(), files.trash().map { it.name }.toSet())
+        assertEquals(emptyList<FileEntry>(), files.list(path("media/it's * here")))
+        files.trash().forEach { assertEquals(FilePath(listOf("media", "it's * here", it.name)), files.restore(it)) }
+        assertEquals(awkward.toSet(), files.list(path("media/it's * here")).map { it.name }.toSet())
+        assertEquals(emptyList<Any>(), files.trash())
+        assertFalse(File(folder.root, "home/pwned").exists())
+    }
+
+    private suspend fun download2(name: String) = ByteArrayOutputStream().also { files.download(FilePath(listOf("media", name)), it) }.toByteArray()
+
+    @Test fun transfersLargeFilesUnchanged() = run {
+        val bytes = Random(1).nextBytes(12_345_678)
+        var progress = 0L
+        files.upload(path("media"), "gross.bin", ByteArrayInputStream(bytes)) { progress = it }
+        assertEquals(bytes.size.toLong(), progress)
+        assertArrayEquals(bytes, File(media, "gross.bin").readBytes())
+        var total = 0L
+        val target = ByteArrayOutputStream()
+        files.download(path("media/gross.bin"), target) { _, size -> total = size }
+        assertArrayEquals(bytes, target.toByteArray())
+        assertEquals(bytes.size.toLong(), total)
+        assertArrayEquals(bytes.copyOf(1000), files.readStart(path("media/gross.bin"), 1000))
+        assertEquals("leer", upload("media", "leer", ByteArray(0)))
+        assertEquals(0, download("media/leer").size)
+    }
+
+    @Test fun ignoresWhatTheProfilePrints() = run {
+        // So käme eine Ausgabe aus .bashrc an: vor allem anderen.
+        ssh.greeting = "Willkommen\u0000auf\tTower"
+        File(media, "a.txt").writeText("hallo")
+        assertEquals(listOf("a.txt"), files.list(path("media")).map { it.name })
+        assertEquals("hallo", String(download("media/a.txt")))
+    }
+
+    @Test fun neverOverwrites() = run {
+        File(media, "a.txt").writeText("alt")
+        File(media, "b.txt").writeText("b")
+        File(media, "ordner").mkdirs()
+        assertEquals("a (2).txt", upload("media", "a.txt", "neu".toByteArray()))
+        assertEquals("a (3).txt", upload("media", "a.txt", "neu".toByteArray()))
+        fails<FileFailure.Exists> { files.move(path("media/b.txt"), path("media/a.txt")) }
+        fails<FileFailure.Exists> { files.move(path("media/b.txt"), path("media/ordner")) }
+        fails<FileFailure.Exists> { files.move(path("media/ordner"), path("media/ordner/tiefer")) }
+        fails<FileFailure.Exists> { files.createFolder(path("media"), "a.txt") }
+        assertEquals("alt", File(media, "a.txt").readText())
+        assertEquals("b", File(media, "b.txt").readText())
+        assertEquals(0, File(media, "ordner").list()!!.size)
+        // Auch eine Verknüpfung ins Leere belegt den Namen.
+        Files.createSymbolicLink(File(media, "link").toPath(), File(media, "fehlt").toPath())
+        assertEquals("link (2)", upload("media", "link", "x".toByteArray()))
+        assertFalse(File(media, "fehlt").exists())
+    }
+
+    @Test fun staysInsideTheShare() = run {
+        val secret = File(mnt, "geheim").apply { mkdirs() }
+        File(secret, "shadow").writeText("root")
+        Files.createSymbolicLink(File(media, "raus").toPath(), secret.toPath())
+        Files.createSymbolicLink(File(media, "datei").toPath(), File(secret, "shadow").toPath())
+        Files.createSymbolicLink(File(mnt, "user/falsch").toPath(), secret.toPath())
+        File(media, "drin").mkdirs()
+        File(media, "drin/a").writeText("a")
+        Files.createSymbolicLink(File(media, "innen").toPath(), File(media, "drin/a").toPath())
+        assertTrue(files.list(path("media")).first { it.name == "raus" }.isLink)
+        fails<FileFailure.Outside> { files.list(path("media/raus")) }
+        fails<FileFailure.Outside> { files.list(path("falsch")) }
+        fails<FileFailure.Outside> { download("media/datei") }
+        fails<FileFailure.Outside> { files.readStart(path("media/datei"), 10) }
+        fails<FileFailure.Outside> { upload("media/raus", "neu", "x".toByteArray()) }
+        fails<FileFailure.Outside> { files.moveToTrash(path("media/raus/shadow")) }
+        fails<FileFailure.Outside> { files.move(path("media/drin/a"), path("media/raus/a")) }
+        assertEquals("a", String(download("media/innen")))
+        // Gelöscht wird nur die Verknüpfung selbst.
+        files.moveToTrash(path("media/raus"))
+        files.trash().forEach { files.deleteForever(it) }
+        assertEquals("root", File(secret, "shadow").readText())
+        assertEquals(listOf("shadow"), secret.list()!!.toList())
+    }
+
+    @Test fun refusesATrashThatLeadsElsewhere() = run {
+        val other = File(mnt, "anderswo").apply { mkdirs() }
+        File(media, "a").writeText("a")
+        Files.createSymbolicLink(File(media, FilePath.TRASH).toPath(), other.toPath())
+        fails<FileFailure.Outside> { files.moveToTrash(path("media/a")) }
+        assertEquals(emptyList<Any>(), files.trash())
+        assertTrue(File(media, "a").exists())
+        assertEquals(0, other.list()!!.size)
+    }
+
+    @Test fun keepsDeletedThingsUntilTheyAreRemoved() = run {
+        File(media, "Filme/Alt").mkdirs()
+        File(media, "Filme/Alt/film.mkv").writeText("film")
+        File(appdata, "conf").writeText("c")
+        files.moveToTrash(path("media/Filme/Alt"))
+        files.moveToTrash(path("appdata/conf"))
+        // Der Papierkorb gehört dem jeweiligen Speicherort und taucht in der Liste nicht auf.
+        assertTrue(File(appdata, FilePath.TRASH).exists())
+        assertFalse(files.list(path("media")).any { it.name == FilePath.TRASH })
+        assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(File(media, FilePath.TRASH).toPath())))
+        val alt = files.trash().first { it.name == "Alt" }
+        assertEquals(path("media/Filme"), alt.from)
+        assertEquals(FileEntry.Kind.FOLDER, alt.kind)
+        assertNotNull(alt.deletedAt)
+        // Der alte Ordner ist weg und wird neu angelegt.
+        File(media, "Filme").delete()
+        assertEquals(path("media/Filme/Alt"), files.restore(alt))
+        assertEquals("film", File(media, "Filme/Alt/film.mkv").readText())
+        // Ist der Platz inzwischen belegt, bleibt beides erhalten.
+        files.moveToTrash(path("media/Filme/Alt"))
+        File(media, "Filme/Alt").mkdirs()
+        assertEquals(path("media/Filme/Alt (2)"), files.restore(files.trash().first { it.name == "Alt" }))
+        files.deleteForever(files.trash().single())
+        assertEquals(emptyList<Any>(), files.trash())
+        assertFalse(File(appdata, "conf").exists())
+        fails<FileFailure.NotFound> { files.deleteForever(alt) }
+    }
+
+    @Test fun ignoresAForgedOrigin() = run {
+        File(media, "a").writeText("a")
+        files.moveToTrash(path("media/a"))
+        val item = File(media, FilePath.TRASH).listFiles()!!.single()
+        File(item, "origin").writeText("../../geheim/a")
+        val entry = files.trash().single()
+        assertNull(entry.from)
+        assertEquals(path("media/a"), files.restore(entry))
+    }
+
+    @Test fun protectsSharesAndSystem() = run {
+        File(mnt, "user/system/docker.img").writeText("x")
+        fails<FileFailure.Protected> { files.moveToTrash(path("media")) }
+        fails<FileFailure.Protected> { files.move(path("media"), path("media2")) }
+        fails<FileFailure.Protected> { files.moveToTrash(path("system/docker.img")) }
+        fails<FileFailure.Protected> { upload("system", "x", ByteArray(1)) }
+        fails<FileFailure.Protected> { files.createFolder(path("system"), "x") }
+        assertEquals("x", String(download("system/docker.img")))
+        listOf("..", ".", "", "a/b", "a\u0000b", FilePath.TRASH).forEach { name ->
+            assertTrue(name, runCatching { path("media").child(name) }.isFailure)
+        }
+    }
+
+    @Test fun inheritsOwnerAndRights() = run {
+        val target = File(media, "geteilt").apply { mkdirs() }
+        Files.setPosixFilePermissions(target.toPath(), PosixFilePermissions.fromString("rwxrwxrwx"))
+        upload("media/geteilt", "a.txt", ByteArray(1))
+        files.createFolder(path("media/geteilt"), "neu")
+        fun rights(name: String) = PosixFilePermissions.toString(Files.getPosixFilePermissions(File(target, name).toPath()))
+        assertEquals("rw-rw-rw-", rights("a.txt"))
+        assertEquals("rwxrwxrwx", rights("neu"))
+        assertEquals(Files.getOwner(target.toPath()), Files.getOwner(File(target, "a.txt").toPath()))
+    }
+
+    @Test fun movesBetweenShares() = run {
+        File(media, "a").writeText("a")
+        files.move(path("media/a"), path("appdata/b"))
+        assertEquals("a", File(appdata, "b").readText())
+        assertFalse(File(media, "a").exists())
+        fails<FileFailure.NotFound> { files.move(path("media/a"), path("appdata/c")) }
+    }
+
+    @Test fun leavesNothingBehindAfterACancelledUpload() = run {
+        val started = CompletableDeferred<Unit>()
+        val endless = object : InputStream() {
+            override fun read() = 1
+        }
+        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch {
+            files.upload(path("media"), "nie", endless) { if (it > 5_000_000) started.complete(Unit) }
+        }
+        started.await()
+        withTimeout(10_000) { job.cancelAndJoin() }
+        assertEquals(emptyList<String>(), media.list()!!.toList())
+        // Die Verbindung selbst überlebt den Abbruch.
+        assertEquals("a", upload("media", "a", ByteArray(3)))
+    }
+
+    @Test fun reportsAFailingSourceAsLocal() = run {
+        val broken = object : InputStream() {
+            var count = 0
+            override fun read(): Int = if (count++ > 100_000) throw IOException("Quelle weg") else 1
+        }
+        fails<IOException> { files.upload(path("media"), "halb", broken) }
+        assertEquals(emptyList<String>(), media.list()!!.toList())
+    }
+
+    @Test fun noticesAStoppedArray() = run {
+        File(mnt, "user").renameTo(File(mnt, "weg"))
+        fails<FileFailure.NotMounted> { files.list(FilePath()) }
+        fails<FileFailure.NotMounted> { files.list(path("media")) }
+        fails<FileFailure.NotMounted> { files.trash() }
+    }
+
+    @Test fun cleansNamesFromOtherApps() {
+        assertEquals("b.jpg", FilePath.cleanName("../a/b.jpg", "Datei"))
+        assertEquals("a_b_.txt", FilePath.cleanName("a:b?.txt", "Datei"))
+        assertEquals("Datei", FilePath.cleanName("..", "Datei"))
+        assertEquals("Datei", FilePath.cleanName(null, "Datei"))
+        assertEquals("gpj.exe", FilePath.cleanName("\u202Egpj.exe", "Datei"))
+        val long = FilePath.cleanName("ü".repeat(300) + ".jpeg", "Datei")
+        assertTrue(long.endsWith(".jpeg") && long.toByteArray().size <= 255)
+        assertTrue(FilePath.numbered(long, 12).let { it.endsWith(" (12).jpeg") && FilePath.isUsableName(it) })
+        assertEquals("archiv (2)", FilePath.numbered("archiv", 2))
+    }
+}

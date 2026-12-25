@@ -35,6 +35,9 @@ interface UnraidApi {
     suspend fun containers(): List<Container>
     suspend fun containerLogs(id: String, lines: Int): List<LogLine>
 
+    /** Platzbedarf nach Kennung des Containers. Kann auf langsamen Servern Minuten dauern. */
+    suspend fun containerSizes(): Map<String, ContainerSize>
+
     /** Fortlaufende Auslastung, je Element ein Container. */
     fun containerStats(): Flow<Pair<String, ContainerStats>>
     suspend fun virtualMachines(): List<VirtualMachine>
