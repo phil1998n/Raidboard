@@ -184,6 +184,92 @@ class SshFilesTest {
         assertEquals(0, other.list()!!.size)
     }
 
+    /** In der Freigabe schreibt noch jemand, der Ordner genau während einer Aktion gegen Verknüpfungen tauscht. */
+    private suspend fun whileSomeoneSwaps(attack: () -> Boolean, action: suspend () -> Unit) {
+        val stop = java.util.concurrent.atomic.AtomicBoolean()
+        val attacker = kotlin.concurrent.thread { while (!stop.get() && !runCatching(attack).getOrDefault(false)) Thread.onSpinWait() }
+        try {
+            action()
+        } catch (_: FileFailure) {
+            // Abbrechen ist erlaubt, woanders etwas anlegen nicht.
+        } finally {
+            stop.set(true)
+            attacker.join()
+        }
+    }
+
+    private fun swap(file: File, target: File): Boolean {
+        if (!file.renameTo(File(media, "weg-${System.nanoTime()}"))) return false
+        Files.createSymbolicLink(file.toPath(), target.toPath())
+        return true
+    }
+
+    @Test fun neverFollowsALinkThatAppearsDuringAnAction() = run {
+        val outside = File(mnt, "anderswo").apply { mkdirs() }
+        val note = File(mnt, "notiz").apply { writeText("alt") }
+        Files.setPosixFilePermissions(note.toPath(), PosixFilePermissions.fromString("rw-------"))
+        val trash = File(media, FilePath.TRASH)
+        fun items() = trash.listFiles().orEmpty().filter { File(it, "origin").parentFile!!.isDirectory }
+        repeat(12) { round ->
+            File(media, "a$round").writeText("a")
+            whileSomeoneSwaps({ items().any { swap(File(it, "files"), outside) } }) { files.moveToTrash(path("media/a$round")) }
+            trash.deleteRecursively()
+            File(media, "b$round").writeText("b")
+            whileSomeoneSwaps({ items().any { Files.createSymbolicLink(File(it, "origin").toPath(), note.toPath()); true } }) { files.moveToTrash(path("media/b$round")) }
+            trash.deleteRecursively()
+            whileSomeoneSwaps({ swap(File(media, "neu$round"), note) }) { files.createFolder(path("media"), "neu$round") }
+        }
+        assertEquals(emptyList<String>(), outside.list()!!.toList())
+        assertEquals("alt", note.readText())
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(note.toPath())))
+    }
+
+    @Test fun movesFoldersToAnotherDrive() = run {
+        // Umbenennen geht zwischen Laufwerken nicht, die App kopiert dann selbst.
+        val bin = File(folder.root, "home/bin").apply { mkdirs() }
+        fun replace(command: String, script: String) = File(bin, command).run {
+            writeText("#!/bin/sh\n$script\n")
+            assertTrue(setExecutable(true))
+        }
+        ssh.prelude = "export PATH='$bin':\"\$PATH\""
+        replace("mv", "case \"\$*\" in *' /proc/self/fd/8/'*) echo 'mv: Invalid cross-device link' >&2; exit 1 ;; esac\nPATH=\${PATH#*:} exec mv \"\$@\"")
+        val old = File(media, "Alt/tief/neue\nZeile").apply { mkdirs() }
+        awkward.forEach { File(old, it).writeText(it) }
+        File(media, "Alt/leer").mkdirs()
+        Files.createSymbolicLink(File(media, "Alt/link").toPath(), File("/etc/hostname").toPath())
+        Files.setPosixFilePermissions(File(old, "*").toPath(), PosixFilePermissions.fromString("rw-r-----"))
+        File(media, "Alt/tief").setLastModified(1_600_000_000_000)
+        files.move(path("media/Alt"), path("appdata/Neu"))
+        assertFalse(File(media, "Alt").exists())
+        assertEquals(listOf("Neu"), appdata.list()!!.toList())
+        val new = File(appdata, "Neu")
+        assertEquals(setOf("tief", "leer", "link"), new.list()!!.toSet())
+        assertTrue(Files.isSymbolicLink(File(new, "link").toPath()))
+        awkward.forEach { assertEquals(it, File(new, "tief/neue\nZeile/$it").readText()) }
+        assertEquals("rw-r-----", PosixFilePermissions.toString(Files.getPosixFilePermissions(File(new, "tief/neue\nZeile/*").toPath())))
+        assertEquals(1_600_000_000_000, File(new, "tief").lastModified())
+        files.move(path("appdata/Neu/tief/neue\nZeile/*"), path("media/stern"))
+        assertEquals("*", File(media, "stern").readText())
+        // Ohne vollständige Kopie bleibt das Alte stehen.
+        replace("cp", "echo 'cp: No space left on device' >&2; exit 1")
+        fails<FileFailure.NoSpace> { files.move(path("appdata/Neu"), path("media/voll")) }
+        assertEquals(setOf("stern"), media.list()!!.toSet())
+        assertEquals("-rf", File(new, "tief/neue\nZeile/-rf").readText())
+    }
+
+    @Test fun survivesForeignThingsInTheTrash() = run {
+        fun plant(id: String, name: String, origin: String) = File(media, "${FilePath.TRASH}/$id/files/$name").apply {
+            parentFile!!.mkdirs()
+            writeText("x")
+            File(parentFile!!.parentFile, "origin").writeText(origin)
+        }
+        plant("1700000000-aaaaaaaaaaaaaaaa", "echt", "echt\u0000media\u00001600000000-bbbbbbbbbbbbbbbb\u0000f\t1\u0000erfunden\u0000erfunden")
+        assertEquals(listOf("echt"), files.trash().map { it.name })
+        files.trash().forEach { files.deleteForever(it) }
+        plant("1700000000-cccccccccccccccc", FilePath.TRASH, FilePath.TRASH)
+        fails<FileFailure.BadName> { files.restore(files.trash().single()) }
+    }
+
     @Test fun keepsDeletedThingsUntilTheyAreRemoved() = run {
         File(media, "Filme/Alt").mkdirs()
         File(media, "Filme/Alt/film.mkv").writeText("film")
@@ -231,7 +317,7 @@ class SshFilesTest {
         fails<FileFailure.Protected> { files.createFolder(path("system"), "x") }
         assertEquals("x", String(download("system/docker.img")))
         listOf("..", ".", "", "a/b", "a\u0000b", FilePath.TRASH).forEach { name ->
-            assertTrue(name, runCatching { path("media").child(name) }.isFailure)
+            assertTrue(name, runCatching { path("media").child(name) }.exceptionOrNull() is FileFailure.BadName)
         }
     }
 

@@ -192,4 +192,15 @@ class FilesFlowTest {
             app.container.uploadLater(null)
         }
     }
+
+    @Test fun survivesAppsThatShareWithoutPermission() {
+        class Refused : ShareActivity() {
+            override fun startActivity(intent: Intent?) = throw SecurityException("UID 10 does not have permission to content://com.example/1")
+        }
+        val intent = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, "content://com.example/1".toUri())
+        val activity = Robolectric.buildActivity(Refused::class.java, intent).create().get()
+        assertTrue(activity.isFinishing)
+        assertNull(app.container.filesToUpload.value)
+        assertEquals(app.getString(R.string.share_nothing), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    }
 }

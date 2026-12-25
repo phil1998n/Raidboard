@@ -61,6 +61,7 @@
     <string name="files_not_mounted">No shares found. Is the array stopped?</string>
     <string name="files_no_space">No space left on the server.</string>
     <string name="files_protected">Raidboard doesn\'t change anything here.</string>
+    <string name="files_bad_name">This name isn’t possible here.</string>
     <string name="files_lost">The connection was interrupted.</string>
     <string name="files_failed">That didn\'t work: %1$s</string>
     <string name="files_source_failed">The file can\'t be read or saved on the phone.</string>

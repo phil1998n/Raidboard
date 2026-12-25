@@ -118,6 +118,7 @@ fun fileFailureText(failure: Throwable?, context: Context): String = when (failu
     is FileFailure.NotMounted -> context.getString(R.string.files_not_mounted)
     is FileFailure.NoSpace -> context.getString(R.string.files_no_space)
     is FileFailure.Protected -> context.getString(R.string.files_protected)
+    is FileFailure.BadName -> context.getString(R.string.files_bad_name)
     is FileFailure.Lost -> context.getString(R.string.files_lost)
     is FileFailure.Other -> context.getString(R.string.files_failed, failure.detail)
     else -> context.getString(R.string.files_source_failed)

@@ -23,6 +23,8 @@ class FakeSsh(private val home: File) : AutoCloseable {
     val passwordsSeen = CopyOnWriteArrayList<String>()
     /** Was das Profil des Servers vor jedem Befehl ausgibt. */
     @Volatile var greeting = ""
+    /** Shell-Zeilen vor jedem Befehl, etwa um einen anderen Befehl zu ersetzen. */
+    @Volatile var prelude = ""
     val authorizedKeys = File(home, ".ssh/authorized_keys")
     private val shell = listOf("/bin/sh", "/system/bin/sh").first { File(it).exists() }
     var hostKeys = ecKeys()
@@ -45,7 +47,7 @@ class FakeSsh(private val home: File) : AutoCloseable {
                 .any { KeyUtils.compareKeys(it.resolvePublicKey(null, null), key) }
         }
         setCommandFactory { channel, command ->
-            val script = File.createTempFile("command", ".sh", home).apply { writeText("export HOME=${home.path}\n${greeting()}$command") }
+            val script = File.createTempFile("command", ".sh", home).apply { writeText("export HOME=${home.path}\n$prelude\n${greeting()}$command") }
             Shell(shell, script.path).createShell(channel)
         }
         shellFactory = Shell(shell, "-i")

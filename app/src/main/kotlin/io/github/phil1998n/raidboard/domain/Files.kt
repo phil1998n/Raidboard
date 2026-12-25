@@ -8,10 +8,13 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
 
-/** Ort innerhalb der Benutzerfreigaben. Ohne Teile ist es die Liste der Freigaben, der erste Teil ist die Freigabe. */
+/**
+ * Ort innerhalb der Benutzerfreigaben. Ohne Teile ist es die Liste der Freigaben, der erste Teil ist die Freigabe.
+ * Namen kommen auch vom Server, deshalb ist ein unmöglicher ein [FileFailure] und kein Programmierfehler.
+ */
 data class FilePath(val parts: List<String> = emptyList()) {
     init {
-        require(parts.all(::isUsableName) && parts.getOrNull(1) != TRASH) { "invalid path" }
+        if (!parts.all(::isUsableName) || parts.getOrNull(1) == TRASH) throw FileFailure.BadName()
     }
 
     val share: String? get() = parts.firstOrNull()
@@ -121,6 +124,8 @@ sealed class FileFailure(message: String? = null) : Exception(message) {
     class NotMounted : FileFailure()
     class NoSpace : FileFailure()
     class Protected : FileFailure()
+    /** Der Name ist an dieser Stelle nicht möglich. */
+    class BadName : FileFailure()
     /** Verbindung abgerissen. */
     class Lost : FileFailure()
     class Other(val detail: String) : FileFailure(detail)

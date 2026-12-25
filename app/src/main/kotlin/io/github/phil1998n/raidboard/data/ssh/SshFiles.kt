@@ -21,8 +21,9 @@ import kotlinx.coroutines.withContext
 /**
  * Dateien über dieselbe root-Verbindung wie das Terminal. Jede Aktion ist ein eigener Shell-Aufruf mit festen
  * Funktionen, Namen gehen nur in einfachen Anführungszeichen hinein. Vor jeder Aktion wechselt die Shell in den Ordner
- * und prüft dessen wirklichen Ort, danach arbeitet sie nur noch relativ dazu. So kann auch eine untergeschobene
- * Verknüpfung nicht aus der Freigabe herausführen.
+ * und prüft dessen wirklichen Ort, danach arbeitet sie nur noch relativ dazu. In einer Freigabe schreiben auch andere,
+ * etwa Container. Kein Befehl darf deshalb einem Weg mit mehreren Teilen oder einer Verknüpfung am Ziel folgen, auch
+ * dann nicht, wenn sie erst nach der Prüfung entsteht.
  */
 class SshFiles(private val connection: SshConnection, private val root: String = "/mnt/user") : FileSession {
     override suspend fun list(folder: FilePath): List<FileEntry> {
@@ -160,8 +161,11 @@ class SshFiles(private val connection: SshConnection, private val root: String =
 
     private fun call(function: String, folder: FilePath? = null, vararg arguments: String): String {
         val place = folder?.let { listOf(it.share ?: throw FileFailure.Protected(), it.inShare) }.orEmpty()
-        return "LC_ALL=C; export LC_ALL; ROOT=${quote(root)}; T=${FilePath.TRASH}\n$FUNCTIONS\nprintf '$MARK'\n" +
-            (listOf("rb_$function") + (place + arguments).map(::quote)).joinToString(" ")
+        // Ausdrücklich bash: Wer Unraid auf zsh oder fish umgestellt hat, bekäme sonst andere Regeln für Namen.
+        return "exec bash -c " + quote(
+            "LC_ALL=C; export LC_ALL; ROOT=${quote(root)}; T=${FilePath.TRASH}\n$FUNCTIONS\nprintf '$MARK'\n" +
+                (listOf("rb_$function") + (place + arguments).map(::quote)).joinToString(" "),
+        )
     }
 
     private suspend fun text(command: String) = ByteArrayOutputStream().also { run(command, it) }.toString("UTF-8")
@@ -204,28 +208,70 @@ class SshFiles(private val connection: SshConnection, private val root: String =
         fun quote(text: String) = "'" + text.replace("'", "'\\''") + "'"
 
         private val FUNCTIONS = $$"""
+            rb_here() { W=$(readlink -n /proc/self/cwd; printf x); W=${W%x}; } # der wirkliche Ort laut Kernel, nicht laut Shell
             rb_base() { # Freigabe: ermittelt in B ihren wirklichen Ort, bei exklusiven Freigaben ist das /mnt/<Pool>/<Name>
               [ -d "$ROOT" ] || exit $$NOT_MOUNTED
-              B=$(cd -P -- "$ROOT/$1" 2>/dev/null && pwd -P) || exit $$NOT_FOUND
+              cd -P -- "$ROOT/$1" 2>/dev/null || exit $$NOT_FOUND
+              rb_here; B=$W
               [ "${B##*/}" = "$1" ] && [ "${B%/*/*}" = "${ROOT%/*}" ] || exit $$OUTSIDE
             }
             rb_enter() { # Freigabe, Ordner darin
               rb_base "$1"
-              cd -P -- "$B/$2" 2>/dev/null || exit $$NOT_FOUND
-              case "$(pwd -P)/" in "$B/$T/"*) exit $$OUTSIDE ;; "$B/"*) ;; *) exit $$OUTSIDE ;; esac
+              cd -P -- "./$2" 2>/dev/null || exit $$NOT_FOUND
+              rb_here
+              case "$W/" in "$B/$T/"*) exit $$OUTSIDE ;; "$B/"*) ;; *) exit $$OUTSIDE ;; esac
+            }
+            rb_into() { # Unterordner des geprüften Ordners, in dem die Shell steht
+              P=$W/$1
+              cd -P -- "./$1" 2>/dev/null || exit $$NOT_FOUND
+              rb_here; [ "$W" = "$P" ] || exit $$OUTSIDE
             }
             rb_there() { [ -e "$1" ] || [ -L "$1" ]; }
-            rb_inherit() { # Besitzer und Rechte wie der Ordner, Dateien ohne Ausführen
-              chown -h "$(stat -c %u:%g .)" "$1" 2>/dev/null
-              m=$(stat -c %a .)
-              if [ -d "$1" ]; then chmod "$(printf %o $((0$m & 0777)))" "$1"; else chmod "$(printf %o $((0$m & 0666)))" "$1"; fi
-            }
-            rb_mv() { # überschreibt nie und verschiebt nie versehentlich in einen gleichnamigen Ordner
-              rb_there "$1" || exit $$NOT_FOUND
-              rb_there "$2" && exit $$EXISTS
-              mv -nT -- "$1" "$2" || return 1
-              rb_there "$1" && exit $$EXISTS
+            # Rechte wie der Ordner. Über umask, weil chmod einer inzwischen untergeschobenen Verknüpfung folgen würde.
+            rb_umask() { m=$(stat -c %a .); umask "$(printf %o $((0777 & ~0$m)))"; }
+            rb_owner() { chown -h "$(stat -c %u:%g .)" "$1" 2>/dev/null; return 0; }
+            rb_mv() { # von Ordner 8 hierher. Überschreibt nie und verschiebt nie versehentlich in einen gleichnamigen Ordner
+              rb_there "/proc/self/fd/8/$1" || exit $$NOT_FOUND
+              rb_there "./$2" && exit $$EXISTS
+              if ! e=$(mv --no-copy -nT -- "/proc/self/fd/8/$1" "./$2" 2>&1); then
+                rb_there "./$2" && exit $$EXISTS
+                case "$e" in *"Invalid cross-device link"*) rb_copy "$1" "$2"; return ;; esac
+                printf '%s\n' "$e" >&2; return 1
+              fi
+              rb_there "/proc/self/fd/8/$1" && exit $$EXISTS
               return 0
+            }
+            # Auf ein anderes Laufwerk. mv würde in Ordnern dem ganzen Weg folgen, auch wenn ihn währenddessen jemand umbiegt.
+            rb_copy() {
+              S=$(readlink -n /proc/self/fd/8; printf x); S=${S%x}
+              case "$W/" in "$S/$1/"*) return 1 ;; esac
+              t=".raidboard-$(od -An -N8 -tx8 /dev/urandom | tr -d ' ').part"
+              if ( rb_one "$1" "$t" ) && mv --no-copy -nT -- "./$t" "./$2" && ! rb_there "./$t"; then
+                rm -rf --one-file-system -- "/proc/self/fd/8/$1"
+                ! rb_there "/proc/self/fd/8/$1"; return
+              fi
+              rm -rf --one-file-system -- "./$t"
+              rb_there "./$2" && exit $$EXISTS
+              return 1
+            }
+            rb_one() { # ein Eintrag aus Ordner 8 (wirklicher Ort S) hierher, mit Besitzer, Rechten und Zeit
+              if [ -L "/proc/self/fd/8/$1" ] || [ -f "/proc/self/fd/8/$1" ]; then
+                cp --update=none -dpT -- "/proc/self/fd/8/$1" "./$2"; return
+              fi
+              [ -d "/proc/self/fd/8/$1" ] || { echo "special file: $1" >&2; return 1; }
+              mkdir -m 700 -- "./$2" || return 1
+              (
+                exec 7<.; D=$W
+                cd "/proc/self/fd/8/$1" || exit 1
+                rb_here; [ "$W" = "$S/$1" ] || exit $$OUTSIDE
+                exec 8<.; S=$W
+                cd "/proc/self/fd/7/" || exit 1
+                W=$D; rb_into "$2"
+                set -o pipefail
+                find /proc/self/fd/8/ -mindepth 1 -maxdepth 1 -printf '%f\0' |
+                  while IFS= read -r -d '' n; do rb_one "$n" "$n" </dev/null || exit 1; done || exit 1
+                chown --reference=/proc/self/fd/8/ . && chmod --reference=/proc/self/fd/8/ . && touch -r /proc/self/fd/8/ .
+              )
             }
             rb_shares() {
               [ -d "$ROOT" ] || exit $$NOT_MOUNTED
@@ -235,80 +281,91 @@ class SshFiles(private val connection: SshConnection, private val root: String =
             rb_folder() {
               rb_enter "$1" "$2"
               rb_there "./$3" && exit $$EXISTS
-              mkdir -- "./$3" && rb_inherit "./$3"
+              rb_umask; mkdir -- "./$3" && rb_owner "./$3"
             }
             rb_move() {
               rb_enter "$1" "$2"; exec 8<.
               rb_enter "$4" "$5"
-              rb_mv "/proc/self/fd/8/$3" "./$6"
+              rb_mv "$3" "$6"
             }
             rb_bin() { # wechselt in den Papierkorb der Freigabe
               rb_base "$1"
-              cd -P -- "$B" || exit $$NOT_FOUND
               [ -L "$T" ] && exit $$OUTSIDE
               if [ ! -d "$T" ]; then
                 [ -n "$2" ] || exit $$NOT_FOUND
                 mkdir -m 700 "$T" || exit 1
               fi
-              cd -P -- "./$T" && [ "$(pwd -P)" = "$B/$T" ] || exit $$OUTSIDE
+              rb_into "$T"
               # Sonst käme nach „New Permissions“ jeder an Gelöschtes.
               chown "$(id -u):$(id -g)" . && chmod 700 .
             }
             rb_trash() {
               rb_enter "$1" "$2"; exec 8<.
               rb_there "/proc/self/fd/8/$3" || exit $$NOT_FOUND
-              rb_bin "$1" new
+              rb_bin "$1" new; exec 6<.
               d="$(date +%s)-$4"
-              mkdir -m 700 "./$d" "./$d/files" && printf %s "$5" > "./$d/origin" && rb_mv "/proc/self/fd/8/$3" "./$d/files/$3" && return 0
-              rm -f "./$d/origin"; rmdir "./$d/files" "./$d"; return 1
+              mkdir -m 700 "./$d" || return 1
+              rb_into "$d"; exec 5<.
+              mkdir -m 700 ./files && printf %s "$5" | dd of=./origin conv=excl status=none || return 1
+              rb_into files
+              ( rb_mv "$3" "$3" ); r=$?
+              [ $r = 0 ] && return 0
+              cd /proc/self/fd/5/ && rmdir ./files 2>/dev/null && rm -f ./origin && cd /proc/self/fd/6/ && rmdir "./$d"
+              return $r
             }
             rb_trashed() {
               [ -d "$ROOT" ] || exit $$NOT_MOUNTED
               for s in "$ROOT"/*; do (
                 n=${s##*/}
-                rb_base "$n"; cd -P -- "$B" || exit
-                [ -d "$T" ] && [ ! -L "$T" ] && cd -P -- "./$T" || exit
-                for d in *; do
-                  [ -d "$d" ] && [ ! -L "$d" ] && [ -d "$d/files" ] && [ ! -L "$d/files" ] || continue
-                  f=$(find "./$d/files" -mindepth 1 -maxdepth 1 -printf '%y\t%s' -quit)
-                  [ -n "$f" ] || continue
-                  printf '%s\0%s\0%s\0' "$n" "$d" "$f"
-                  find "./$d/files" -mindepth 1 -maxdepth 1 -printf '%f\0' -quit
-                  [ -f "$d/origin" ] && [ ! -L "$d/origin" ] && head -c 4096 "$d/origin"
-                  printf '\0'
-                done
+                rb_base "$n"; [ -d "$T" ] && [ ! -L "$T" ] || exit
+                rb_into "$T"
+                for d in *; do (
+                  [ -d "./$d/files" ] || exit
+                  rb_into "$d"; o=
+                  # Nullen trennen die Felder und dürfen nicht aus der Notiz kommen.
+                  [ -f ./origin ] && o=$(dd if=./origin iflag=nofollow,nonblock bs=4096 count=1 status=none | tr -d '\0'; printf x)
+                  rb_into files
+                  f=$(find . -mindepth 1 -maxdepth 1 -printf '%y\t%s\n%f' -quit; printf x)
+                  [ "$f" != x ] || exit
+                  f=${f%x}
+                  printf '%s\0%s\0%s\0%s\0%s\0' "$n" "$d" "${f%%$'\n'*}" "${f#*$'\n'}" "${o%x}"
+                ); done
               ); done
               return 0
             }
-            rb_item() { [ -d "./$1" ] && [ ! -L "./$1" ] || exit $$NOT_FOUND; }
             rb_restore() {
-              rb_bin "$1"; rb_item "$4"; rb_item "$4/files"; exec 8<.
+              rb_bin "$1"; exec 7<.
+              rb_into "$4"; rb_into files; exec 8<.
               rb_enter "$1" "$2"
-              rb_mv "/proc/self/fd/8/$4/files/$5" "./$3" || return 1
-              cd /proc/self/fd/8/ && rm -rf --one-file-system -- "./$4"
+              rb_mv "$5" "$3" || return 1
+              cd /proc/self/fd/7/ && rm -rf --one-file-system -- "./$4"
             }
             rb_delete() {
-              rb_bin "$1"; rb_item "$3"
+              rb_bin "$1"
+              [ -d "./$3" ] && [ ! -L "./$3" ] || exit $$NOT_FOUND
               rm -rf --one-file-system -- "./$3" && ! rb_there "./$3"
             }
-            rb_file() { # ermittelt in F die Datei, auch hinter einer Verknüpfung innerhalb der Freigabe
+            rb_file() { # öffnet die Datei als 9, auch hinter einer Verknüpfung innerhalb der Freigabe. Geprüft wird, was wirklich offen ist
               rb_enter "$1" "$2"
-              F="./$3"
-              rb_there "$F" || exit $$NOT_FOUND
-              if [ -L "$F" ]; then
-                F=$(readlink -f -- "$F") || exit $$NOT_FOUND
+              rb_there "./$3" || exit $$NOT_FOUND
+              if [ -L "./$3" ]; then
+                F=$(readlink -f -- "./$3") || exit $$NOT_FOUND
                 case "$F" in "$B/$T/"*) exit $$OUTSIDE ;; "$B/"*) ;; *) exit $$OUTSIDE ;; esac
               fi
-              [ -f "$F" ] || exit $$NOT_FOUND
+              [ -f "./$3" ] || exit $$NOT_FOUND
+              exec 9<"./$3" || exit $$NOT_FOUND
+              F=$(readlink /proc/self/fd/9)
+              case "$F" in "$B/$T/"*) exit $$OUTSIDE ;; "$B/"*) ;; *) exit $$OUTSIDE ;; esac
+              [ -f /proc/self/fd/9 ] || exit $$NOT_FOUND
             }
-            rb_start() { rb_file "$@"; head -c "$4" -- "$F"; }
-            rb_read() { rb_file "$@"; printf '%s\0' "$(stat -c %s -- "$F")" && cat -- "$F"; }
-            rb_receive() { rb_enter "$1" "$2"; umask 077; set -C; cat > "./$3"; }
+            rb_start() { rb_file "$@"; head -c "$4" <&9; }
+            rb_read() { rb_file "$@"; printf '%s\0' "$(stat -L -c %s /proc/self/fd/9)" && cat <&9; }
+            rb_receive() { rb_enter "$1" "$2"; rb_umask; dd of="./$3" conv=excl bs=64K status=none; }
             rb_finish() { # Teil, Name, erwartete Größe
-              rb_enter "$1" "$2"
+              rb_enter "$1" "$2"; exec 8<.
               [ -f "./$3" ] && [ ! -L "./$3" ] && [ "$(stat -c %s "./$3")" = "$5" ] || return 1
               rb_there "./$4" && exit $$EXISTS
-              rb_inherit "./$3" && rb_mv "./$3" "./$4"
+              rb_owner "./$3"; rb_mv "$3" "$4"
             }
             rb_discard() { rb_enter "$1" "$2"; rm -f -- "./$3"; }
         """.trimIndent()

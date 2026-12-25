@@ -37,21 +37,27 @@ internal fun isForeignContent(uri: Uri, ownPackage: String) = uri.scheme == Cont
  * Ziel für „Teilen“. MainActivity nimmt von außen bewusst nichts an, deshalb prüft diese Activity, was ankommt, und
  * hinterlegt es in der App. Wohin es geht, entscheidet immer erst jemand hinter der App-Sperre.
  */
-class ShareActivity : Activity() {
+open class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val files = sharedFiles(intent).filter { isForeignContent(it, packageName) }.distinct().take(MOST)
-        if (files.isEmpty()) Toast.makeText(this, inAppLanguage().getString(R.string.share_nothing), Toast.LENGTH_LONG).show()
-        else {
-            (applicationContext as RaidboardApplication).container.uploadLater(files)
+        if (files.isEmpty() || !passOn(files)) Toast.makeText(this, inAppLanguage().getString(R.string.share_nothing), Toast.LENGTH_LONG).show()
+        finish()
+    }
+
+    /** Das Leserecht gilt nur für diese Activity und muss weitergereicht werden. Ohne eigenes Recht lehnt Android das ab. */
+    private fun passOn(files: List<Uri>): Boolean {
+        try {
             startActivity(
                 Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    // Das Leserecht gilt nur für diese Activity und muss weitergereicht werden.
                     .apply { clipData = clip(files) },
             )
+        } catch (_: SecurityException) {
+            return false
         }
-        finish()
+        (applicationContext as RaidboardApplication).container.uploadLater(files)
+        return true
     }
 
     companion object {
