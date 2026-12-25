@@ -118,7 +118,7 @@ class OngoingWork(private val context: Context, private val container: AppContai
             TransferJob.finishAllExcept(active.map { it.id }.toSet(), jobs)
         } else {
             val service = Intent(context, TransferService::class.java)
-            if (active.isEmpty()) context.stopService(service)
+            if (active.isEmpty()) TransferService.finish()
             // Scheitert der Start, läuft die Übertragung trotzdem, nur ohne die Zusage von Android.
             else new.forEach { transfer ->
                 runCatching {
@@ -303,8 +303,26 @@ class TransferService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val transfers = raidboard.container.transfers
         startForeground(OngoingWork.SERVICE_ID, raidboard.work.transferNotification(transfers.current.value))
-        if (transfers.active.value.isEmpty()) stopSelf()
+        current = this to startId
+        // Eine kleine Datei ist oft schon übertragen, bevor Android den Dienst startet.
+        if (transfers.active.value.isEmpty()) finish()
         return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        if (current?.first === this) current = null
+    }
+
+    internal companion object {
+        private var current: Pair<TransferService, Int>? = null
+
+        /**
+         * Beendet nur, was sich schon als Vordergrunddienst gemeldet hat. Hielte die App einen angeforderten Start vorher auf,
+         * ließe Android sie abstürzen. Wartet noch einer, bewirkt die ältere Nummer nichts, und er beendet sich selbst.
+         */
+        fun finish() {
+            current?.let { (service, startId) -> service.stopSelf(startId) }
+        }
     }
 }
 

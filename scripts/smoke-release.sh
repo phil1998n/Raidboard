@@ -177,14 +177,8 @@ adb shell input keyevent KEYCODE_ENTER
 wait_for "=\"Esc"
 # Dateien über dieselbe Verbindung. Der Rechner hat dafür in emulator.yml eine Freigabe bekommen.
 if [ -d /mnt/user/media ]; then
-  # Der erste Druck schließt oft nur die Tastatur.
-  for _ in 1 2 3; do
-    adb shell input keyevent KEYCODE_BACK
-    sleep 2
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-    adb shell cat /sdcard/ui.xml >"$dump" 2>/dev/null || true
-    grep -q '="Files' "$dump" && break
-  done
+  # Die Zurück-Taste gehört im Terminal dem Terminal.
+  tap "Back"
   tap "Files"
   wait_for "=\"Sign in over SSH"
   tap "android.widget.EditText"

@@ -243,7 +243,7 @@ class SshConnection internal constructor(private val session: Session) {
                 channel.setCommand(command)
                 channel.setErrStream(errors)
                 val stream = channel.inputStream
-                val sink = if (input == null) null else channel.outputStream
+                val sink = if (input == null) null else OpenOnly(channel, channel.outputStream)
                 channel.connect(10_000)
                 if (sink != null && input != null) try {
                     sink.use(input)
@@ -277,6 +277,17 @@ class SshConnection internal constructor(private val session: Session) {
         const val REVOKE = "umask 077; read -r key && f=\$HOME/.ssh/authorized_keys && { [ ! -f \"\$f\" ] || " +
             "{ grep -vxF -- \"\$key\" \"\$f\" > \"\$f.raidboard\"; [ \$? -le 1 ] && cat \"\$f.raidboard\" > \"\$f\"; r=\$?; rm -f \"\$f.raidboard\"; [ \$r -eq 0 ]; }; }"
     }
+}
+
+/** JSch verwirft nach dem Schließen still, was noch kommt. Ein Abbruch läse die Datei sonst trotzdem bis zum Ende. */
+private class OpenOnly(private val channel: ChannelExec, private val target: OutputStream) : OutputStream() {
+    override fun write(byte: Int) = write(byteArrayOf(byte.toByte()), 0, 1)
+    override fun write(bytes: ByteArray, offset: Int, length: Int) {
+        if (channel.isClosed || !channel.isConnected) throw IOException("channel closed")
+        target.write(bytes, offset, length)
+    }
+    override fun flush() = target.flush()
+    override fun close() = target.close()
 }
 
 /** Der Rückgabewert kommt erst kurz nach dem Ende der Ausgabe. */

@@ -77,7 +77,6 @@ import io.github.phil1998n.raidboard.ui.screens.admin.WebUiActions
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiScreen
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import io.github.phil1998n.raidboard.work.TransferJob
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -299,12 +298,10 @@ class DeviceTest {
         val gate = CountDownLatch(1)
         val files = SharedFiles(DemoFiles(), container.scope)
         waitFor(string(R.string.app_name))
-        val source = UploadSource("urlaub.jpg", 5) { object : ByteArrayInputStream("hallo".toByteArray()) {
-            override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
-                gate.await(60, TimeUnit.SECONDS)
-                return super.read(bytes, offset, length)
-            }
-        } }
+        val source = UploadSource("urlaub.jpg", 5) {
+            gate.await(60, TimeUnit.SECONDS)
+            "hallo".byteInputStream()
+        }
         try {
             container.transfers.upload("demo", files, FilePath(listOf("media")), listOf(source))
             compose.waitUntil(20_000) { shown().isNotEmpty() }
@@ -313,6 +310,12 @@ class DeviceTest {
             gate.countDown()
         }
         compose.waitUntil(20_000) { container.transfers.active.value.isEmpty() && shown().isEmpty() && !held() }
+        // Kleine Dateien sind fertig, bevor Android Auftrag oder Dienst startet. Das darf die App nicht mitreißen.
+        repeat(10) { number ->
+            container.transfers.upload("demo", files, FilePath(listOf("media")), listOf(UploadSource("klein$number", 5) { "hallo".byteInputStream() }))
+            Thread.sleep(number * 30L)
+        }
+        compose.waitUntil(20_000) { container.transfers.active.value.isEmpty() && !held() }
         assertTrue("urlaub.jpg" in runBlocking { files.list(FilePath(listOf("media"))) }.map { it.name })
         files.release()
     }

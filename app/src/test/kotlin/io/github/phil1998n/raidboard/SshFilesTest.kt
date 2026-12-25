@@ -255,15 +255,18 @@ class SshFilesTest {
     }
 
     @Test fun leavesNothingBehindAfterACancelledUpload() = run {
-        val started = CompletableDeferred<Unit>()
-        val endless = object : InputStream() {
-            override fun read() = 1
+        // Mehrmals, denn ob gerade geschrieben oder gewartet wird, ist Zufall.
+        repeat(20) {
+            val started = CompletableDeferred<Unit>()
+            val endless = object : InputStream() {
+                override fun read() = 1
+            }
+            val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch {
+                files.upload(path("media"), "nie", endless) { if (it > 5_000_000) started.complete(Unit) }
+            }
+            started.await()
+            withTimeout(10_000) { job.cancelAndJoin() }
         }
-        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch {
-            files.upload(path("media"), "nie", endless) { if (it > 5_000_000) started.complete(Unit) }
-        }
-        started.await()
-        withTimeout(10_000) { job.cancelAndJoin() }
         assertEquals(emptyList<String>(), media.list()!!.toList())
         // Die Verbindung selbst überlebt den Abbruch.
         assertEquals("a", upload("media", "a", ByteArray(3)))
