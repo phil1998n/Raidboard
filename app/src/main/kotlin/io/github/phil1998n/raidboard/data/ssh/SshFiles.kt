@@ -14,6 +14,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.SecureRandom
 import java.time.Instant
+import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -161,11 +162,10 @@ class SshFiles(private val connection: SshConnection, private val root: String =
 
     private fun call(function: String, folder: FilePath? = null, vararg arguments: String): String {
         val place = folder?.let { listOf(it.share ?: throw FileFailure.Protected(), it.inShare) }.orEmpty()
-        // Ausdrücklich bash: Wer Unraid auf zsh oder fish umgestellt hat, bekäme sonst andere Regeln für Namen.
-        return "exec bash -c " + quote(
-            "LC_ALL=C; export LC_ALL; ROOT=${quote(root)}; T=${FilePath.TRASH}\n$FUNCTIONS\nprintf '$MARK'\n" +
-                (listOf("rb_$function") + (place + arguments).map(::quote)).joinToString(" "),
-        )
+        val script = "LC_ALL=C; export LC_ALL; ROOT=${quote(root)}; T=${FilePath.TRASH}\n$FUNCTIONS\nprintf '$MARK'\n" +
+            (listOf("rb_$function") + (place + arguments).map(::quote)).joinToString(" ")
+        // Ausdrücklich bash, und für die Shell von root nur Buchstaben und Ziffern: fish etwa liest Anführungszeichen anders.
+        return $$"""exec bash -c 'eval "$(printf %s "$1" | base64 -d)"' raidboard """ + Base64.getEncoder().encodeToString(script.toByteArray())
     }
 
     private suspend fun text(command: String) = ByteArrayOutputStream().also { run(command, it) }.toString("UTF-8")
@@ -256,7 +256,8 @@ class SshFiles(private val connection: SshConnection, private val root: String =
             }
             rb_one() { # ein Eintrag aus Ordner 8 (wirklicher Ort S) hierher, mit Besitzer, Rechten und Zeit
               if [ -L "/proc/self/fd/8/$1" ] || [ -f "/proc/self/fd/8/$1" ]; then
-                cp --update=none -dpT -- "/proc/self/fd/8/$1" "./$2"; return
+                # „all“ nimmt erweiterte Attribute mit, wo das Ziel sie kann. Einzeln verlangt scheiterte es sonst.
+                cp --update=none -dT --preserve=all -- "/proc/self/fd/8/$1" "./$2"; return
               fi
               [ -d "/proc/self/fd/8/$1" ] || { echo "special file: $1" >&2; return 1; }
               mkdir -m 700 -- "./$2" || return 1

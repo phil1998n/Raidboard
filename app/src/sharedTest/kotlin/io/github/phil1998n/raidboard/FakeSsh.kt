@@ -21,6 +21,7 @@ import org.apache.sshd.server.shell.ProcessShellFactory
 class FakeSsh(private val home: File) : AutoCloseable {
     val password = "rootpass"
     val passwordsSeen = CopyOnWriteArrayList<String>()
+    val commandsSeen = CopyOnWriteArrayList<String>()
     /** Was das Profil des Servers vor jedem Befehl ausgibt. */
     @Volatile var greeting = ""
     /** Shell-Zeilen vor jedem Befehl, etwa um einen anderen Befehl zu ersetzen. */
@@ -47,6 +48,7 @@ class FakeSsh(private val home: File) : AutoCloseable {
                 .any { KeyUtils.compareKeys(it.resolvePublicKey(null, null), key) }
         }
         setCommandFactory { channel, command ->
+            commandsSeen += command
             val script = File.createTempFile("command", ".sh", home).apply { writeText("export HOME=${home.path}\n$prelude\n${greeting()}$command") }
             Shell(shell, script.path).createShell(channel)
         }

@@ -71,7 +71,7 @@ class SshFilesTest {
     private suspend fun upload(target: String, name: String, bytes: ByteArray) = files.upload(path(target), name, ByteArrayInputStream(bytes))
     private suspend fun download(file: String) = ByteArrayOutputStream().also { files.download(path(file), it) }.toByteArray()
 
-    private val awkward = listOf("a b.txt", "it's; rm -rf ~.txt", "\$(touch pwned)", "`id`", "*", "?.txt", "back\\slash", "-rf", "neue\nZeile", "tab\there", "Größe 日本 🎬.mkv", " ", "\"quote\"")
+    private val awkward = listOf("a b.txt", "it's; rm -rf ~.txt", "\$(touch pwned)", "`id`", "*", "?.txt", "back\\slash", "zwei\\\\striche", "\\';touch pwned;#", "-rf", "neue\nZeile", "tab\there", "Größe 日本 🎬.mkv", " ", "\"quote\"")
 
     @Test fun listsSharesAndFolders() = run {
         File(media, "Filme").mkdirs()
@@ -102,6 +102,9 @@ class SshFilesTest {
         assertEquals(awkward.toSet(), files.list(path("media/it's * here")).map { it.name }.toSet())
         assertEquals(emptyList<Any>(), files.trash())
         assertFalse(File(folder.root, "home/pwned").exists())
+        // Die Shell von root darf auch fish sein. Dort beendet \' die Anführungszeichen, deshalb bekommt sie keine Namen zu sehen.
+        val plain = Regex(Regex.escape("exec bash -c 'eval \"\$(printf %s \"\$1\" | base64 -d)\"' raidboard ") + "[A-Za-z0-9+/=]+")
+        ssh.commandsSeen.forEach { assertTrue(it, plain.matches(it)) }
     }
 
     private suspend fun download2(name: String) = ByteArrayOutputStream().also { files.download(FilePath(listOf("media", name)), it) }.toByteArray()
