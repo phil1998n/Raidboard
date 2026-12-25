@@ -2,6 +2,7 @@
 <resources>
     <string name="control_server">Controlar %1$s</string>
     <string name="open_terminal">Abrir la terminal de %1$s</string>
+    <string name="open_files">Abrir los archivos de %1$s</string>
     <string name="action_running">Acción en curso</string>
     <string name="power_unsupported">Unraid no permite reiniciar ni apagar el servidor con la clave de API.</string>
     <string name="power_set_up">Configurar acceso de administración</string>

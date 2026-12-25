@@ -137,8 +137,17 @@ class FilesFlowTest {
         waitFor("todo.md")
     }
 
+    @Test fun opensFromTheOverview() {
+        press("Dateien von Demo-Tower öffnen")
+        waitFor("documents")
+        press("Zurück")
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Dateien von Demo-Tower öffnen"), 10_000)
+    }
+
     @Test fun viewOnlyShowsNoFileManager() {
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Dateien von Demo-Tower öffnen"), 10_000)
         runBlocking { container.store.setViewOnly(true) }
+        compose.waitUntilDoesNotExist(hasContentDescription("Dateien von Demo-Tower öffnen"), 10_000)
         compose.onNodeWithContentDescription("Verwaltung").performClick()
         waitFor("„Nur ansehen“ ist an")
         compose.onNodeWithText("Dateien").assertDoesNotExist()

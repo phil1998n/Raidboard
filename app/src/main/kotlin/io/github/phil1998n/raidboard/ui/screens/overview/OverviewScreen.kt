@@ -66,6 +66,7 @@ class OverviewActions(
     val onAction: (ServerAction) -> Unit,
     val onSetUpAccess: (() -> Unit)? = null,
     val onTerminal: () -> Unit,
+    val onFiles: () -> Unit,
     val onNetwork: () -> Unit,
     val onWake: () -> Unit,
     val onHistory: () -> Unit = {},
@@ -291,15 +292,23 @@ private fun ServerCard(server: ServerSummary, index: Int, height: Dp, state: Ove
             ),
         )
         // Auch ohne Antwort der API sichtbar: Dann hilft das Terminal am meisten.
-        if (server.active && !state.access.viewOnly) RoundButton(
-            R.drawable.ic_terminal_window, stringResource(R.string.open_terminal, server.name), actions.onTerminal,
-            Modifier.align(Alignment.TopStart).padding(16.dp), container = Color.White, content = Ink, size = 56.dp,
-        )
+        val shortcuts = server.active && !state.access.viewOnly
+        if (shortcuts) Column(Modifier.align(Alignment.TopStart).padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            RoundButton(
+                R.drawable.ic_terminal_window, stringResource(R.string.open_terminal, server.name), actions.onTerminal,
+                container = Color.White, content = Ink, size = 56.dp,
+            )
+            RoundButton(
+                R.drawable.ic_folder, stringResource(R.string.open_files, server.name), actions.onFiles,
+                container = Color.White, content = Ink, size = 56.dp,
+            )
+        }
         if (server.active && storage.data != null) ServerMenu(
             server.name, storage.data, state.access, state.powerSupported, actions.onAction, actions.onSetUpAccess,
             Modifier.align(Alignment.TopEnd).padding(16.dp),
         )
-        Column(Modifier.fillMaxWidth().padding(18.dp), Arrangement.spacedBy(14.dp)) {
+        // Mit großer Schrift wächst die Karte, statt dass der Text unter die Knöpfe gerät.
+        Column(Modifier.fillMaxWidth().padding(top = if (shortcuts) 132.dp else 0.dp).padding(18.dp), Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(horizontal = 6.dp)) {
                 Text(label, color = Color(0xFFFFE3CF), style = MaterialTheme.typography.labelMedium)
                 Text(

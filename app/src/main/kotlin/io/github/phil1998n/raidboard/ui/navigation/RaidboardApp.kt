@@ -454,6 +454,7 @@ private fun Overview(
             onSetUpAccess = onSetUpAccess,
             onAction = viewModel::request,
             onTerminal = { nav.navigate(TerminalRoute()) { launchSingleTop = true } },
+            onFiles = { nav.navigate(FilesRoute) { launchSingleTop = true } },
             onNetwork = { nav.navigate(NetworkRoute) },
             onWake = viewModel::wake,
             onHistory = { nav.navigate(HistoryRoute) },
