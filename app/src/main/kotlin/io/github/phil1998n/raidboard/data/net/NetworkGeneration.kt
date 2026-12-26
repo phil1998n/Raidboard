@@ -72,6 +72,22 @@ class NetworkGeneration {
     }
 }
 
+/** Verbindet mit der ersten der [addresses], die antwortet. */
+internal fun SocketFactory.connectToFirst(addresses: List<InetAddress>, port: Int, timeoutMillis: Int): Socket {
+    var failure: IOException? = null
+    for (address in addresses) {
+        val socket = createSocket()
+        try {
+            socket.connect(InetSocketAddress(address, port), timeoutMillis)
+            return socket
+        } catch (e: IOException) {
+            socket.close()
+            failure = failure ?: e
+        }
+    }
+    throw failure ?: ConnectException("no address")
+}
+
 /** Seit der Prüfung der Adresse hat das Netz gewechselt. Dort kann jetzt ein anderes Gerät antworten. */
 class NetworkChangedException : ConnectException("network changed")
 
@@ -95,22 +111,6 @@ internal class PlainSocketFactory(private val stillValid: () -> Boolean) : Socke
             close()
             throw NetworkChangedException()
         }
-    }
-
-    /** Verbindet mit der ersten Adresse von [host], die antwortet. */
-    fun connect(host: String, port: Int, timeoutMillis: Int): Socket {
-        var failure: IOException? = null
-        for (address in PrivateOnlyDns().lookup(host)) {
-            val socket = createSocket()
-            try {
-                socket.connect(InetSocketAddress(address, port), timeoutMillis)
-                return socket
-            } catch (e: IOException) {
-                socket.close()
-                failure = failure ?: e
-            }
-        }
-        throw failure ?: ConnectException(host)
     }
 
     override fun createSocket(host: String, port: Int): Socket = throw UnsupportedOperationException()

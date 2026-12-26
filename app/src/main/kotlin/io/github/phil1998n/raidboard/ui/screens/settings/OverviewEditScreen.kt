@@ -167,6 +167,8 @@ private fun OverviewArea.title() = stringResource(
         OverviewArea.NETWORK -> R.string.network
         OverviewArea.UPS -> R.string.ups
         OverviewArea.TEMPERATURES -> R.string.temperatures
+        OverviewArea.HARDWARE -> R.string.overview_hardware
+        OverviewArea.PLANS -> R.string.plans
     },
 )
 
@@ -181,5 +183,7 @@ private fun OverviewArea.text() = stringResource(
         OverviewArea.NETWORK -> R.string.overview_network_text
         OverviewArea.UPS -> R.string.overview_ups_text
         OverviewArea.TEMPERATURES -> R.string.overview_temperatures_text
+        OverviewArea.HARDWARE -> R.string.overview_hardware_text
+        OverviewArea.PLANS -> R.string.overview_plans_text
     },
 )

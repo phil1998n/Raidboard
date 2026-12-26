@@ -43,7 +43,7 @@ import androidx.webkit.WebViewFeature
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.data.net.ServerUrl
 import io.github.phil1998n.raidboard.data.net.sha256
-import io.github.phil1998n.raidboard.data.web.PlainGate
+import io.github.phil1998n.raidboard.data.web.ServerGate
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.BrowserSession
 import io.github.phil1998n.raidboard.ui.components.*
@@ -160,7 +160,7 @@ fun WebUiScreen(
 /**
  * Webansicht, die an genau einen Server gebunden ist. Sie bekommt keine JavaScript-Schnittstelle zur App und keinen
  * Zugriff auf Dateien. Beim Schließen verschwinden Cookies, Verlauf und Zwischenspeicher.
- * Cookies und der Umweg für http gelten für die ganze App, deshalb ist immer nur eine offen.
+ * Cookies und der Umweg gelten für die ganze App, deshalb ist immer nur eine offen.
  */
 @SuppressLint("SetJavaScriptEnabled")
 internal class ServerBrowser(private val context: Context, private val session: BrowserSession, private val listener: Listener) {
@@ -176,8 +176,8 @@ internal class ServerBrowser(private val context: Context, private val session: 
 
     private val base = session.address.url
     private val cookies = CookieManager.getInstance()
-    /** Ohne HTTPS verbindet die Webansicht nur durch ihn, nie selbst. */
-    private val gate = session.connect?.let { connect -> requireNotNull(base.toHttpUrlOrNull()).let { PlainGate(it.host, it.port, connect) } }
+    /** Zum Server verbindet die Webansicht nur durch ihn, nie selbst. */
+    private val gate = requireNotNull(base.toHttpUrlOrNull()).let { ServerGate(it.host, it.port, session.address.isEncrypted, session.connect) }
     /** Unten die Hauptseite, darüber Fenster, die sie öffnet, etwa Terminal und VM-Bildschirm. */
     private val pages = ArrayDeque<WebView>()
     val view = FrameLayout(context)
@@ -186,7 +186,7 @@ internal class ServerBrowser(private val context: Context, private val session: 
         try {
             add(create())
         } catch (e: Throwable) {
-            gate?.close()
+            gate.close()
             throw e
         }
     }
@@ -195,7 +195,6 @@ internal class ServerBrowser(private val context: Context, private val session: 
         // Bei einem schnellen Seitenwechsel wird die alte Seite sonst erst nach dem Öffnen der neuen geschlossen.
         current?.takeIf { it !== this }?.close()
         current = this
-        if (gate == null) return if (session.address.isEncrypted) load(path) else listener.onProblem(R.string.web_ui_failed)
         // Ohne diesen Umweg ginge die root-Sitzung ungeprüft hinaus. Eine Webansicht, die ihn nicht kennt, bekommt sie nicht.
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) || !WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)) {
             return listener.onProblem(R.string.web_ui_outdated)
@@ -233,13 +232,11 @@ internal class ServerBrowser(private val context: Context, private val session: 
             page.clearSslPreferences()
             page.destroy()
         }
-        gate?.close()
+        gate.close()
         if (current !== this) return
         current = null
-        if (gate != null) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
-                ProxyController.getInstance().clearProxyOverride(ContextCompat.getMainExecutor(context)) {}
-            }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+            ProxyController.getInstance().clearProxyOverride(ContextCompat.getMainExecutor(context)) {}
         }
         cookies.removeAllCookies(null)
         WebStorage.getInstance().deleteAllData()

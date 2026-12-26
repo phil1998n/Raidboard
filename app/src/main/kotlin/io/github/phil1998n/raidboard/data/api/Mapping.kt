@@ -178,6 +178,7 @@ internal fun NetworkQuery.Data.toDomain(): List<NetworkInterface> {
             receivedBytes = it.bytesReceived,
             sentBytes = it.bytesSent,
             measuredAt = parseInstant(it.lastUpdated),
+            mac = known?.macAddress?.let(MacAddress::parse)?.toString(),
         )
     }.sortedWith(compareBy({ it.address == null }, { it.up != true }, { it.name }))
 }

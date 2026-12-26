@@ -20,12 +20,13 @@ import java.util.concurrent.RejectedExecutionException
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * Durchgang im Handy, durch den die Webansicht einen Server ohne HTTPS erreicht. Sie prüft selbst weder, wohin ein Name
- * gerade zeigt, noch ob das Netz noch dasselbe ist, und gäbe die root-Sitzung auch einem Proxy des WLANs. Hier baut
- * [connect] jede Verbindung auf, mit denselben Prüfungen wie für die übrige App. Andere Ziele als [host] und
- * [serverPort] lehnt er ab, auch andere Dienste auf demselben Server: Jede App auf dem Handy kann hier anklopfen.
+ * Durchgang im Handy, durch den die Webansicht den Server erreicht. Er führt nur zu [host] und [serverPort], andere
+ * Dienste auf demselben Server lehnt er ab. [connect] baut jede Verbindung auf, mit denselben Prüfungen wie für die
+ * übrige App: Ohne HTTPS prüft die Webansicht selbst weder, wohin ein Name gerade zeigt, noch ob das Netz noch dasselbe
+ * ist, und gäbe die root-Sitzung auch einem Proxy des WLANs. Mit HTTPS ([encrypted]) reicht er nur Tunnel durch, das
+ * Zertifikat prüft die Webansicht. Jede App auf dem Handy kann hier anklopfen.
  */
-class PlainGate(private val host: String, private val serverPort: Int, private val connect: () -> Socket) : Closeable {
+class ServerGate(private val host: String, private val serverPort: Int, private val encrypted: Boolean, private val connect: () -> Socket) : Closeable {
     private val door = ServerSocket(0, 50, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
     private val open: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
     private val threads = Executors.newCachedThreadPool { Thread(it, "web-gate").apply { isDaemon = true } }
@@ -85,7 +86,8 @@ class PlainGate(private val host: String, private val serverPort: Int, private v
         val (method, target, version) = lines.first().split(' ').takeIf { it.size == 3 } ?: return
         client.soTimeout = 0
         val tunnel = method == "CONNECT"
-        // Für WebSockets verlangt die Webansicht einen Tunnel, alles andere kommt mit der ganzen Adresse.
+        if (encrypted && !tunnel) return
+        // Für HTTPS und WebSockets verlangt die Webansicht einen Tunnel, alles andere kommt mit der ganzen Adresse.
         val url = (if (tunnel) "http://$target" else target).toHttpUrlOrNull()?.takeIf { !it.isHttps && it.port == serverPort && it.host.equals(host, ignoreCase = true) } ?: return
         connect().keep { server ->
             val answer = BufferedInputStream(server.getInputStream())

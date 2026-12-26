@@ -5,17 +5,19 @@ STORAGE
 • Usage, temperature and read errors of every disk
 • Start and stop the array, also an encrypted one
 • Run a parity check and see past checks
+• Start the mover, put disks to sleep, SMART values explained
 • Sleeping disks stay asleep
 
 CONTAINERS AND VMS
 • Start, stop, restart and pause
 • Several containers at once if you like
 • Update containers one by one or all at once
-• Read logs and open a container's web interface
+• Search and save logs, console inside the container
+• Open a container's web interface
 
 MANAGE YOUR SERVER
 • Keep an eye on network and UPS, also through the NUT plugin
-• Restart or shut down the server
+• Restart the server, shut it down or turn it on at home (Wake-on-LAN)
 • Create and edit shares
 • Terminal over SSH, with the server's key verified
 • Settings, plugins and apps through your server's web interface, right in the app
@@ -28,6 +30,14 @@ NOTIFICATIONS
 • Read and archive Unraid's warnings
 • Optional phone notifications for warnings, alerts and outages, checked about every 15 minutes
 
+WITH THE OPTIONAL RAIDBOARD PLUGIN
+• Instant messages, encrypted for your phone
+• History over days and weeks
+• Switch containers and the server at planned times
+• Graphics card, fans and ZFS in the overview
+• Latest SMART values even for sleeping disks
+• See available plugin updates, find the server in your home network
+
 SAFETY
 • Risky actions need your confirmation, stopping the array needs a slide
 • View-only mode hides everything that changes the server
@@ -35,7 +45,7 @@ SAFETY
 • Credentials are stored encrypted on your phone
 
 PRIVATE
-Raidboard only connects to the servers you add. If you open Unraid's web interface, its pages can load images from other servers just as in a browser, for example for apps and plugins. No account, no ads, no tracking. The source code is open under the GPL 3.0.
+Raidboard only connects to the servers you add. If you connect the phone for instant messages, Google delivers them encrypted. If you open Unraid's web interface, its pages can load images from other servers just as in a browser, for example for apps and plugins. No account, no ads, no tracking. The source code is open under the GPL 3.0.
 
 REQUIREMENTS
 • Unraid 7.2 or newer

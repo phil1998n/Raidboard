@@ -4,8 +4,10 @@
 
 package io.github.phil1998n.raidboard
 
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.Dispatcher
@@ -20,6 +22,7 @@ import okhttp3.WebSocketListener
 class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     val server = MockWebServer()
     val web = FakeWebGui()
+    @Volatile var parityRunning = true
     val operations = CopyOnWriteArrayList<String>()
     val keysSeen = CopyOnWriteArrayList<String?>()
     val answers = mutableMapOf<String, () -> MockResponse>()
@@ -31,6 +34,8 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
     var arrayPassword: String? = null
     /** Einträge der Abfrage `Alerts`, siehe [notification]. */
     @Volatile var alerts = emptyList<String>()
+    /** Dateien unter /var/log, an die die API herankommt. */
+    val logFiles = ConcurrentHashMap<String, String>()
     var roles = """["VIEWER"]"""
     var permissions = "[]"
 
@@ -53,6 +58,10 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
                     // Ein falsches Passwort meldet auch das echte Unraid nicht.
                     if (body.getValue("variables").jsonObject.getValue("password").jsonPrimitive.content == arrayPassword) arrayState = "STARTED"
                 }
+                if (name == "LastLogLine") {
+                    val file = logFiles[body.getValue("variables").jsonObject.getValue("file").jsonPrimitive.content]
+                    return if (file == null) error("Failed to read log file", "INTERNAL_SERVER_ERROR") else data("""{"logFile":{"content":${JsonPrimitive(file)}}}""")
+                }
                 return defaults(name)?.let(::data) ?: error("no default for $name", "INTERNAL_SERVER_ERROR")
             }
         }
@@ -73,8 +82,8 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
         "Temperatures" -> """{"metrics":{"id":"m","temperature":{"id":"t","sensors":[{"id":"s","name":"CPU","type":"CPU_PACKAGE","current":{"value":104,"unit":"FAHRENHEIT","status":"NORMAL"}}]}}}"""
         "Array" -> """{"array":{"id":"a","state":"$arrayState","capacity":{"kilobytes":{"free":"1000","used":"3000","total":"4000"}},
             "parities":[${disk("parity", 0, "PARITY")}],
-            "disks":[${disk("disk1", 1, "DATA", fsType = if (arrayPassword == null) "xfs" else "luks:xfs")},${disk("disk2", 2, "DATA", temp = "null", spinning = false)},${disk("", 3, "DATA", status = "DISK_NP")}],
-            "caches":[],"parityCheckStatus":{"date":null,"duration":null,"speed":"0","status":"RUNNING","errors":null,"progress":41,"correcting":false,"paused":false,"running":true}}}"""
+            "disks":[${disk("disk1", 1, "DATA", spinning = "disk1" !in web.asleep, fsType = if (arrayPassword == null) "xfs" else "luks:xfs")},${disk("disk2", 2, "DATA", temp = "null", spinning = "disk2" !in web.asleep)},${disk("", 3, "DATA", status = "DISK_NP")}],
+            "caches":[],"parityCheckStatus":{"date":null,"duration":null,"speed":"0","status":"${if (parityRunning) "RUNNING" else "COMPLETED"}","errors":null,"progress":41,"correcting":false,"paused":false,"running":$parityRunning}}}"""
         "Shares" -> """{"shares":[{"id":"s1","name":"media","free":1000,"used":3000,"size":0,"cache":true,"comment":"Filme"}]}"""
         "TemperatureLimits" -> """{"display":{"id":"d","hot":45,"max":55}}"""
         "Containers" -> """{"docker":{"id":"d","containers":[
@@ -86,9 +95,9 @@ class FakeUnraid(private val key: String = "secret-key") : AutoCloseable {
             {"date":"2026-12-01T03:00:00.000Z","duration":50400,"speed":"138.9 MB/s","status":"COMPLETED","errors":0},
             {"date":"2026-11-01T03:00:00.000Z","duration":3600,"speed":"150000000","status":"CANCELLED","errors":2},
             {"date":null,"duration":0,"speed":"0","status":"COMPLETED","errors":0}]}"""
-        "Network" -> """{"info":{"id":"i","networkInterfaces":[{"id":"e","name":"eth0","speed":2500,"ipAddress":""},{"id":"b","name":"br0","speed":-1,"ipAddress":"192.168.1.10"}]},
+        "Network" -> """{"info":{"id":"i","networkInterfaces":[{"id":"e","name":"eth0","macAddress":"1C:2D:3E:4F:5A:6B","speed":2500,"ipAddress":""},{"id":"b","name":"br0","macAddress":"1c:2d:3e:4f:5a:6b","speed":-1,"ipAddress":"192.168.1.10"}]},
             "metrics":{"id":"m","network":[${traffic("eth0")},${traffic("br0")},${traffic("vethab12")},${traffic("docker0")}]}}"""
-        "Plugins" -> """{"installedUnraidPlugins":["dynamix.unraid.net.plg"${if (web.nut == null) "" else ",\"nut-dw.plg\""}]}"""
+        "Plugins" -> """{"installedUnraidPlugins":["dynamix.unraid.net.plg"${if (web.nut == null) "" else ",\"nut-dw.plg\""}${if (web.plugin == null) "" else ",\"raidboard.plg\""}]}"""
         "Ups" -> """{"upsDevices":[]}"""
         "Alerts" -> """{"notifications":{"id":"n","alerts":[],"warnings":[${alerts.joinToString()}]}}"""
         "ContainerStart" -> """{"docker":{"start":{"id":"c2"}}}"""

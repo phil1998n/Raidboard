@@ -116,7 +116,7 @@ class AdminFlowTest {
         compose.onNode(hasSetTextAction() and hasText("Media")).performTextReplacement("fotos")
         tap("Anlegen")
         waitFor("backup")
-        val share = runBlocking { container.connection.value!!.web.share("fotos") }
+        val share = compose.whileRunning { container.connection.value!!.web.share("fotos") }
         assertNull(share.primaryPool)
         assertEquals(ShareSettings.Secondary.None, share.secondary)
         assertTrue(share.floorKilobytes > 0)
@@ -125,10 +125,51 @@ class AdminFlowTest {
         waitFor("Der Demo-Server hat keine Weboberfläche")
     }
 
+    @Test fun theDemoStartsTheMoverAndPutsDisksToSleep() {
+        open(demo = true)
+        compose.onNodeWithContentDescription("Speicher").performClick()
+        tap("Pools")
+        tap("Mover starten")
+        waitFor("Mover jetzt starten?")
+        compose.onAllNodes(hasText("Mover starten") and hasClickAction()).onLast().performClick()
+        waitFor("Läuft gerade")
+        tap("Array")
+        compose.onNodeWithContentDescription("Array verwalten").performClick()
+        waitFor("Alle Platten aufwecken")
+        tap("Alle Platten schlafen legen")
+        waitFor("schläft")
+    }
+
+    @Test fun showsSmartValuesInPlainWords() {
+        open(demo = true)
+        compose.onNodeWithContentDescription("Übersicht").performClick()
+        compose.onNodeWithContentDescription("Speicher").performClick()
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Disk 3", substring = true), 10_000)
+        compose.onNode(hasContentDescription("Disk 3", substring = true)).performClick()
+        compose.onAllNodes(hasText("Disk 3, ", substring = true) and hasClickAction()).onFirst().performClick()
+        tap("SMART-Werte")
+        waitFor("Ersetzte Sektoren")
+        waitFor("Einzelne Werte fallen auf")
+    }
+
+    @Test fun searchesAndFiltersTheFullLog() {
+        open(demo = true)
+        compose.onNodeWithContentDescription("Container").performClick()
+        tap("jellyfin")
+        tap("Ganzes Log")
+        waitFor("40 Zeilen")
+        tap("Warnungen und Fehler")
+        waitFor("3 Zeilen")
+        compose.onNodeWithContentDescription("Im Log suchen").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("UPSTREAM")
+        waitFor("1 Zeile")
+        waitFor("did not answer")
+    }
+
     @Test fun hidesAnOpenTerminalAgainAfterALongBreak() {
         NoPlatform.ownerConfirmed = true
         open(demo = false)
-        runBlocking { container.connection.value!!.terminal.confirmHostKey("ecdsa-sha2-nistp256 AAAA") }
+        compose.whileRunning { container.connection.value!!.terminal.confirmHostKey("ecdsa-sha2-nistp256 AAAA") }
         tap("Terminal")
         waitFor("Über SSH anmelden")
         NoPlatform.ownerConfirmed = false
@@ -141,7 +182,7 @@ class AdminFlowTest {
     @Test fun theOverviewOpensTheTerminalBehindTheScreenLock() {
         NoPlatform.ownerConfirmed = false
         open(demo = false)
-        runBlocking { container.connection.value!!.terminal.confirmHostKey("ecdsa-sha2-nistp256 AAAA") }
+        compose.whileRunning { container.connection.value!!.terminal.confirmHostKey("ecdsa-sha2-nistp256 AAAA") }
         compose.onNodeWithContentDescription("Übersicht").performClick()
         val button = hasContentDescription("Terminal von Tower öffnen")
         compose.waitUntilAtLeastOneExists(button, 10_000)
@@ -155,7 +196,7 @@ class AdminFlowTest {
     @Test fun viewOnlyOffersNothing() {
         open(demo = true)
         waitFor("Alles auf Demo-Tower")
-        runBlocking { container.store.setViewOnly(true) }
+        compose.whileRunning { container.store.setViewOnly(true) }
         waitFor("„Nur ansehen“ ist an")
         compose.onNodeWithText("Terminal").assertDoesNotExist()
         compose.onNodeWithText("Plugins").assertDoesNotExist()

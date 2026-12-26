@@ -187,7 +187,7 @@ class AppFlowTest {
 
     @Test fun viewOnlyHidesEveryAction() {
         open()
-        runBlocking { container.store.setViewOnly(true) }
+        compose.whileRunning { container.store.setViewOnly(true) }
         compose.waitUntilAtLeastOneExists(hasContentDescription("Demo-Tower steuern"), 10_000)
         compose.onNodeWithContentDescription("Demo-Tower steuern").performClick()
         waitFor("Nur ansehen")

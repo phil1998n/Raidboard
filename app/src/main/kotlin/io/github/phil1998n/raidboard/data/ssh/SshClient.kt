@@ -171,7 +171,7 @@ private class PasswordAnswers(private val password: String) : UserInfo, com.jcra
 
 class SshConnection internal constructor(private val session: Session) {
     /** Öffnet eine Shell. Mit ihr endet auch die Verbindung. [command] läuft darin statt der normalen Anmeldung. */
-    suspend fun openTerminal(command: String?, columns: Int, rows: Int): TerminalSession = runInterruptible(Dispatchers.IO) {
+    suspend fun openTerminal(command: String?, columns: Int, rows: Int, exportCommand: String? = null): TerminalSession = runInterruptible(Dispatchers.IO) {
         val channel: Channel = if (command == null) {
             (session.openChannel("shell") as ChannelShell).apply { setPtyType("xterm-256color", columns, rows, 0, 0) }
         } else {
@@ -184,12 +184,7 @@ class SshConnection internal constructor(private val session: Session) {
         val input = channel.inputStream
         val output = channel.outputStream
         channel.connect(10_000)
-        SshTerminal(input, output, ::close) { newColumns, newRows ->
-            when (channel) {
-                is ChannelShell -> channel.setPtySize(newColumns, newRows, 0, 0)
-                is ChannelExec -> channel.setPtySize(newColumns, newRows, 0, 0)
-            }
-        }
+        SshTerminal(channel, input, output, ::close) { target -> exportCommand != null && copy(exportCommand, target) }
     }
 
     /** Führt einen Befehl aus und liefert seinen Rückgabewert mit beiden Ausgaben. */
@@ -207,6 +202,23 @@ class SshConnection internal constructor(private val session: Session) {
             channel.exitStatus to output.toString("UTF-8")
         } finally {
             channel.disconnect()
+        }
+    }
+
+    /** Schreibt die Ausgabe eines Befehls fortlaufend weg, ohne sie im Speicher zu sammeln. */
+    private suspend fun copy(command: String, target: OutputStream): Boolean {
+        val channel = session.openChannel("exec") as ChannelExec
+        return try {
+            runInterruptible(Dispatchers.IO) {
+                channel.setCommand(command)
+                val stream = channel.inputStream
+                channel.connect(10_000)
+                stream.copyTo(target)
+                target.flush()
+                channel.awaitExit() == 0
+            }
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { channel.disconnect() }
         }
     }
 
@@ -229,11 +241,21 @@ class SshConnection internal constructor(private val session: Session) {
     }
 }
 
+/** Der Rückgabewert kommt erst kurz nach dem Ende der Ausgabe. */
+private fun Channel.awaitExit(): Int? {
+    repeat(50) {
+        if (isClosed) return exitStatus.takeIf { it >= 0 }
+        Thread.sleep(20)
+    }
+    return null
+}
+
 private class SshTerminal(
+    private val channel: Channel,
     private val input: InputStream,
     private val output: OutputStream,
     private val end: suspend () -> Unit,
-    private val setSize: (columns: Int, rows: Int) -> Unit,
+    private val copyLog: suspend (OutputStream) -> Boolean,
 ) : TerminalSession {
     override suspend fun read(onData: (ByteArray, Int) -> Unit) = runInterruptible(Dispatchers.IO) {
         val buffer = ByteArray(16 * 1024)
@@ -249,6 +271,14 @@ private class SshTerminal(
         output.flush()
     }
 
-    override suspend fun resize(columns: Int, rows: Int) = runInterruptible(Dispatchers.IO) { setSize(columns, rows) }
+    override suspend fun resize(columns: Int, rows: Int) = runInterruptible(Dispatchers.IO) {
+        when (channel) {
+            is ChannelShell -> channel.setPtySize(columns, rows, 0, 0)
+            is ChannelExec -> channel.setPtySize(columns, rows, 0, 0)
+        }
+    }
+
+    override suspend fun exitStatus() = runInterruptible(Dispatchers.IO) { channel.awaitExit() }
+    override suspend fun export(target: OutputStream) = copyLog(target)
     override suspend fun close() = end()
 }
