@@ -63,6 +63,7 @@
     <string name="files_moved_copied">Das Ziel liegt auf einem anderen Laufwerk: Das Original ist im Papierkorb. Erst wenn du ihn leerst, wird der Platz frei.</string>
     <string name="files_other_drive">Das geht nicht: Der Papierkorb liegt auf einem anderen Laufwerk.</string>
     <string name="files_changed">Beim Kopieren hat etwas die Dateien geändert. Es wurde nichts verschoben.</string>
+    <string name="files_in_trash">Verschieben ging nicht, der Name wurde inzwischen vergeben. Das Original liegt im Papierkorb.</string>
     <string name="files_bad_name">Dieser Name ist hier nicht möglich.</string>
     <string name="files_lost">Die Verbindung ist abgerissen.</string>
     <string name="files_failed">Das hat nicht geklappt: %1$s</string>

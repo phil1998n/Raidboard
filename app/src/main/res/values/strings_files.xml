@@ -64,6 +64,7 @@
     <string name="files_moved_copied">Moved to another drive: the original is in the trash. Empty it to free the space.</string>
     <string name="files_other_drive">Raidboard can’t move this: its trash is on another drive.</string>
     <string name="files_changed">Something changed the files while they were being copied. Nothing was moved.</string>
+    <string name="files_in_trash">Moving failed because the name was taken in the meantime. The original is in the trash.</string>
     <string name="files_bad_name">This name isn’t possible here.</string>
     <string name="files_lost">The connection was interrupted.</string>
     <string name="files_failed">That didn\'t work: %1$s</string>

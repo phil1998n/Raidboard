@@ -121,6 +121,7 @@ fun fileFailureText(failure: Throwable?, context: Context): String = when (failu
     is FileFailure.BadName -> context.getString(R.string.files_bad_name)
     is FileFailure.OtherDrive -> context.getString(R.string.files_other_drive)
     is FileFailure.Changed -> context.getString(R.string.files_changed)
+    is FileFailure.InTrash -> context.getString(R.string.files_in_trash)
     is FileFailure.Lost -> context.getString(R.string.files_lost)
     is FileFailure.Other -> context.getString(R.string.files_failed, failure.detail)
     else -> context.getString(R.string.files_source_failed)

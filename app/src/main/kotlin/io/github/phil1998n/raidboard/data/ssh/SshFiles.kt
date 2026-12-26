@@ -192,6 +192,7 @@ class SshFiles(private val connection: SshConnection, private val root: String =
             else -> when {
                 "No space left" in message || "Disk quota" in message -> FileFailure.NoSpace()
                 status == CHANGED -> FileFailure.Changed()
+                status == IN_TRASH -> FileFailure.InTrash()
                 else -> FileFailure.Other(message.lines().last())
             }
         }
@@ -204,6 +205,7 @@ class SshFiles(private val connection: SshConnection, private val root: String =
         private const val OTHER_DRIVE = 6
         private const val CHANGED = 7
         private const val NOT_MOUNTED = 8
+        private const val IN_TRASH = 9
         private const val MAX_NUMBER = 200
         private const val DISCARD_MILLIS = 10_000L
         private val TRASH_ID = Regex("[0-9]{1,12}-[0-9a-f]{16}")
@@ -242,13 +244,15 @@ class SshFiles(private val connection: SshConnection, private val root: String =
             rb_mv() { # von Ordner 8 hierher, nur durch Umbenennen. Überschreibt nie und verschiebt nie versehentlich in einen gleichnamigen Ordner
               rb_there "/proc/self/fd/8/$1" || exit $$NOT_FOUND
               rb_there "./$2" && exit $$EXISTS
-              if ! e=$(mv --no-copy -nT -- "/proc/self/fd/8/$1" "./$2" 2>&1); then
+              if ! e=$(mv --no-copy -nTv -- "/proc/self/fd/8/$1" "./$2" 2>&1); then
                 rb_there "./$2" && exit $$EXISTS
                 case "$e" in *"Invalid cross-device link"*) exit $$OTHER_DRIVE ;; esac
                 printf '%s\n' "$e" >&2; return 1
               fi
-              rb_there "/proc/self/fd/8/$1" && exit $$EXISTS
-              return 0
+              # Übergeht mv ein vergebenes Ziel, meldet es je nach Version keinen Fehler. Der alte Name taugt nicht als
+              # Beleg: Dort kann schon wieder etwas Neues stehen.
+              case "$e" in "renamed "*) return 0 ;; esac
+              exit $$EXISTS
             }
             # Stand eines Eintrags aus Ordner 8 samt allem darin. Ändert ihn jemand, ändert sich die Summe.
             rb_state() { find "/proc/self/fd/8/$1" -printf '%P\0%y\0%s\0%T@\0%C@\0' | sha256sum; }
@@ -291,13 +295,19 @@ class SshFiles(private val connection: SshConnection, private val root: String =
               # deshalb löscht Raidboard das Original nie, sondern benennt es in den Papierkorb seiner Freigabe um.
               S=$(readlink -n /proc/self/fd/8; printf x); S=${S%x}
               case "$W/" in "$S/$3/"*) return 1 ;; esac
-              t=".raidboard-$7.part"; before=$(rb_state "$3")
+              # Reißt die Verbindung ab, läuft es trotzdem zu Ende. Wird die Shell beendet, räumt sie noch auf.
+              stop=; trap '' HUP PIPE; trap 'stop=1' TERM INT
+              t=".raidboard-$7.part"; before=$(rb_state "$3"); now=$(date +%s)
               ( rb_one "$3" "$t" ); r=$?
               [ "$before" = "$(rb_state "$3")" ] || r=$$CHANGED
-              [ $r != 0 ] || ( rb_trash "$1" "$2" "$3" "$7" "$8" ) || r=$?
+              [ -z "$stop" ] || r=1
+              [ $r != 0 ] || ( rb_trash "$1" "$2" "$3" "$7" "$8" "$now" ) || r=$?
               exec 8<.
-              [ $r != 0 ] || ( rb_mv "$t" "$6" ) || r=$?
-              [ $r != 0 ] || { printf copied; return; }
+              if [ $r = 0 ]; then
+                ( rb_mv "$t" "$6" ) && { printf copied; return; }; r=$?
+                # Der Name ist inzwischen vergeben: Das Original kommt zurück, wenn dort nicht auch schon etwas Neues steht.
+                ( rb_restore "$1" "$2" "$3" "$now-$7" "$3" ) || r=$$IN_TRASH
+              fi
               rm -rf --one-file-system -- "./$t"; return $r
             }
             rb_bin() { # wechselt in den Papierkorb der Freigabe
@@ -315,7 +325,7 @@ class SshFiles(private val connection: SshConnection, private val root: String =
               rb_enter "$1" "$2"; exec 8<.
               rb_there "/proc/self/fd/8/$3" || exit $$NOT_FOUND
               rb_bin "$1" new; exec 6<.
-              d="$(date +%s)-$4"
+              d="${6:-$(date +%s)}-$4"
               mkdir -m 700 "./$d" || return 1
               rb_into "$d"; exec 5<.
               mkdir -m 700 ./files && printf %s "$5" | dd of=./origin conv=excl status=none || return 1

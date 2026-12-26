@@ -20,8 +20,11 @@ import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -238,14 +241,16 @@ class SshFilesTest {
     }
 
     /** Zwischen den Freigaben media und appdata geht Umbenennen wie zwischen zwei Laufwerken nicht. */
-    private fun separateDrives(beforeTrashing: String = ":") = replace(
+    private fun separateDrives(beforeTrashing: String = ":", afterTrashing: String = ":") = replace(
         "mv",
         """
         side() { case "${'$'}1/" in */appdata/*) echo 1 ;; *) echo 2 ;; esac; }
         from=${'$'}(readlink /proc/self/fd/8); here=${'$'}(readlink /proc/self/cwd)
         [ "${'$'}(side "${'$'}from")" = "${'$'}(side "${'$'}here")" ] || { echo 'mv: Invalid cross-device link' >&2; exit 1; }
         case "${'$'}here" in */${FilePath.TRASH}/*) $beforeTrashing ;; esac
-        REAL "${'$'}@"
+        REAL "${'$'}@"; result=${'$'}?
+        case "${'$'}here" in */${FilePath.TRASH}/*) $afterTrashing ;; esac
+        exit ${'$'}result
         """.trimIndent(),
     )
 
@@ -319,6 +324,42 @@ class SshFilesTest {
         assertEquals("alt", File(appdata, "App/a").readText())
         val kept = all().filter { FilePath.TRASH in it.path && it.parentFile!!.name == "App" }.associate { it.name to it.readText() }
         assertEquals(mapOf("a" to "altspaet\n", "b" to "altoffen", "neu" to "spaet\n"), kept)
+    }
+
+    @Test fun bringsTheOriginalBackIfTheNameIsTakenMeanwhile() = run {
+        val old = File(media, "App").apply { mkdirs() }
+        File(old, "a").writeText("alt")
+        separateDrives("echo fremd > '$appdata/App'")
+        fails<FileFailure.Exists> { files.move(path("media/App"), path("appdata/App")) }
+        assertEquals("alt", File(old, "a").readText())
+        assertEquals(emptyList<Any>(), files.trash())
+        assertEquals(listOf("App"), appdata.list()!!.toList())
+        assertEquals("fremd\n", File(appdata, "App").readText())
+
+        // Auch der alte Name ist wieder vergeben: Dann sagt die App, wo das Original liegt.
+        File(appdata, "App").delete()
+        separateDrives("echo fremd > '$appdata/App'", afterTrashing = "echo neu > '$old'")
+        fails<FileFailure.InTrash> { files.move(path("media/App"), path("appdata/App")) }
+        assertEquals("neu\n", old.readText())
+        assertEquals(listOf("App"), files.trash().map { it.name })
+        assertEquals(listOf("App"), appdata.list()!!.toList())
+    }
+
+    @Test fun leavesNoHalfCopyWhenTheConnectionBreaks() = run {
+        File(media, "App").mkdirs()
+        File(media, "App/a").writeText("alt")
+        separateDrives()
+        val begun = File(folder.root, "begun")
+        replace("cp", "touch '$begun'; sleep 1; REAL \"\$@\"")
+        val moving = CoroutineScope(Dispatchers.IO).async { runCatching { files.move(path("media/App"), path("appdata/App")) } }
+        while (!begun.exists()) delay(20)
+        files.close()
+        assertTrue(moving.await().isFailure)
+        // Mal beendet der Server die Shell, mal läuft sie zu Ende. Halbe Kopien bleiben in keinem Fall liegen.
+        fun halfway() = appdata.list()!!.any { it.startsWith(".raidboard-") } || File(media, "App").exists() == File(appdata, "App").exists()
+        withTimeout(20_000) { while (halfway()) delay(100) }
+        val kept = if (File(appdata, "App").exists()) appdata else media
+        assertEquals("alt", File(kept, "App/a").readText())
     }
 
     @Test fun neverCopiesIntoTheTrash() = run {

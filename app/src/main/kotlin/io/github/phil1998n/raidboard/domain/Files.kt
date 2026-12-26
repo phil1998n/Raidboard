@@ -130,6 +130,8 @@ sealed class FileFailure(message: String? = null) : Exception(message) {
     class OtherDrive : FileFailure()
     /** Während des Kopierens hat jemand das Original geändert. */
     class Changed : FileFailure()
+    /** Das Verschieben ist gescheitert, und das Original ließ sich nicht aus dem Papierkorb zurückholen. */
+    class InTrash : FileFailure()
     class Protected : FileFailure()
     /** Der Name ist an dieser Stelle nicht möglich. */
     class BadName : FileFailure()
