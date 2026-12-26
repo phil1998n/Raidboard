@@ -28,6 +28,9 @@ class FakeWebGui {
     val pagesInWebView = CopyOnWriteArrayList<String>()
     val shares = ConcurrentHashMap<String, Map<String, String>>()
     val exports = ConcurrentHashMap<String, Map<String, String>>()
+    /** Zusätzlicher Inhalt einer Seite, wie ihn ein Plugin liefert. */
+    val extras = ConcurrentHashMap<String, String>()
+    val redirects = ConcurrentHashMap<String, String>()
     @Volatile var failedSignIns = 0
     @Volatile var session: String? = null
     @Volatile var measuring = false
@@ -63,6 +66,7 @@ class FakeWebGui {
         if (session == null || request.headers["Cookie"]?.contains("unraid_test=$session") != true) return redirect("/login")
         if (request.method == "POST") return change(path, fields)
         if ("Mozilla" in request.headers["User-Agent"].orEmpty()) pagesInWebView += path
+        redirects[path]?.let { return redirect(it) }
         val name = request.url.queryParameter("name").orEmpty()
         return when (path) {
             "/Docker" -> html("").also { measuring = true }
@@ -76,7 +80,7 @@ class FakeWebGui {
             "/logout" -> redirect("/login").also { session = null }
             "/webGui/include/ShareData.php" -> FakeUnraid.json(json(shares[name]))
             "/webGui/include/ProtocolData.php" -> FakeUnraid.json(json(exports[name]))
-            else -> html("<h1>Unraid $path</h1><script>var csrf_token = \"$token\";</script>")
+            else -> html("${extras[path].orEmpty()}<h1>Unraid $path</h1><script>var csrf_token = \"$token\";</script>")
         }
     }
 
