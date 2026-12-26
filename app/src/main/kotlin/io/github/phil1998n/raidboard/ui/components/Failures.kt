@@ -67,6 +67,7 @@ fun pluginReason(reason: String): Int? = when (reason) {
     "never_checked" -> R.string.plugin_reason_never_checked
     "not_announced" -> R.string.plugin_reason_not_announced
     "array_busy" -> R.string.plugin_reason_array_busy
+    "array_unknown" -> R.string.plugin_reason_array_unknown
     "mover" -> R.string.plugin_reason_mover
     "not_running" -> R.string.plugin_reason_not_running
     "cancelled" -> R.string.plugin_reason_cancelled

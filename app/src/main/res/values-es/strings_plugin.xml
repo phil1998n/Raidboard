@@ -41,6 +41,7 @@
     <string name="plugin_reason_never_checked">Unraid no ha buscado actualizaciones desde el último inicio.</string>
     <string name="plugin_reason_not_announced">No se pudo avisar a tiempo.</string>
     <string name="plugin_reason_array_busy">Había una comprobación de paridad u otra operación del array en curso.</string>
+    <string name="plugin_reason_array_unknown">Unraid no ha indicado si el array está ocupado.</string>
     <string name="plugin_reason_mover">El mover estaba en marcha.</string>
     <string name="plugin_reason_not_running">El contenedor no estaba en marcha.</string>
     <string name="plugin_reason_cancelled">Se canceló.</string>
