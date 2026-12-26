@@ -20,6 +20,8 @@ import io.github.phil1998n.raidboard.ui.navigation.RaidboardApp
 import io.github.phil1998n.raidboard.ui.state.ShareRules
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
 import java.security.KeyPair
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -169,7 +171,7 @@ class AdminFlowTest {
     @Test fun hidesAnOpenTerminalAgainAfterALongBreak() {
         NoPlatform.ownerConfirmed = true
         open(demo = false)
-        runBlocking { container.connection.value!!.terminal.confirmHostKey("ecdsa-sha2-nistp256 AAAA") }
+        runBlocking { container.connection.filterNotNull().first().terminal.confirmHostKey("ecdsa-sha2-nistp256 AAAA") }
         tap("Terminal")
         waitFor("Über SSH anmelden")
         NoPlatform.ownerConfirmed = false
