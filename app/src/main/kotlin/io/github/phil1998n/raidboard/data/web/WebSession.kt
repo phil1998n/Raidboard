@@ -155,7 +155,7 @@ class WebSession(
         val http = signedInHttp()
         token(http)
         val cookie = cookieFor(http) ?: throw ApiFailure.SignInRequired()
-        return BrowserSession(http.address, cookie, http.network, if (http.address.isEncrypted) null else http::connectPlain)
+        return BrowserSession(http.address, cookie, http.network, http::connect)
     }
 
     override suspend fun download(url: String, target: OutputStream) {

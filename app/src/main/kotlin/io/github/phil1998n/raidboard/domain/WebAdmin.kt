@@ -86,8 +86,8 @@ class BrowserSession(
     val cookie: String,
     /** Über http gilt die Sitzung nur in diesem Netz. */
     val network: Int = 0,
-    /** Baut geprüfte Verbindungen zum Server auf. Nur bei http, dort darf die Webansicht nicht selbst verbinden. */
-    val connect: (() -> Socket)? = null,
+    /** Baut geprüfte Verbindungen zum Server auf. Die Webansicht verbindet sich nie selbst mit ihm. */
+    val connect: () -> Socket,
 ) {
     // Das Cookie ist so viel wert wie das Passwort.
     override fun toString() = "BrowserSession(${address.url})"

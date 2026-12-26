@@ -52,7 +52,7 @@
     <string name="web_ui_certificate">Die Seite zeigt ein anderes Zertifikat als das bestätigte. Sie wurde nicht geöffnet.</string>
     <string name="web_ui_failed">Die Seite konnte nicht geladen werden.</string>
     <string name="web_ui_missing">Androids Web-Komponente fehlt oder wird gerade aktualisiert. Versuch es gleich noch einmal.</string>
-    <string name="web_ui_outdated">Über http braucht die Weboberfläche eine neuere Fassung von „Android System WebView“. Aktualisiere sie im Play Store oder nutze https.</string>
+    <string name="web_ui_outdated">Die Weboberfläche braucht eine neuere Fassung von „Android System WebView“. Aktualisiere sie im Play Store.</string>
     <string name="download_saved">Datei gespeichert</string>
     <string name="download_failed">Die Datei konnte nicht gespeichert werden.</string>
     <string name="set_date">Datum und Uhrzeit</string>

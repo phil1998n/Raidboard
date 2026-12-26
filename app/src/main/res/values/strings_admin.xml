@@ -52,7 +52,7 @@
     <string name="web_ui_certificate">The page shows a different certificate than the one you confirmed. It was not opened.</string>
     <string name="web_ui_failed">The page could not be loaded.</string>
     <string name="web_ui_missing">Android\'s web component is missing or being updated. Try again shortly.</string>
-    <string name="web_ui_outdated">Over http, the web interface needs a newer version of Android System WebView. Update it in the Play Store, or use https.</string>
+    <string name="web_ui_outdated">The web interface needs a newer version of Android System WebView. Update it in the Play Store.</string>
     <string name="download_saved">File saved</string>
     <string name="download_failed">The file could not be saved.</string>
     <string name="set_date">Date and time</string>
