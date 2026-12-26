@@ -94,9 +94,10 @@ private val PARTS = Regex("[0-9]+|[^0-9]+")
 sealed interface FilesEvent {
     data class Failed(val failure: Throwable) : FilesEvent
     /** Bei mehreren Einträgen: was nicht ging. */
-    data class Partly(val done: Int, val failed: List<String>, val failure: Throwable) : FilesEvent
+    data class Partly(val done: Int, val failed: List<String>, val failure: Throwable, val copied: Boolean = false) : FilesEvent
     data class Trashed(val count: Int) : FilesEvent
-    data class Moved(val count: Int) : FilesEvent
+    /** [copied] ging auf ein anderes Laufwerk, das Original liegt im Papierkorb. */
+    data class Moved(val count: Int, val copied: Boolean = false) : FilesEvent
     data class Restored(val path: FilePath) : FilesEvent
     data object Done : FilesEvent
     data object KeyNotInstalled : FilesEvent
@@ -271,7 +272,15 @@ class FilesViewModel(
         when (val carried = now.carried ?: return) {
             is Carried.Sending -> if (!upload(carried.sources)) return
             is Carried.Moving -> work { files ->
-                each(carried.paths, { it.name }, FilesEvent.Moved(carried.count)) { if (it.parent != now.folder) files.move(it, now.folder.child(it.name)) }
+                var copied = false
+                val event = each(carried.paths, { it.name }, FilesEvent.Moved(carried.count)) {
+                    if (it.parent != now.folder && files.move(it, now.folder.child(it.name))) copied = true
+                }
+                when (event) {
+                    is FilesEvent.Moved -> event.copy(copied = copied)
+                    is FilesEvent.Partly -> event.copy(copied = copied)
+                    else -> event
+                }
             }
         }
         carry(null)

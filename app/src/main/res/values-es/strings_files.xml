@@ -60,6 +60,9 @@
     <string name="files_not_mounted">No hay recursos. ¿Está detenido el array?</string>
     <string name="files_no_space">No queda espacio en el servidor.</string>
     <string name="files_protected">Raidboard no cambia nada aquí.</string>
+    <string name="files_moved_copied">El destino está en otra unidad: el original está en la papelera. Vacíala para liberar el espacio.</string>
+    <string name="files_other_drive">No se puede: la papelera está en otra unidad.</string>
+    <string name="files_changed">Algo cambió los archivos mientras se copiaban. No se movió nada.</string>
     <string name="files_bad_name">Este nombre no es posible aquí.</string>
     <string name="files_lost">Se interrumpió la conexión.</string>
     <string name="files_failed">No funcionó: %1$s</string>

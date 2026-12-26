@@ -36,7 +36,9 @@ import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.inAppLanguage
 import io.github.phil1998n.raidboard.transfer.Transfer
 import io.github.phil1998n.raidboard.transfer.TransferResult
+import io.github.phil1998n.raidboard.transfer.grantFlags
 import io.github.phil1998n.raidboard.transfer.grants
+import io.github.phil1998n.raidboard.transfer.releaseTargetsExcept
 import io.github.phil1998n.raidboard.ui.components.text
 import io.github.phil1998n.raidboard.ui.screens.files.fileFailureText
 import io.github.phil1998n.raidboard.ui.screens.files.shownName
@@ -111,6 +113,7 @@ class OngoingWork(private val context: Context, private val container: AppContai
 
     /** Ab Android 14 gibt es dafür eigene Aufträge, davor einen Dienst mit Meldung. */
     private fun keepTransfers(active: List<Transfer>) {
+        context.contentResolver.releaseTargetsExcept(active.flatMap { it.uris }.toSet())
         val new = active.filter { started.add(it.id) }
         started.retainAll(active.map { it.id }.toSet())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -122,7 +125,7 @@ class OngoingWork(private val context: Context, private val container: AppContai
             // Scheitert der Start, läuft die Übertragung trotzdem, nur ohne die Zusage von Android.
             else new.forEach { transfer ->
                 runCatching {
-                    ContextCompat.startForegroundService(context, Intent(service).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = transfer.grants() })
+                    ContextCompat.startForegroundService(context, Intent(service).addFlags(transfer.grantFlags).apply { clipData = transfer.grants() })
                 }
             }
         }
@@ -137,7 +140,7 @@ class OngoingWork(private val context: Context, private val container: AppContai
         val job = JobInfo.Builder(transferJob(transfer.id), ComponentName(context, TransferJob::class.java)).setUserInitiated(true)
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setEstimatedNetworkBytes(if (transfer.upload) 0 else total, if (transfer.upload) total else 0)
-        transfer.grants()?.let { job.setClipData(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        transfer.grants()?.let { job.setClipData(it, transfer.grantFlags) }
         jobs.schedule(job.build())
     }
 

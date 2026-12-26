@@ -56,9 +56,10 @@ class DemoFiles : FileSession {
     override suspend fun list(folder: FilePath) = children(folder).map { (name, node) -> entry(name, node) }
     override suspend fun createFolder(folder: FilePath, name: String) = put(folder, name, folder(0))
 
-    override suspend fun move(from: FilePath, to: FilePath) {
+    override suspend fun move(from: FilePath, to: FilePath): Boolean {
         put(to.parent, to.name, node(from))
         children(from.parent).remove(from.name)
+        return false
     }
 
     override suspend fun moveToTrash(path: FilePath) {

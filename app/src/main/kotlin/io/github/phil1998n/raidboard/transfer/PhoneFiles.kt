@@ -93,8 +93,24 @@ fun ContentResolver.uploadSource(uri: Uri, fallbackName: String): UploadSource {
 fun mimeType(name: String): String =
     MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
 
+private const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
+/**
+ * Das Recht an einem gewählten Ziel endet sonst mit der Seite, die es gewählt hat. Wer die App schließt, bekäme die
+ * übrigen Dateien nicht mehr. Nicht jede App bietet das dauerhafte Recht an, dann hält es nur der laufende Auftrag.
+ */
+private fun ContentResolver.keep(target: Uri) {
+    runCatching { takePersistableUriPermission(target, READ_WRITE) }
+}
+
+/** Gibt alle Ziele zurück, die keine Übertragung mehr braucht, auch die eines abgebrochenen letzten Laufs. */
+fun ContentResolver.releaseTargetsExcept(active: Set<String>) {
+    persistedUriPermissions.filter { it.uri.toString() !in active }.forEach { runCatching { releasePersistableUriPermission(it.uri, READ_WRITE) } }
+}
+
 /** Legt [file] in einem gewählten Ordner des Handys an, sobald sie an der Reihe ist. */
 fun ContentResolver.downloadInto(tree: Uri, file: FilePath, sizeBytes: Long?): DownloadItem {
+    keep(tree)
     var created: Uri? = null
     return DownloadItem(file, sizeBytes, tree.toString(), { created?.let { DocumentsContract.deleteDocument(this, it) } }) {
         val folder = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
@@ -102,8 +118,10 @@ fun ContentResolver.downloadInto(tree: Uri, file: FilePath, sizeBytes: Long?): D
     }
 }
 
-fun ContentResolver.downloadTo(target: Uri, file: FilePath, sizeBytes: Long?) =
-    DownloadItem(file, sizeBytes, target.toString(), { DocumentsContract.deleteDocument(this, target) }) { openOutputStream(target, "wt") }
+fun ContentResolver.downloadTo(target: Uri, file: FilePath, sizeBytes: Long?): DownloadItem {
+    keep(target)
+    return DownloadItem(file, sizeBytes, target.toString(), { DocumentsContract.deleteDocument(this, target) }) { openOutputStream(target, "wt") }
+}
 
 /** Kopien zum Öffnen und Teilen. Sie liegen nur im Zwischenspeicher und verschwinden mit dem nächsten Start der App. */
 object SharedCopies {
@@ -134,3 +152,5 @@ object SharedCopies {
 }
 
 internal fun Transfer.grants(): ClipData? = uris.map(String::toUri).takeIf { it.isNotEmpty() }?.let(::clip)
+/** Beim Hochladen genügt Lesen. Herunterladen legt Dateien an und räumt halbe wieder weg. */
+internal val Transfer.grantFlags: Int get() = if (upload) Intent.FLAG_GRANT_READ_URI_PERMISSION else READ_WRITE

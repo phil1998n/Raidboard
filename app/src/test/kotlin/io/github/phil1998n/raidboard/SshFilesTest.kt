@@ -227,24 +227,46 @@ class SshFilesTest {
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(note.toPath())))
     }
 
-    @Test fun movesFoldersToAnotherDrive() = run {
-        // Umbenennen geht zwischen Laufwerken nicht, die App kopiert dann selbst.
+    /** Ersetzt einen Befehl auf dem Server. „REAL“ steht darin für den echten. */
+    private fun replace(command: String, script: String) {
         val bin = File(folder.root, "home/bin").apply { mkdirs() }
-        fun replace(command: String, script: String) = File(bin, command).run {
-            writeText("#!/bin/sh\n$script\n")
+        ssh.prelude = "export PATH='$bin':\"\$PATH\""
+        File(bin, command).run {
+            writeText("#!/bin/bash\n${script.replace("REAL", "env PATH=\"\${PATH#*:}\" $command")}\n")
             assertTrue(setExecutable(true))
         }
-        ssh.prelude = "export PATH='$bin':\"\$PATH\""
-        replace("mv", "case \"\$*\" in *' /proc/self/fd/8/'*) echo 'mv: Invalid cross-device link' >&2; exit 1 ;; esac\nPATH=\${PATH#*:} exec mv \"\$@\"")
+    }
+
+    /** Zwischen den Freigaben media und appdata geht Umbenennen wie zwischen zwei Laufwerken nicht. */
+    private fun separateDrives(beforeTrashing: String = ":") = replace(
+        "mv",
+        """
+        side() { case "${'$'}1/" in */appdata/*) echo 1 ;; *) echo 2 ;; esac; }
+        from=${'$'}(readlink /proc/self/fd/8); here=${'$'}(readlink /proc/self/cwd)
+        [ "${'$'}(side "${'$'}from")" = "${'$'}(side "${'$'}here")" ] || { echo 'mv: Invalid cross-device link' >&2; exit 1; }
+        case "${'$'}here" in */${FilePath.TRASH}/*) $beforeTrashing ;; esac
+        REAL "${'$'}@"
+        """.trimIndent(),
+    )
+
+    @Test fun movesFoldersToAnotherDrive() = run {
+        // Umbenennen geht dorthin nicht, die App kopiert dann selbst.
+        separateDrives()
         val old = File(media, "Alt/tief/neue\nZeile").apply { mkdirs() }
         awkward.forEach { File(old, it).writeText(it) }
         File(media, "Alt/leer").mkdirs()
         Files.createSymbolicLink(File(media, "Alt/link").toPath(), File("/etc/hostname").toPath())
         Files.setPosixFilePermissions(File(old, "*").toPath(), PosixFilePermissions.fromString("rw-r-----"))
         File(media, "Alt/tief").setLastModified(1_600_000_000_000)
-        files.move(path("media/Alt"), path("appdata/Neu"))
+        assertTrue(files.move(path("media/Alt"), path("appdata/Neu")))
         assertFalse(File(media, "Alt").exists())
-        assertEquals(listOf("Neu"), appdata.list()!!.toList())
+        // Gelöscht wird nichts: Das Original liegt im Papierkorb seiner Freigabe und lässt sich zurückholen.
+        val original = files.trash().single()
+        assertEquals(path("media"), original.from)
+        assertEquals(path("media/Alt"), files.restore(original))
+        assertEquals("*", File(old, "*").readText())
+        File(media, "Alt").deleteRecursively()
+        assertEquals(listOf("Neu"), files.list(path("appdata")).map { it.name })
         val new = File(appdata, "Neu")
         assertEquals(setOf("tief", "leer", "link"), new.list()!!.toSet())
         assertTrue(Files.isSymbolicLink(File(new, "link").toPath()))
@@ -252,12 +274,62 @@ class SshFilesTest {
         assertEquals("rw-r-----", PosixFilePermissions.toString(Files.getPosixFilePermissions(File(new, "tief/neue\nZeile/*").toPath())))
         assertEquals(1_600_000_000_000, File(new, "tief").lastModified())
         files.move(path("appdata/Neu/tief/neue\nZeile/*"), path("media/stern"))
+        files.trash().forEach { files.deleteForever(it) }
+        assertFalse(files.move(path("media/stern"), path("media/stern2")))
+        files.move(path("media/stern2"), path("media/stern"))
         assertEquals("*", File(media, "stern").readText())
         // Ohne vollständige Kopie bleibt das Alte stehen.
         replace("cp", "echo 'cp: No space left on device' >&2; exit 1")
         fails<FileFailure.NoSpace> { files.move(path("appdata/Neu"), path("media/voll")) }
-        assertEquals(setOf("stern"), media.list()!!.toSet())
+        assertEquals(listOf("stern"), files.list(path("media")).map { it.name })
+        assertEquals(emptyList<Any>(), files.trash())
         assertEquals("-rf", File(new, "tief/neue\nZeile/-rf").readText())
+    }
+
+    /** Ein Container schreibt weiter, während sein Ordner auf ein anderes Laufwerk geht. */
+    @Test fun losesNothingThatIsWrittenWhileMoving() = run {
+        val old = File(media, "App").apply { mkdirs() }
+        fun all() = listOf(media, appdata).flatMap { it.walk() }.filter { it.isFile }
+        fun reset() {
+            old.mkdirs()
+            File(old, "a").writeText("alt")
+            File(old, "b").writeText("alt")
+        }
+
+        // Schon kopierte Datei geändert oder neue angelegt: Es bleibt alles, wie es war.
+        for (change in listOf("echo neu >> '$old/a'", "echo neu > '$old/neu'", "rm -f '$old/a'")) {
+            reset()
+            separateDrives()
+            replace("cp", "REAL \"\$@\"; r=\$?; $change; exit \$r")
+            fails<FileFailure.Changed> { files.move(path("media/App"), path("appdata/App")) }
+            assertEquals(emptyList<FileEntry>(), files.list(path("appdata")))
+            assertEquals(emptyList<Any>(), files.trash())
+            assertTrue(File(old, "b").exists())
+            old.deleteRecursively()
+        }
+        File(folder.root, "home/bin/cp").delete()
+
+        // Erst nach der letzten Prüfung geschrieben, auch in eine noch offene Datei: Es steht im Original im Papierkorb.
+        reset()
+        separateDrives("echo spaet > '$old/neu'; echo spaet >> '$old/a'")
+        java.io.FileOutputStream(File(old, "b"), true).use { open ->
+            assertTrue(files.move(path("media/App"), path("appdata/App")))
+            open.write("offen".toByteArray())
+        }
+        assertEquals("alt", File(appdata, "App/a").readText())
+        val kept = all().filter { FilePath.TRASH in it.path && it.parentFile!!.name == "App" }.associate { it.name to it.readText() }
+        assertEquals(mapOf("a" to "altspaet\n", "b" to "altoffen", "neu" to "spaet\n"), kept)
+    }
+
+    @Test fun neverCopiesIntoTheTrash() = run {
+        // Eine Freigabe kann selbst aus mehreren Laufwerken bestehen, etwa mit ZFS. Dann bleibt alles stehen.
+        File(media, "a").writeText("a")
+        replace("mv", "echo 'mv: Invalid cross-device link' >&2; exit 1")
+        fails<FileFailure.OtherDrive> { files.moveToTrash(path("media/a")) }
+        fails<FileFailure.OtherDrive> { files.move(path("media/a"), path("appdata/a")) }
+        assertEquals("a", File(media, "a").readText())
+        assertEquals(emptyList<FileEntry>(), files.list(path("appdata")))
+        assertEquals(emptyList<String>(), File(media, FilePath.TRASH).list()!!.toList())
     }
 
     @Test fun survivesForeignThingsInTheTrash() = run {

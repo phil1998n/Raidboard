@@ -94,8 +94,11 @@ interface FileSession {
     suspend fun list(folder: FilePath): List<FileEntry>
     suspend fun createFolder(folder: FilePath, name: String)
 
-    /** Verschiebt oder benennt um, überschreibt aber nie etwas. */
-    suspend fun move(from: FilePath, to: FilePath)
+    /**
+     * Verschiebt oder benennt um, überschreibt aber nie etwas. Auf ein anderes Laufwerk wird kopiert, das Original liegt
+     * danach im Papierkorb. Nur dann ist das Ergebnis `true`.
+     */
+    suspend fun move(from: FilePath, to: FilePath): Boolean
     suspend fun moveToTrash(path: FilePath)
     suspend fun trash(): List<TrashEntry>
 
@@ -123,6 +126,10 @@ sealed class FileFailure(message: String? = null) : Exception(message) {
     /** Das Array ist gestoppt. */
     class NotMounted : FileFailure()
     class NoSpace : FileFailure()
+    /** Der Papierkorb liegt auf einem anderen Laufwerk, Umbenennen geht dorthin nicht. */
+    class OtherDrive : FileFailure()
+    /** Während des Kopierens hat jemand das Original geändert. */
+    class Changed : FileFailure()
     class Protected : FileFailure()
     /** Der Name ist an dieser Stelle nicht möglich. */
     class BadName : FileFailure()

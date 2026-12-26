@@ -196,12 +196,14 @@ private object CreateFile : ActivityResultContracts.CreateDocument("*/*") {
 
 private fun text(event: FilesEvent, context: Context): String? = when (event) {
     is FilesEvent.Failed -> fileFailureText(event.failure, context)
-    is FilesEvent.Partly -> listOf(
+    is FilesEvent.Partly -> listOfNotNull(
         context.getString(R.string.files_partly, event.done, event.done + event.failed.size, event.failed.take(3).joinToString(", ", transform = ::shownName)),
         fileFailureText(event.failure, context),
+        if (event.copied) context.getString(R.string.files_moved_copied) else null,
     ).joinToString(" ")
     is FilesEvent.Trashed -> context.resources.getQuantityString(R.plurals.files_trashed, event.count, event.count)
-    is FilesEvent.Moved -> context.resources.getQuantityString(R.plurals.files_moved, event.count, event.count)
+    is FilesEvent.Moved -> context.resources.getQuantityString(R.plurals.files_moved, event.count, event.count) +
+        if (event.copied) " " + context.getString(R.string.files_moved_copied) else ""
     is FilesEvent.Restored -> context.getString(R.string.files_restored, event.path.parts.joinToString("/", transform = ::shownName))
     FilesEvent.Done -> context.getString(R.string.files_done)
     FilesEvent.KeyNotInstalled -> context.getString(R.string.ssh_key_failed)

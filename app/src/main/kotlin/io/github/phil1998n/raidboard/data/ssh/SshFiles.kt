@@ -55,11 +55,11 @@ class SshFiles(private val connection: SshConnection, private val root: String =
         text(call("folder", folder, name))
     }
 
-    override suspend fun move(from: FilePath, to: FilePath) {
+    override suspend fun move(from: FilePath, to: FilePath): Boolean {
         from.requireChangeable()
         to.requireChangeable()
         if (to.isInside(from)) throw FileFailure.Exists()
-        text(call("move", from.parent, from.name, to.parent.share!!, to.parent.inShare, to.name))
+        return text(call("move", from.parent, from.name, to.parent.share!!, to.parent.inShare, to.name, random(), from.inShare)) == "copied"
     }
 
     override suspend fun moveToTrash(path: FilePath) {
@@ -187,7 +187,12 @@ class SshFiles(private val connection: SshConnection, private val root: String =
             OUTSIDE -> FileFailure.Outside()
             EXISTS -> FileFailure.Exists()
             NOT_MOUNTED -> FileFailure.NotMounted()
-            else -> if ("No space left" in message || "Disk quota" in message) FileFailure.NoSpace() else FileFailure.Other(message.lines().last())
+            OTHER_DRIVE -> FileFailure.OtherDrive()
+            else -> when {
+                "No space left" in message || "Disk quota" in message -> FileFailure.NoSpace()
+                status == CHANGED -> FileFailure.Changed()
+                else -> FileFailure.Other(message.lines().last())
+            }
         }
     }
 
@@ -195,6 +200,8 @@ class SshFiles(private val connection: SshConnection, private val root: String =
         private const val NOT_FOUND = 3
         private const val OUTSIDE = 4
         private const val EXISTS = 5
+        private const val OTHER_DRIVE = 6
+        private const val CHANGED = 7
         private const val NOT_MOUNTED = 8
         private const val MAX_NUMBER = 200
         private val TRASH_ID = Regex("[0-9]{1,12}-[0-9a-f]{16}")
@@ -230,30 +237,19 @@ class SshFiles(private val connection: SshConnection, private val root: String =
             # Rechte wie der Ordner. Über umask, weil chmod einer inzwischen untergeschobenen Verknüpfung folgen würde.
             rb_umask() { m=$(stat -c %a .); umask "$(printf %o $((0777 & ~0$m)))"; }
             rb_owner() { chown -h "$(stat -c %u:%g .)" "$1" 2>/dev/null; return 0; }
-            rb_mv() { # von Ordner 8 hierher. Überschreibt nie und verschiebt nie versehentlich in einen gleichnamigen Ordner
+            rb_mv() { # von Ordner 8 hierher, nur durch Umbenennen. Überschreibt nie und verschiebt nie versehentlich in einen gleichnamigen Ordner
               rb_there "/proc/self/fd/8/$1" || exit $$NOT_FOUND
               rb_there "./$2" && exit $$EXISTS
               if ! e=$(mv --no-copy -nT -- "/proc/self/fd/8/$1" "./$2" 2>&1); then
                 rb_there "./$2" && exit $$EXISTS
-                case "$e" in *"Invalid cross-device link"*) rb_copy "$1" "$2"; return ;; esac
+                case "$e" in *"Invalid cross-device link"*) exit $$OTHER_DRIVE ;; esac
                 printf '%s\n' "$e" >&2; return 1
               fi
               rb_there "/proc/self/fd/8/$1" && exit $$EXISTS
               return 0
             }
-            # Auf ein anderes Laufwerk. mv würde in Ordnern dem ganzen Weg folgen, auch wenn ihn währenddessen jemand umbiegt.
-            rb_copy() {
-              S=$(readlink -n /proc/self/fd/8; printf x); S=${S%x}
-              case "$W/" in "$S/$1/"*) return 1 ;; esac
-              t=".raidboard-$(od -An -N8 -tx8 /dev/urandom | tr -d ' ').part"
-              if ( rb_one "$1" "$t" ) && mv --no-copy -nT -- "./$t" "./$2" && ! rb_there "./$t"; then
-                rm -rf --one-file-system -- "/proc/self/fd/8/$1"
-                ! rb_there "/proc/self/fd/8/$1"; return
-              fi
-              rm -rf --one-file-system -- "./$t"
-              rb_there "./$2" && exit $$EXISTS
-              return 1
-            }
+            # Stand eines Eintrags aus Ordner 8 samt allem darin. Ändert ihn jemand, ändert sich die Summe.
+            rb_state() { find "/proc/self/fd/8/$1" -printf '%P\0%y\0%s\0%T@\0%C@\0' | sha256sum; }
             rb_one() { # ein Eintrag aus Ordner 8 (wirklicher Ort S) hierher, mit Besitzer, Rechten und Zeit
               if [ -L "/proc/self/fd/8/$1" ] || [ -f "/proc/self/fd/8/$1" ]; then
                 # „all“ nimmt erweiterte Attribute mit, wo das Ziel sie kann. Einzeln verlangt scheiterte es sonst.
@@ -284,10 +280,23 @@ class SshFiles(private val connection: SshConnection, private val root: String =
               rb_there "./$3" && exit $$EXISTS
               rb_umask; mkdir -- "./$3" && rb_owner "./$3"
             }
-            rb_move() {
+            rb_move() { # Freigabe, Ordner, Name, Zielfreigabe, Zielordner, neuer Name, Nummer im Papierkorb, Herkunft
               rb_enter "$1" "$2"; exec 8<.
               rb_enter "$4" "$5"
-              rb_mv "$3" "$6"
+              ( rb_mv "$3" "$6" ); r=$?
+              [ $r = $$OTHER_DRIVE ] || return $r
+              # Auf ein anderes Laufwerk geht es nur mit einer Kopie. In den Ordner schreibt vielleicht gerade ein Container,
+              # deshalb löscht Raidboard das Original nie, sondern benennt es in den Papierkorb seiner Freigabe um.
+              S=$(readlink -n /proc/self/fd/8; printf x); S=${S%x}
+              case "$W/" in "$S/$3/"*) return 1 ;; esac
+              t=".raidboard-$7.part"; before=$(rb_state "$3")
+              ( rb_one "$3" "$t" ); r=$?
+              [ "$before" = "$(rb_state "$3")" ] || r=$$CHANGED
+              [ $r != 0 ] || ( rb_trash "$1" "$2" "$3" "$7" "$8" ) || r=$?
+              exec 8<.
+              [ $r != 0 ] || ( rb_mv "$t" "$6" ) || r=$?
+              [ $r != 0 ] || { printf copied; return; }
+              rm -rf --one-file-system -- "./$t"; return $r
             }
             rb_bin() { # wechselt in den Papierkorb der Freigabe
               rb_base "$1"
