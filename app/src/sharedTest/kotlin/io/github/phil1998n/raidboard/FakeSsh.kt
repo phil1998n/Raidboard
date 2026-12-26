@@ -13,6 +13,7 @@ import org.apache.sshd.common.config.keys.AuthorizedKeyEntry
 import org.apache.sshd.common.config.keys.KeyUtils
 import org.apache.sshd.common.keyprovider.KeyPairProvider
 import org.apache.sshd.common.util.io.PathUtils
+import org.apache.sshd.core.CoreModuleProperties
 import org.apache.sshd.server.SshServer
 import org.apache.sshd.server.channel.ChannelSession
 import org.apache.sshd.server.shell.ProcessShellFactory
@@ -57,6 +58,9 @@ class FakeSsh(private val home: File) : AutoCloseable {
     }
 
     private fun greeting() = if (greeting.isEmpty()) "" else "printf '" + greeting.replace("\u0000", "\\000") + "'\n"
+
+    /** So viel darf ein Kanal schicken, ohne dass der Server es bestätigt. */
+    fun setWindow(bytes: Long) = CoreModuleProperties.WINDOW_SIZE.set(server, bytes)
 
     val port get() = server.port
     val fingerprint: String get() = KeyUtils.getFingerPrint(hostKeys.public)

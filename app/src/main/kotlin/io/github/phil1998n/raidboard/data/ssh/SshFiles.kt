@@ -18,6 +18,7 @@ import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Dateien über dieselbe root-Verbindung wie das Terminal. Jede Aktion ist ein eigener Shell-Aufruf mit festen
@@ -140,7 +141,7 @@ class SshFiles(private val connection: SshConnection, private val root: String =
                 free
             }
         } catch (e: Exception) {
-            withContext(NonCancellable) { runCatching { text(call("discard", folder, part)) } }
+            withContext(NonCancellable) { withTimeoutOrNull(DISCARD_MILLIS) { runCatching { text(call("discard", folder, part)) } } }
             throw e
         }
     }
@@ -204,6 +205,7 @@ class SshFiles(private val connection: SshConnection, private val root: String =
         private const val CHANGED = 7
         private const val NOT_MOUNTED = 8
         private const val MAX_NUMBER = 200
+        private const val DISCARD_MILLIS = 10_000L
         private val TRASH_ID = Regex("[0-9]{1,12}-[0-9a-f]{16}")
 
         /** Vor der eigentlichen Ausgabe, falls das Profil des Servers beim Anmelden selbst etwas ausgibt. */

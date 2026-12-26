@@ -433,6 +433,49 @@ class SshFilesTest {
         assertEquals("a", upload("media", "a", ByteArray(3)))
     }
 
+    /** Das Netz ist weg, ohne dass die Verbindung endet: Schreiben blockiert, sobald der Puffer voll ist. */
+    @Test fun cancelsWhileTheNetworkIsStuck() = run {
+        ssh.setWindow(100_000_000)
+        val stuck = java.util.concurrent.atomic.AtomicBoolean()
+        java.net.ServerSocket(0).apply { receiveBufferSize = 8192 }.use { door ->
+            kotlin.concurrent.thread(isDaemon = true) {
+                runCatching {
+                    while (true) {
+                        val client = door.accept()
+                        val server = java.net.Socket("127.0.0.1", ssh.port)
+                        for ((from, to) in listOf(client to server, server to client)) kotlin.concurrent.thread(isDaemon = true) {
+                            runCatching {
+                                val buffer = ByteArray(8192)
+                                while (true) {
+                                    while (stuck.get()) Thread.sleep(20)
+                                    val count = from.getInputStream().read(buffer)
+                                    if (count < 0) break
+                                    to.getOutputStream().write(buffer, 0, count)
+                                }
+                            }
+                            runCatching { to.close() }
+                        }
+                    }
+                }
+            }
+            val known = runCatching { SshClient(listOf("127.0.0.1"), door.localPort, null).connect(SshLogin.Password("rootpass")) }
+                .exceptionOrNull().let { (it as SshFailure.HostKeyUnknown).hostKey }
+            val slow = SshFiles(SshClient(listOf("127.0.0.1"), door.localPort, known).connect(SshLogin.Password("rootpass")), File(mnt, "user").path)
+            val endless = object : InputStream() {
+                override fun read() = 1
+            }
+            val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch {
+                slow.upload(path("media"), "nie", endless) { if (it > 1_000_000) stuck.set(true) }
+            }
+            while (!stuck.get()) kotlinx.coroutines.delay(10)
+            kotlinx.coroutines.delay(1_000)
+            withTimeout(20_000) {
+                job.cancelAndJoin()
+                slow.close()
+            }
+        }
+    }
+
     @Test fun reportsAFailingSourceAsLocal() = run {
         val broken = object : InputStream() {
             var count = 0

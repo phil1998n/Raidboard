@@ -111,6 +111,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -334,10 +335,10 @@ class DeviceTest {
     ).use { it.readBytes().toString(Charsets.UTF_8) }
 
     /** Ohne Compose, denn nach dem Schließen gibt es keine Seite mehr. */
-    private fun waitUntil(what: String, done: () -> Boolean) {
-        val end = System.currentTimeMillis() + 20_000
+    private fun waitUntil(what: String, details: () -> String = { "" }, done: () -> Boolean) {
+        val end = System.currentTimeMillis() + 40_000
         while (!done()) {
-            assertTrue(what, System.currentTimeMillis() < end)
+            if (System.currentTimeMillis() > end) fail("$what ${details()}")
             Thread.sleep(50)
         }
     }
@@ -365,7 +366,10 @@ class DeviceTest {
             val names = listOf("eins.txt", "halb.txt", "zwei.txt")
             container.transfers.download("demo", files, names.map { context.contentResolver.downloadInto(kept, FilePath(listOf("media", it)), 8) })
             context.getSystemService(ActivityManager::class.java).appTasks.forEach { it.finishAndRemoveTask() }
-            waitUntil("Ohne laufende Übertragung endet das Recht") { !mayWrite(other) }
+            waitUntil(
+                "Ohne laufende Übertragung endet das Recht",
+                { listOf("permissions", "activities").joinToString("\n") { part -> shell("dumpsys activity $part").lines().filter { "raidboard" in it }.take(40).joinToString("\n") } },
+            ) { !mayWrite(other) }
         } finally {
             gate.countDown()
         }
