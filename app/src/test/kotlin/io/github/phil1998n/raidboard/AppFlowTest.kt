@@ -159,7 +159,7 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("Zurück").performClick()
         waitFor("Angeheftet")
         assertEquals(setOf("jellyfin"), container.store.data.value!!.pinned[Server.DEMO_ID])
-        runBlocking { container.store.setPinned(Server.DEMO_ID, "jellyfin", false) }
+        compose.whileRunning { container.store.setPinned(Server.DEMO_ID, "jellyfin", false) }
         compose.waitUntilDoesNotExist(hasText("Angeheftet"), 10_000)
     }
 
@@ -206,7 +206,7 @@ class AppFlowTest {
 
     @Test fun viewOnlyHidesEveryAction() {
         open()
-        runBlocking { container.store.setViewOnly(true) }
+        compose.whileRunning { container.store.setViewOnly(true) }
         compose.waitUntilAtLeastOneExists(hasContentDescription("Demo-Tower steuern"), 10_000)
         compose.onNodeWithContentDescription("Demo-Tower steuern").performClick()
         waitFor("Nur ansehen")

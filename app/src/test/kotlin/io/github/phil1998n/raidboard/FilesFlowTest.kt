@@ -146,7 +146,7 @@ class FilesFlowTest {
 
     @Test fun viewOnlyShowsNoFileManager() {
         compose.waitUntilAtLeastOneExists(hasContentDescription("Dateien von Demo-Tower öffnen"), 10_000)
-        runBlocking { container.store.setViewOnly(true) }
+        compose.whileRunning { container.store.setViewOnly(true) }
         compose.waitUntilDoesNotExist(hasContentDescription("Dateien von Demo-Tower öffnen"), 10_000)
         compose.onNodeWithContentDescription("Verwaltung").performClick()
         waitFor("„Nur ansehen“ ist an")
