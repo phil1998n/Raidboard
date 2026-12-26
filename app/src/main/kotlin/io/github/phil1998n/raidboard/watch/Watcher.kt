@@ -14,6 +14,7 @@ import io.github.phil1998n.raidboard.AppContainer
 import io.github.phil1998n.raidboard.background.AskedJobs
 import io.github.phil1998n.raidboard.background.BackgroundAccess
 import io.github.phil1998n.raidboard.background.HomeNetwork
+import io.github.phil1998n.raidboard.background.HttpConsent
 import io.github.phil1998n.raidboard.background.meansOffline
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.store.AppData
@@ -89,6 +90,10 @@ class Watcher(
         store.update { it.changed(server.id) { copy(httpInBackground = allowed) } }
         // Merkt sich dabei das Netz, in dem das erlaubt ist.
         if (allowed) requestCheck(server.id)
+    }
+
+    suspend fun httpConsent(server: Server): HttpConsent? = store.read().let { data ->
+        data.servers[server.id]?.takeIf { it.httpInBackground }?.httpNetwork?.let { HttpConsent(data.salt, it) }
     }
 
     fun sendTest() = notifier.test()

@@ -13,7 +13,14 @@ CONTAINER UND VMS
 • Auf Wunsch mehrere Container auf einmal
 • Container einzeln oder alle auf einmal aktualisieren
 • Logs durchsuchen und speichern, Konsole im Container
+• Lieblinge anheften, Speicherbedarf ansehen
 • Weboberfläche eines Containers öffnen
+
+DATEIEN
+• Freigaben durchsuchen, Dateien ansehen, umbenennen und verschieben
+• Hoch- und herunterladen, auch wenn du die App verlässt
+• Aus anderen Apps direkt in eine Freigabe teilen
+• Gelöschtes landet erst im Papierkorb
 
 DEINEN SERVER VERWALTEN
 • Netzwerk und USV im Blick, auch am NUT-Plugin
@@ -23,7 +30,7 @@ DEINEN SERVER VERWALTEN
 • Einstellungen, Plugins und Apps über die Weboberfläche deines Servers, direkt in der App
 
 WIDGET
-• Zustand, freier Platz und Temperaturen auf dem Startbildschirm, in drei Größen
+• Zustand, freier Platz und Temperaturen auf dem Startbildschirm, in drei Größen, dazu eine Kachel für die Schnelleinstellungen
 • Bei aktiver App-Sperre bleibt es leer, bis du die Werte freigibst
 
 MELDUNGEN
@@ -32,7 +39,7 @@ MELDUNGEN
 
 MIT DEM FREIWILLIGEN RAIDBOARD-PLUGIN
 • Sofortmeldungen, verschlüsselt für dein Handy
-• Verlauf über Tage und Wochen
+• Verlauf über Tage und Wochen, Prognose, wenn der Platz knapp wird
 • Container und Server zu geplanten Zeiten schalten
 • Grafikkarte, Lüfter und ZFS in der Übersicht
 • Letzte SMART-Werte auch bei schlafenden Platten

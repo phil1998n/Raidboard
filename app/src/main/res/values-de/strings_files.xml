@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files">Dateien</string>
+    <string name="files_text">Freigaben durchsuchen, kopieren, verschieben, löschen</string>
+    <string name="files_search">In diesem Ordner suchen</string>
+    <string name="files_sort">Sortieren nach</string>
+    <string name="files_sort_name">Name</string>
+    <string name="files_sort_newest">Neueste zuerst</string>
+    <string name="files_sort_largest">Größte zuerst</string>
+    <string name="files_refresh">Neu laden</string>
+    <string name="files_empty">Dieser Ordner ist leer.</string>
+    <string name="files_upload">Hochladen</string>
+    <string name="files_new_folder">Neuer Ordner</string>
+    <string name="files_name">Name</string>
+    <string name="files_create">Anlegen</string>
+    <string name="files_name_invalid">Dieser Name geht nicht.</string>
+    <string name="files_rename">Umbenennen</string>
+    <string name="files_move">Verschieben</string>
+    <string name="files_download">Aufs Handy laden</string>
+    <string name="files_download_short">Laden</string>
+    <string name="files_open_with">In anderer App öffnen</string>
+    <string name="files_share">Teilen</string>
+    <string name="files_view">Ansehen</string>
+    <string name="files_trash">Papierkorb</string>
+    <string name="files_to_trash">In den Papierkorb</string>
+    <string name="files_delete_short">Löschen</string>
+    <string name="files_to_trash_text">Du kannst es aus dem Papierkorb zurückholen, bis du ihn leerst. So lange belegt es weiter Platz.</string>
+    <string name="files_care">Hier liegen die Daten deiner Container und VMs. Stoppe sie, bevor du etwas änderst.</string>
+    <string name="files_read_only">Hier legt Unraid Docker und VMs ab. Raidboard zeigt diese Freigabe nur an.</string>
+    <string name="files_link">Verknüpfung</string>
+    <string name="files_name_unreadable">Name nicht lesbar, nur Anzeige</string>
+    <string name="files_more">Mehr zu %1$s</string>
+    <string name="files_more_actions">Weitere Aktionen</string>
+    <string name="files_select_hint">Tippe Einträge an und wähle unten eine Aktion</string>
+    <string name="files_choose_folder">Wähle einen Ordner</string>
+    <string name="files_choose_share">Öffne zuerst eine Freigabe</string>
+    <string name="files_move_here">Hierher verschieben</string>
+    <string name="files_upload_here">Hier hochladen</string>
+    <string name="files_move_note">Zwischen Freigaben bleiben Dateien auf ihrem Laufwerk, bis der Mover oder du sie verschiebst.</string>
+    <string name="files_trash_empty">Der Papierkorb ist leer.</string>
+    <string name="files_trash_note">Hier landet nur, was du in Raidboard löschst. Von selbst verschwindet nichts.</string>
+    <string name="files_restore">Wiederherstellen</string>
+    <string name="files_restored">Zurück in %1$s</string>
+    <string name="files_delete_forever">Endgültig löschen</string>
+    <string name="files_delete_forever_title">%1$s endgültig löschen?</string>
+    <string name="files_delete_forever_text">Das lässt sich nicht rückgängig machen.</string>
+    <string name="files_empty_trash">Papierkorb leeren</string>
+    <string name="files_empty_trash_title">Papierkorb aller Freigaben leeren?</string>
+    <string name="files_from">aus %1$s</string>
+    <string name="files_done">Erledigt</string>
+    <string name="files_partly">%1$d von %2$d erledigt. Nicht geklappt: %3$s.</string>
+    <string name="files_cut">Es wird nur der Anfang gezeigt.</string>
+    <string name="files_no_preview">Raidboard kann diese Datei nicht anzeigen.</string>
+    <string name="files_no_app">Keine App auf diesem Handy öffnet diese Datei.</string>
+    <string name="files_no_folders">Ordner lassen sich nicht herunterladen. Wähle nur Dateien aus.</string>
+    <string name="files_phone_full">Auf dem Handy ist zu wenig Platz.</string>
+    <string name="files_not_found">Das gibt es nicht mehr.</string>
+    <string name="files_exists">Der Name ist schon vergeben.</string>
+    <string name="files_outside">Diese Verknüpfung führt aus der Freigabe heraus. Raidboard folgt ihr nicht.</string>
+    <string name="files_not_mounted">Keine Freigaben gefunden. Ist das Array gestoppt?</string>
+    <string name="files_no_space">Auf dem Server ist kein Platz mehr.</string>
+    <string name="files_protected">Hier ändert Raidboard nichts.</string>
+    <string name="files_moved_copied">Das Ziel liegt auf einem anderen Laufwerk: Das Original ist im Papierkorb. Erst wenn du ihn leerst, wird der Platz frei.</string>
+    <string name="files_other_drive">Das geht nicht: Der Papierkorb liegt auf einem anderen Laufwerk.</string>
+    <string name="files_changed">Beim Kopieren hat etwas die Dateien geändert. Es wurde nichts verschoben.</string>
+    <string name="files_in_trash">Verschieben ging nicht, der Name wurde inzwischen vergeben. Das Original liegt im Papierkorb.</string>
+    <string name="files_bad_name">Dieser Name ist hier nicht möglich.</string>
+    <string name="files_lost">Die Verbindung ist abgerissen.</string>
+    <string name="files_failed">Das hat nicht geklappt: %1$s</string>
+    <string name="files_source_failed">Die Datei lässt sich auf dem Handy nicht lesen oder speichern.</string>
+    <string name="transfer_uploading">%1$s wird hochgeladen</string>
+    <string name="transfer_downloading">%1$s wird geladen</string>
+    <string name="transfer_position">%1$d von %2$d</string>
+    <string name="transfer_amount">%1$s von %2$s</string>
+    <string name="transfer_cancel">Übertragung abbrechen</string>
+    <string name="transfer_cancelled">Übertragung abgebrochen</string>
+    <string name="transfer_failed">Übertragung fehlgeschlagen</string>
+    <string name="transfer_running">Übertragung läuft</string>
+    <string name="transfer_channel">Übertragungen und Updates</string>
+    <string name="share_target">Auf Server laden</string>
+    <string name="share_nothing">Darin ist keine Datei zum Hochladen.</string>
+    <string name="share_no_server">Verbinde zuerst einen Server.</string>
+    <plurals name="files_items">
+        <item quantity="one">%d Eintrag</item>
+        <item quantity="other">%d Einträge</item>
+    </plurals>
+    <plurals name="files_trash_title">
+        <item quantity="one">%d Eintrag in den Papierkorb?</item>
+        <item quantity="other">%d Einträge in den Papierkorb?</item>
+    </plurals>
+    <plurals name="files_trashed">
+        <item quantity="one">%d Eintrag im Papierkorb</item>
+        <item quantity="other">%d Einträge im Papierkorb</item>
+    </plurals>
+    <plurals name="files_moved">
+        <item quantity="one">%d Eintrag verschoben</item>
+        <item quantity="other">%d Einträge verschoben</item>
+    </plurals>
+    <plurals name="files_to_upload">
+        <item quantity="one">%d Datei hochladen</item>
+        <item quantity="other">%d Dateien hochladen</item>
+    </plurals>
+    <plurals name="files_to_move">
+        <item quantity="one">%d Eintrag verschieben</item>
+        <item quantity="other">%d Einträge verschieben</item>
+    </plurals>
+    <plurals name="transfer_uploaded">
+        <item quantity="one">%d Datei hochgeladen</item>
+        <item quantity="other">%d Dateien hochgeladen</item>
+    </plurals>
+    <plurals name="transfer_downloaded">
+        <item quantity="one">%d Datei gespeichert</item>
+        <item quantity="other">%d Dateien gespeichert</item>
+    </plurals>
+</resources>

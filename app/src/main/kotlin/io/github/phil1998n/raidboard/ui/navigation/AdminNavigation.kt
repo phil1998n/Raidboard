@@ -45,6 +45,7 @@ import kotlinx.serialization.Serializable
 /** [name] fehlt bei einer neuen Freigabe. */
 @Serializable data class ShareRoute(val name: String? = null)
 @Serializable data class TerminalRoute(val kind: TerminalTarget.Kind = TerminalTarget.Kind.SERVER, val container: String? = null)
+@Serializable data object FilesRoute
 @Serializable data class SmartRoute(val diskId: String)
 @Serializable data class WebUiRoute(val path: String, val title: String)
 
@@ -79,6 +80,7 @@ fun NavGraphBuilder.adminScreens(context: AdminContext) {
             OwnerOnly(context, connection) { TerminalPage(context, connection, TerminalTarget(route.kind, route.container)) }
         }
     }
+    page<FilesRoute> { ForConnection(context) { connection -> OwnerOnly(context, connection) { FilesPage(context, connection) } } }
     page<SmartRoute> { backStack ->
         val id = backStack.toRoute<SmartRoute>().diskId
         ForConnection(context) { connection -> Smart(context, connection, id) }
@@ -156,6 +158,7 @@ private fun Admin(context: AdminContext) {
             onSignIn = { signingIn = true },
             onSignOut = { scope.launch { attempt { connection.web.signOut() } } },
             onShares = { nav.navigate(AdminSharesRoute) },
+            onFiles = { nav.navigate(FilesRoute) },
             onTerminal = { nav.navigate(TerminalRoute()) },
             onForgetKey = if (data.ssh[id]?.keyInstalled != true) null else {
                 {

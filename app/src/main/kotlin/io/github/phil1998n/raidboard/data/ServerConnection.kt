@@ -69,6 +69,8 @@ class ServerConnection(
     val terminal: TerminalAccess = DemoTerminalAccess(isViewOnly),
     /** Merkt sich über den Neustart der App hinaus, wann der Server zuletzt nach Updates gesucht hat. */
     private val onUpdatesChecked: suspend (Instant) -> Unit = {},
+    /** Beginn und Ende jeder Aktion, das Ende mit Ergebnis. Auch für Aktionen, die einen Serverwechsel überdauern. */
+    private val onAction: (ServerAction, ActionResult?) -> Unit = { _, _ -> },
     private val arrayCheckInterval: Duration = 3.seconds,
     private val spinCheckInterval: Duration = 2.seconds,
 ) {
@@ -230,6 +232,7 @@ class ServerConnection(
     fun run(action: ServerAction) {
         val before = runningTargets.getAndUpdate { if (action.isBlockedBy(it)) it else it + action.target }
         if (action.isBlockedBy(before)) return
+        onAction(action, null)
         scope.launch {
             var updates: Int? = null
             var batch: BatchOutcome? = null
@@ -261,7 +264,9 @@ class ServerConnection(
             } finally {
                 runningTargets.update { it - action.target }
             }
-            resultFlow.emit(ActionResult(action, failure, updates, batch))
+            val result = ActionResult(action, failure, updates, batch)
+            onAction(action, result)
+            resultFlow.emit(result)
         }
     }
 

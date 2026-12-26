@@ -13,7 +13,14 @@ CONTENEDORES Y VM
 • Si quieres, varios contenedores a la vez
 • Actualizar los contenedores uno a uno o todos a la vez
 • Buscar en los registros y guardarlos, consola en el contenedor
+• Fijar favoritos, ver cuánto espacio necesita un contenedor
 • Abrir la interfaz web de un contenedor
+
+ARCHIVOS
+• Explora tus recursos, mira, cambia de nombre y mueve archivos
+• Sube y descarga, aunque salgas de la app
+• Comparte desde otras apps directamente en un recurso
+• Lo eliminado va primero a la papelera
 
 GESTIONA TU SERVIDOR
 • Red y SAI a la vista, también con el plugin NUT
@@ -23,7 +30,7 @@ GESTIONA TU SERVIDOR
 • Ajustes, plugins y apps con la interfaz web de tu servidor, sin salir de la app
 
 WIDGET
-• Estado, espacio libre y temperaturas en la pantalla de inicio, en tres tamaños
+• Estado, espacio libre y temperaturas en la pantalla de inicio, en tres tamaños, y un mosaico en los ajustes rápidos
 • Con el bloqueo de la app activo queda vacío hasta que permitas mostrar los datos
 
 AVISOS
@@ -32,7 +39,7 @@ AVISOS
 
 CON EL PLUGIN DE RAIDBOARD, OPCIONAL
 • Mensajes instantáneos, cifrados para tu móvil
-• Historial de días y semanas
+• Historial de días y semanas, previsión cuando queda poco espacio
 • Acciones programadas para contenedores y servidor
 • Tarjeta gráfica, ventiladores y ZFS en el resumen
 • Últimos valores SMART también de discos en reposo

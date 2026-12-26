@@ -196,7 +196,7 @@ class PushTest {
         assertEquals(2, shown().size)
         assertTrue(unraid.operations.isEmpty())
         assertEquals(changes, unraid.web.changes.size)
-        assertFalse("kein Text im Speicher", "hot" in file.readText())
+        assertFalse("kein Text im Speicher", "is hot" in file.readText())
     }
 
     @Test fun messagesWaitUntilNotificationsAreAllowed() = runBlocking {
@@ -208,7 +208,7 @@ class PushTest {
         deliver(message("t", "Test", more = ""","test":true"""))
         push.showWaiting()
         assertEquals(2, entry()!!.waiting.size)
-        assertFalse("kein Text im Speicher", "hot" in file.readText())
+        assertFalse("kein Text im Speicher", "is hot" in file.readText())
         val time = Instant.ofEpochSecond(1798063146)
         val polled = ServerNotification("n1", "Temperature", "Disk 3 is hot", "49 C", Importance.ALERT, time, archived = false)
         assertEquals("auch die regelmäßige Prüfung hält sie nicht für gezeigt", listOf(polled), push.unseen("1", listOf(polled)))

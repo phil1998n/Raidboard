@@ -175,6 +175,20 @@ tap "android.widget.EditText"
 adb shell input text "rootpass"
 adb shell input keyevent KEYCODE_ENTER
 wait_for "=\"Esc"
+# Dateien über dieselbe Verbindung. Der Rechner hat dafür in emulator.yml eine Freigabe bekommen.
+if [ -d /mnt/user/media ]; then
+  # Die Zurück-Taste gehört im Terminal dem Terminal.
+  tap "Back"
+  tap "Files"
+  wait_for "=\"Sign in over SSH"
+  tap "android.widget.EditText"
+  adb shell input text "rootpass"
+  adb shell input keyevent KEYCODE_ENTER
+  tap "media"
+  tap "hello.txt"
+  wait_for "Raidboard-Probe"
+  adb exec-out screencap -p >smoke-files.png
+fi
 
 if adb logcat -d -b crash | grep -q "$package"; then
   adb logcat -d -b crash >&2

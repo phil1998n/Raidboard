@@ -25,6 +25,7 @@ class AdminActions(
     val onSignIn: () -> Unit,
     val onSignOut: () -> Unit,
     val onShares: () -> Unit,
+    val onFiles: () -> Unit,
     val onTerminal: () -> Unit,
     /** `null`, wenn auf diesem Handy kein Schlüssel eingerichtet ist. */
     val onForgetKey: (() -> Unit)?,
@@ -56,6 +57,7 @@ fun AdminScreen(serverName: String, access: AdminAccess, actions: AdminActions, 
     block("server") {
         Group(R.string.admin_server) {
             LinkRow(R.drawable.ic_folder, R.string.shares, R.string.shares_text, actions.onShares)
+            LinkRow(R.drawable.ic_file_text, R.string.files, R.string.files_text, actions.onFiles)
             LinkRow(R.drawable.ic_terminal_window, R.string.terminal, R.string.terminal_text, actions.onTerminal)
             PageRow(AdminPages.drives, actions.onPage)
             PageRow(AdminPages.users, actions.onPage)

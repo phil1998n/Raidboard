@@ -50,7 +50,7 @@ sealed interface TerminalLogin {
     class Password(val password: String, val installKey: Boolean) : TerminalLogin
 }
 
-/** Terminal auf dem Server. Funktionen werfen bei Fehlern [SshFailure]. */
+/** Terminal und Dateien auf dem Server. Funktionen werfen bei Fehlern [SshFailure]. */
 interface TerminalAccess {
     suspend fun settings(): SshSettings
     suspend fun setPort(port: Int)
@@ -58,6 +58,7 @@ interface TerminalAccess {
     /** Nur nach ausdrücklicher Bestätigung des Fingerabdrucks. */
     suspend fun confirmHostKey(hostKey: String)
     suspend fun open(login: TerminalLogin, target: TerminalTarget, columns: Int, rows: Int): TerminalSession
+    suspend fun openFiles(login: TerminalLogin): FileSession
 
     /** Löscht den Schlüssel auf dem Handy immer. `false`, wenn er auf dem Server stehen blieb. */
     suspend fun forgetKey(): Boolean

@@ -52,6 +52,7 @@ import io.github.phil1998n.raidboard.ui.state.DockerUiState
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
 import io.github.phil1998n.raidboard.ui.theme.Raid
+import kotlinx.coroutines.launch
 
 private enum class Filter(val label: Int) {
     ALL(R.string.filter_all), RUNNING(R.string.filter_running), STOPPED(R.string.filter_stopped), UPDATES(R.string.filter_updates);
@@ -90,8 +91,10 @@ fun DockerScreen(
     val order = remember(on.map { it.id }.toSet(), measured) {
         on.sortedWith(compareByDescending<Container> { if (measured) stats.get(it)?.cpuPercent ?: -1.0 else 0.0 }.thenBy { it.name.lowercase() }).map { it.id }
     }
-    val running = on.sortedBy { order.indexOf(it.id) }
-    val stopped = shown.filterNot { it.isOn }.sortedBy { it.name.lowercase() }
+    // Angeheftete stehen fest nach Namen, damit jeder immer am selben Platz ist.
+    val (pinned, others) = shown.partition { it.name in state.pinned }
+    val running = others.filter { it.isOn }.sortedBy { order.indexOf(it.id) }
+    val stopped = others.filterNot { it.isOn }.sortedBy { it.name.lowercase() }
     val canControl = state.access.canControl(Area.DOCKER)
     // Verschwindet ein Container oder das Recht dazu, darf er nicht unsichtbar ausgewählt bleiben.
     val chosen = selection?.takeIf { canControl }?.let { ids -> all.filter { it.id in ids } }
@@ -137,7 +140,7 @@ fun DockerScreen(
             if (state.containers.data != null && all.isEmpty()) block("empty") {
                 MessageCard(R.drawable.ic_cube, null, stringResource(R.string.no_containers))
             }
-            if (all.isNotEmpty()) block("search") { SearchField(query, { query = it }, filter != Filter.ALL) { choosing = true } }
+            if (all.isNotEmpty()) block("search") { SearchField(query, { query = it }, stringResource(R.string.search_containers), stringResource(R.string.filter), filter != Filter.ALL) { choosing = true } }
             val updates = all.filter { it.updateAvailable == true }
             if (updates.isNotEmpty() && query.isBlank() && chosen == null) block("updates") {
                 UpdatesCard(updates, state.access, onAction)
@@ -154,6 +157,10 @@ fun DockerScreen(
                 }
             }
             if (all.isNotEmpty() && shown.isEmpty()) block("noMatch") { MessageCard(R.drawable.ic_magnifying_glass, null, stringResource(R.string.no_match)) }
+            if (pinned.isNotEmpty()) {
+                block("pinnedTitle") { SectionTitle(stringResource(R.string.section_pinned)) }
+                items(pinned.sortedBy { it.name.lowercase() }, key = { it.id }) { row(it, stats?.get(it)) }
+            }
             if (running.isNotEmpty()) {
                 block("runningTitle") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -181,33 +188,6 @@ fun DockerScreen(
         },
         { choosing = false },
     )
-}
-
-@Composable
-private fun SearchField(query: String, onQuery: (String) -> Unit, filtered: Boolean, onFilter: () -> Unit) {
-    val label = stringResource(R.string.search_containers)
-    val shape = RoundedCornerShape(30.dp)
-    Row(
-        Modifier.fillMaxWidth().softShadow(shape, Raid.colors.shadow).clip(shape).background(Raid.colors.card)
-            .heightIn(min = 60.dp).padding(start = 22.dp, end = 5.dp),
-        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-    ) {
-        RaidIcon(R.drawable.ic_magnifying_glass, tint = Raid.colors.muted)
-        BasicTextField(
-            query, onQuery, Modifier.weight(1f).semantics { contentDescription = label },
-            textStyle = MaterialTheme.typography.labelLarge.copy(color = Raid.colors.text), singleLine = true,
-            cursorBrush = SolidColor(Orange), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
-        ) { field ->
-            Box(Modifier.padding(vertical = 14.dp)) {
-                if (query.isEmpty()) Text(label, color = Raid.colors.muted, style = MaterialTheme.typography.labelLarge)
-                field()
-            }
-        }
-        RoundButton(
-            R.drawable.ic_sliders_horizontal, stringResource(R.string.filter), onFilter, size = 50.dp,
-            container = if (filtered) Orange else Raid.colors.action, content = if (filtered) Ink else Raid.colors.onAction,
-        )
-    }
 }
 
 @Composable
@@ -326,6 +306,9 @@ class ContainerActions(
     val onLog: () -> Unit,
     val onTerminal: (TerminalTarget.Kind) -> Unit,
     val onEdit: () -> Unit,
+    val onPin: (Boolean) -> Unit,
+    /** Lässt den Server den Platzbedarf zählen. */
+    val onSize: suspend () -> Result<ContainerSize>,
     val onSignIn: () -> Unit,
     val onBack: () -> Unit,
     val onRetry: () -> Unit,
@@ -386,8 +369,10 @@ private fun ContainerDetails(container: Container, state: ContainerUiState, acti
     if (container.webUiUrl != null && container.state == ContainerState.RUNNING) {
         PillButton(stringResource(R.string.open_webui), { actions.onOpenWebUi(container.webUiUrl) }, icon = R.drawable.ic_globe)
     }
-    if (!state.access.viewOnly && TerminalTarget.CONTAINER_NAME.matches(container.name)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val pinned = container.name in state.pinned
+        SoftButton(stringResource(if (pinned) R.string.unpin_container else R.string.pin_container), { actions.onPin(!pinned) }, icon = R.drawable.ic_push_pin)
+        if (!state.access.viewOnly && TerminalTarget.CONTAINER_NAME.matches(container.name)) {
             if (container.state == ContainerState.RUNNING) {
                 SoftButton(stringResource(R.string.container_shell), { actions.onTerminal(TerminalTarget.Kind.CONTAINER_SHELL) }, icon = R.drawable.ic_terminal_window)
             }
@@ -401,6 +386,7 @@ private fun ContainerDetails(container: Container, state: ContainerUiState, acti
         if (container.ports.isNotEmpty()) Detail(R.string.ports, container.ports.joinToString("\n"))
         Detail(R.string.autostart, stringResource(if (container.autoStart) R.string.yes else R.string.no))
     }
+    ContainerSizeCard(container.id, actions.onSize)
     AccessHint(state.access, Area.DOCKER)
 }
 
@@ -445,6 +431,43 @@ private fun UsageCard(container: Container, section: Section<ContainerStatsMap>,
             PillButton(stringResource(R.string.sign_in), onSignIn, Modifier.padding(top = 12.dp), icon = R.drawable.ic_key)
         }
     }
+}
+
+/** Der Server muss dafür rechnen, deshalb nur auf Wunsch. */
+@Composable
+private fun ContainerSizeCard(id: String, onSize: suspend () -> Result<ContainerSize>) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val scope = rememberCoroutineScope()
+    var loading by remember(id) { mutableStateOf(false) }
+    var result by remember(id) { mutableStateOf<Result<ContainerSize>?>(null) }
+    SectionTitle(stringResource(R.string.container_storage))
+    val size = result?.getOrNull()
+    if (size == null || size == ContainerSize.NONE) {
+        val failure = result?.exceptionOrNull()
+        Muted(
+            when {
+                loading || result == null -> stringResource(R.string.container_storage_hint)
+                failure == null || failure is ApiFailure.Unsupported -> stringResource(R.string.container_size_unsupported)
+                else -> (failure as? ApiFailure)?.text(LocalContext.current) ?: stringResource(R.string.unknown)
+            },
+        )
+        SoftButton(
+            stringResource(if (loading) R.string.container_storage_loading else R.string.container_storage_show),
+            { loading = true; scope.launch { result = onSize(); loading = false } }, icon = R.drawable.ic_arrow_clockwise.takeIf { loading } ?: R.drawable.ic_database, busy = loading,
+        )
+    } else {
+        SizeRow(R.string.container_size_log, size.logBytes, if (size.isLogLarge) R.string.container_log_large else null, warning = size.isLogLarge)
+        SizeRow(R.string.container_size_own, size.ownBytes, R.string.container_size_own_text)
+        SizeRow(R.string.container_size_total, size.totalBytes, R.string.container_size_total_text)
+    }
+}
+
+@Composable
+private fun SizeRow(label: Int, bytes: Long?, text: Int?, warning: Boolean = false) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+        Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+        if (text != null) Muted(stringResource(text), color = if (warning) Raid.colors.warning else Raid.colors.muted)
+    }
+    Text(bytes?.let { bytesText(it) } ?: stringResource(R.string.unknown), color = if (warning) Raid.colors.warning else Raid.colors.text, style = MaterialTheme.typography.titleMedium)
 }
 
 @Composable

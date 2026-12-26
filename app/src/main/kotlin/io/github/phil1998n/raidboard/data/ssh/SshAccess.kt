@@ -4,6 +4,7 @@
 
 package io.github.phil1998n.raidboard.data.ssh
 
+import io.github.phil1998n.raidboard.domain.FileSession
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.SshFailure
 import io.github.phil1998n.raidboard.domain.SshSettings
@@ -27,6 +28,7 @@ class SshAccess(
     private val server: Server,
     private val store: SshSettingsStore,
     private val keys: SshKeys,
+    private val userShares: String = "/mnt/user",
     private val isViewOnly: () -> Boolean,
 ) : TerminalAccess {
     private val hosts = server.addresses.map { it.url.toHttpUrl().host }.distinct()
@@ -35,14 +37,19 @@ class SshAccess(
     override suspend fun setPort(port: Int) = store.write(store.read().copy(port = port))
     override suspend fun confirmHostKey(hostKey: String) = store.write(store.read().copy(hostKey = hostKey))
 
-    override suspend fun open(login: TerminalLogin, target: TerminalTarget, columns: Int, rows: Int): TerminalSession {
+    override suspend fun open(login: TerminalLogin, target: TerminalTarget, columns: Int, rows: Int): TerminalSession =
+        signIn(login) { it.openTerminal(target.command, columns, rows, target.exportCommand) }
+
+    override suspend fun openFiles(login: TerminalLogin): FileSession = signIn(login) { SshFiles(it, userShares) }
+
+    private suspend fun <T> signIn(login: TerminalLogin, open: suspend (SshConnection) -> T): T {
         if (isViewOnly()) throw SshFailure.ViewOnly()
         val connection = connect(login)
         try {
             if (login is TerminalLogin.Password && login.installKey && connection.authorize(key())) {
                 store.write(store.read().copy(keyInstalled = true))
             }
-            return connection.openTerminal(target.command, columns, rows, target.exportCommand)
+            return open(connection)
         } catch (e: Exception) {
             connection.close()
             throw e.asFailure()

@@ -63,19 +63,7 @@ class WatcherTest {
 
     @After fun stop() = unraid.close()
 
-    private fun useWifi(gateway: String) {
-        val network = connectivity.activeNetwork!!
-        shadowOf(connectivity).setNetworkCapabilities(
-            network, ShadowNetworkCapabilities.newInstance().also { shadowOf(it).addTransportType(NetworkCapabilities.TRANSPORT_WIFI) },
-        )
-        shadowOf(connectivity).setLinkProperties(network, LinkProperties().apply {
-            interfaceName = "wlan0"
-            val router = InetAddress.getByName(gateway)
-            addRoute(RouteInfo::class.java.getConstructor(IpPrefix::class.java, InetAddress::class.java, String::class.java).newInstance(null, router, "wlan0"))
-            val address = LinkAddress::class.java.getConstructor(InetAddress::class.java, Int::class.java).newInstance(InetAddress.getByName(gateway.substringBeforeLast('.') + ".77"), 24)
-            LinkProperties::class.java.getMethod("addLinkAddress", LinkAddress::class.java).invoke(this, address)
-        })
-    }
+    private fun useWifi(gateway: String) = connectivity.useWifi(gateway)
 
     private suspend fun enable(http: Boolean = true) {
         watcher.setEnabled(server, true).join()
@@ -217,4 +205,19 @@ class WatcherTest {
         assertEquals(emptyList<WatchEvent>(), archived.answered(listOf(item), 4).second)
         assertEquals("gleiche Sekunde", 1, WatchedServer(since = 5_000).answered(listOf(item.copy(timestamp = Instant.ofEpochMilli(5_000))), 6).second.size)
     }
+}
+
+/** Verbindet das Testgerät mit einem WLAN hinter diesem Router. */
+internal fun ConnectivityManager.useWifi(gateway: String) {
+    val network = activeNetwork!!
+    shadowOf(this).setNetworkCapabilities(
+        network, ShadowNetworkCapabilities.newInstance().also { shadowOf(it).addTransportType(NetworkCapabilities.TRANSPORT_WIFI) },
+    )
+    shadowOf(this).setLinkProperties(network, LinkProperties().apply {
+        interfaceName = "wlan0"
+        val router = InetAddress.getByName(gateway)
+        addRoute(RouteInfo::class.java.getConstructor(IpPrefix::class.java, InetAddress::class.java, String::class.java).newInstance(null, router, "wlan0"))
+        val address = LinkAddress::class.java.getConstructor(InetAddress::class.java, Int::class.java).newInstance(InetAddress.getByName(gateway.substringBeforeLast('.') + ".77"), 24)
+        LinkProperties::class.java.getMethod("addLinkAddress", LinkAddress::class.java).invoke(this, address)
+    })
 }

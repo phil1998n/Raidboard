@@ -22,14 +22,15 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 
 ## Was die App kann
 
-- **Übersicht:** Zustand des Servers, freier Platz, CPU, Arbeitsspeicher, Temperaturen, Netzwerk und USV (apcupsd oder NUT-Plugin). Das Wichtigste auch als Widget für den Startbildschirm
+- **Übersicht:** Zustand des Servers, freier Platz, CPU, Arbeitsspeicher, Temperaturen, Netzwerk und USV (apcupsd oder NUT-Plugin). Das Wichtigste auch als Widget für den Startbildschirm und als Kachel in den Schnelleinstellungen
 - **Speicher:** Array, Pools, Freigaben und jede Platte mit Belegung, Temperatur und Lesefehlern. Array starten und
   stoppen, auch verschlüsselt, Parität prüfen und frühere Prüfungen ansehen, Mover starten, Platten schlafen legen, SMART-Werte lesen
-- **Container und VMs:** starten, stoppen und neu starten, auch mehrere Container auf einmal, Container aktualisieren, ganze Logs durchsuchen und speichern, Konsole im Container, Weboberflächen öffnen
+- **Container und VMs:** starten, stoppen und neu starten, auch mehrere Container auf einmal, Container aktualisieren, Lieblinge anheften, Speicherbedarf samt Log ansehen, ganze Logs durchsuchen und speichern, Konsole im Container, Weboberflächen öffnen
 - **Verwaltung:** Freigaben bearbeiten, Server neu starten, herunterfahren oder im Heimnetz einschalten (Wake-on-LAN), SSH-Terminal, dazu Einstellungen, Plugins
   und Apps über Unraids eigene Weboberfläche in der App
+- **Dateien:** Freigaben über SSH durchsuchen, Dateien ansehen, hoch- und herunterladen, umbenennen, verschieben und löschen, mit Papierkorb. Dateien aus anderen Apps direkt in eine Freigabe teilen
 - **Meldungen:** Warnungen von Unraid lesen und archivieren, auf Wunsch auch als Benachrichtigung aufs Handy
-- **Mit dem freiwilligen [Raidboard-Plugin](https://github.com/phil1998n/Raidboard_plugin) auf deinem Server:** verschlüsselte Sofortmeldungen, Verlauf über Wochen,
+- **Mit dem freiwilligen [Raidboard-Plugin](https://github.com/phil1998n/Raidboard_plugin) auf deinem Server:** verschlüsselte Sofortmeldungen, Verlauf über Wochen, Prognose, wenn der Platz knapp wird,
   geplante Aktionen, Werte für Grafikkarte, Lüfter und ZFS, SMART-Werte ohne Platten zu wecken, verfügbare Plugin-Updates, Server im Heimnetz finden.
   Alles andere geht auch ohne
 - **Sicherheit:** Rückfragen, die den Server nennen, „Nur ansehen“ und App-Sperre mit Fingerabdruck, Gesicht oder Displaysperre
@@ -39,7 +40,7 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 
 **Getestet:** Raidboard läuft auf einem echten Handy mit einem echten Server (Unraid 7.4.1), auch Freigaben speichern,
 Array-Stopp, Neustart, Herunterfahren, Mover, Plattenschlaf, SMART-Werte, Wake-on-LAN und das Plugin mit Sofortmeldungen
-und einer geplanten Aktion. Das Starten eines verschlüsselten Arrays, geplantes Neustarten und Herunterfahren sowie
+und einer geplanten Aktion. Der Dateimanager, das Starten eines verschlüsselten Arrays, geplantes Neustarten und Herunterfahren sowie
 ZFS-Werte sind bisher nur an nachgestellten Servern getestet.
 
 Raidboard ist ein unabhängiges Projekt und stammt nicht von Lime Technology, Inc. Unraid® ist eine eingetragene Marke von
@@ -79,7 +80,7 @@ WebGUI frei, dann entsteht ein eigener API-Schlüssel für die App, oder du füg
   Wer im selben Netz ist, kann den Schlüssel dann mitlesen. Nach jedem Netzwechsel prüft die App erst ohne Schlüssel,
   ob eine Unraid-API antwortet. Ein Gerät, das eine nachahmt, kann den Schlüssel trotzdem bekommen. Nimm lieber HTTPS.
 - Freigaben bearbeiten, Einstellungen ändern und neu starten kann die API nicht. Dafür meldest du dich mit dem
-  Root-Passwort an. Gemerkt wird es nur über HTTPS und nur, wenn du willst. Auch eine USV am NUT-Plugin braucht diese Anmeldung. Das Terminal nutzt SSH mit bestätigtem Serverschlüssel.
+  Root-Passwort an. Gemerkt wird es nur über HTTPS und nur, wenn du willst. Auch eine USV am NUT-Plugin braucht diese Anmeldung. Terminal und Dateimanager nutzen SSH mit bestätigtem Serverschlüssel.
 - Für unterwegs eignen sich Tailscale oder WireGuard. Stell deinen Server nicht offen ins Internet.
 - Sofortmeldungen sind aus, bis du das Handy verbindest. Dein Server verschlüsselt sie für dieses Handy, Google stellt sie nur zu.
 - Schlafende Platten schlafen weiter: Die App nutzt nur Abfragen, die sie nicht aufwecken. Wecken kannst du eine Platte selbst.
