@@ -1,9 +1,13 @@
-New in 1.1:
+New in 1.2:
 
-• Phone notifications for warnings, alerts and outages
-• Start, stop or update several containers at once
-• Network, UPS (also through the NUT plugin) and parity history
-• Start an encrypted array
-• See that the search for updates is running and when it last ran
-• Light or dark theme and your own overview layout
-• Last values right when you open the app
+• Search and save the full container log, console inside the container
+• Start the mover, put disks to sleep, SMART values
+• Turn on your server at home (Wake-on-LAN)
+
+With the optional Raidboard plugin in Unraid:
+• Encrypted instant messages
+• History over weeks
+• Planned actions
+• Graphics card, fans and ZFS
+• SMART values of sleeping disks, plugin updates
+• Find the server in your home network

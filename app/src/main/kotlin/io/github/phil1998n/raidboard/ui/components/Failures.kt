@@ -5,6 +5,7 @@
 package io.github.phil1998n.raidboard.ui.components
 
 import android.content.Context
+import androidx.annotation.StringRes
 import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.domain.ApiFailure
 
@@ -33,6 +34,50 @@ fun ApiFailure.text(context: Context): String = when (this) {
     is ApiFailure.ChangedMeanwhile -> context.getString(R.string.fail_changed_meanwhile)
     is ApiFailure.ArrayStillStopped -> context.getString(R.string.fail_array_still_stopped)
     is ApiFailure.NotApplied -> context.getString(R.string.fail_not_applied)
+    is ApiFailure.DiskStillAwake -> context.getString(R.string.fail_disk_awake)
+    is ApiFailure.MoverUnavailable -> context.getString(R.string.fail_mover)
+    is ApiFailure.PluginRefused -> context.getString(pluginReason(reason) ?: R.string.plugin_refused, reason.take(40))
+    is ApiFailure.PushUnavailable -> context.getString(
+        when (this.reason) {
+            ApiFailure.PushUnavailable.Reason.NO_GOOGLE -> R.string.push_no_google
+            ApiFailure.PushUnavailable.Reason.REFUSED -> R.string.push_refused
+            ApiFailure.PushUnavailable.Reason.NO_ANSWER -> R.string.push_no_answer
+        },
+    )
     is ApiFailure.AppError -> context.getString(R.string.fail_app, detail.take(200))
     is ApiFailure.ServerError -> context.getString(R.string.fail_server, detail.take(200))
+}
+
+/** Text zu einem Kürzel des Raidboard-Plugins. `null` bei einem, das diese App nicht kennt. */
+@StringRes
+fun pluginReason(reason: String): Int? = when (reason) {
+    "missing" -> R.string.plugin_reason_missing
+    "too_many" -> R.string.plugin_reason_too_many
+    "too_many_plans" -> R.string.plugin_reason_too_many_plans
+    "past" -> R.string.plugin_reason_past
+    "no_container" -> R.string.plugin_reason_no_container
+    "unknown_plan" -> R.string.plugin_reason_unknown_plan
+    "no_zone" -> R.string.plugin_reason_no_zone
+    "busy" -> R.string.plugin_reason_busy
+    "boot_missing" -> R.string.plugin_reason_boot_missing
+    "boot_readonly" -> R.string.plugin_reason_boot_readonly
+    "storage" -> R.string.plugin_reason_storage
+    "damaged" -> R.string.plugin_reason_damaged
+    "agents_off" -> R.string.plugin_reason_agents_off
+    "never_checked" -> R.string.plugin_reason_never_checked
+    "not_announced" -> R.string.plugin_reason_not_announced
+    "array_busy" -> R.string.plugin_reason_array_busy
+    "array_unknown" -> R.string.plugin_reason_array_unknown
+    "mover" -> R.string.plugin_reason_mover
+    "not_running" -> R.string.plugin_reason_not_running
+    "cancelled" -> R.string.plugin_reason_cancelled
+    "docker" -> R.string.plugin_reason_docker
+    "refused" -> R.string.plugin_reason_refused
+    "no_smart" -> R.string.plugin_reason_no_smart
+    "no_fans" -> R.string.plugin_reason_no_fans
+    "no_gpu" -> R.string.plugin_reason_no_gpu
+    "no_zfs" -> R.string.plugin_reason_no_zfs
+    "no_mdns" -> R.string.plugin_reason_no_mdns
+    "demo" -> R.string.plugin_reason_demo
+    else -> null
 }

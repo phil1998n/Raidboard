@@ -123,6 +123,8 @@ data class NetworkInterface(
     /** Selbst aus zwei Ständen berechnet. `null`, bis es zwei gibt. */
     val receivingPerSecond: Long? = null,
     val sendingPerSecond: Long? = null,
+    /** Hardware-Adresse, damit sich der Server später wecken lässt. */
+    val mac: String? = null,
 )
 
 @Serializable
@@ -148,6 +150,34 @@ data class Share(
     val freeBytes: Long?,
     val usesCache: Boolean?,
 )
+
+/** SMART-Werte eines Laufwerks, wie Unraid sie zeigt. Leer, wenn es schläft oder keine liefert. */
+data class SmartReport(
+    /** Urteil des Laufwerks über sich selbst, `null` ohne Angabe. */
+    val passed: Boolean?,
+    val model: String?,
+    val serial: String?,
+    val firmware: String?,
+    val attributes: List<SmartAttribute>,
+    /** Gesetzt, wenn das Raidboard-Plugin die Werte aufgehoben hat, statt sie jetzt zu lesen. */
+    val readAt: java.time.Instant? = null,
+) {
+    val isEmpty: Boolean get() = passed == null && model == null && attributes.isEmpty()
+}
+
+data class SmartAttribute(
+    /** Nummer bei SATA-Laufwerken. NVMe und SAS kennen nur Namen. */
+    val id: Int?,
+    val name: String,
+    val raw: String,
+    val value: Int? = null,
+    val worst: Int? = null,
+    val threshold: Int? = null,
+    val level: Level = Level.NORMAL,
+) {
+    /** So hebt auch Unraid die Zeile hervor. */
+    enum class Level { NORMAL, WARNING, CRITICAL }
+}
 
 enum class ContainerState { RUNNING, PAUSED, STOPPED, UNKNOWN }
 

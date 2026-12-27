@@ -28,7 +28,11 @@ jobs:
       - name: Build
         run: ./gradlew assembleDebug assembleRelease --console=plain
       - name: Test
-        run: ./gradlew testDebugUnitTest --console=plain
+        timeout-minutes: 15
+        # Bleibt ein Test hängen, zeigt das Protokoll noch, wo.
+        run: |
+          (sleep 720; for id in $(pgrep -f GradleWorkerMain); do jstack "$id"; done) &
+          ./gradlew testDebugUnitTest --console=plain
       - name: Lint
         run: ./gradlew lintDebug --console=plain
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

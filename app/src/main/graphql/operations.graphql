@@ -96,12 +96,16 @@ query ParityHistory {
 }
 
 query Network {
-  info { id networkInterfaces { id name speed ipAddress } }
+  info { id networkInterfaces { id name speed ipAddress macAddress } }
   metrics { id network { id name operstate bytesReceived bytesSent lastUpdated } }
 }
 
 query Plugins {
   installedUnraidPlugins
+}
+
+query LastLogLine($file: String!) {
+  logFile(path: $file, lines: 1) { content }
 }
 
 query Ups {

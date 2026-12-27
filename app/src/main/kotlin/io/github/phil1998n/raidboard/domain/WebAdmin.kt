@@ -41,6 +41,18 @@ interface WebAdmin {
     /** Sucht nach Updates für Container, so wie der Knopf auf der Docker-Seite. */
     suspend fun checkForUpdates()
 
+    /** Wirft [ApiFailure.MoverUnavailable], wenn Unraid den Knopf dafür gerade sperrt. */
+    suspend fun startMover()
+
+    /** `null`, wenn der Server das nicht verrät. */
+    suspend fun moverRunning(): Boolean?
+
+    /** [disk] ist Unraids Name wie `disk1`, `null` meint alle Laufwerke. */
+    suspend fun spin(disk: String?, up: Boolean)
+
+    /** Weckt schlafende Platten nicht auf. Dann ist der Bericht leer. */
+    suspend fun smart(disk: String, device: String): SmartReport
+
     suspend fun share(name: String): ShareSettings
 
     /** [original] ist der gelesene Stand, `null` legt eine neue Freigabe an. */
@@ -62,6 +74,9 @@ interface WebAdmin {
     /** Die USV am NUT-Plugin, das die API nicht kennt. `null`, wenn NUT nicht läuft. */
     suspend fun nutUps(): UpsStatus?
 
+    /** Ändert etwas am Raidboard-Plugin. Lehnt es ab, wirft das [ApiFailure.PluginRefused]. */
+    suspend fun plugin(command: PluginCommand): PluginAnswer
+
     /** Lädt eine Datei des Servers mit der angemeldeten Sitzung, etwa die Diagnose. */
     suspend fun download(url: String, target: OutputStream)
 }
@@ -71,8 +86,8 @@ class BrowserSession(
     val cookie: String,
     /** Über http gilt die Sitzung nur in diesem Netz. */
     val network: Int = 0,
-    /** Baut geprüfte Verbindungen zum Server auf. Nur bei http, dort darf die Webansicht nicht selbst verbinden. */
-    val connect: (() -> Socket)? = null,
+    /** Baut geprüfte Verbindungen zum Server auf. Die Webansicht verbindet sich nie selbst mit ihm. */
+    val connect: () -> Socket,
 ) {
     // Das Cookie ist so viel wert wie das Passwort.
     override fun toString() = "BrowserSession(${address.url})"

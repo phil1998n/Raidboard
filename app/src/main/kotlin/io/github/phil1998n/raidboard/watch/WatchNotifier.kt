@@ -22,9 +22,12 @@ import io.github.phil1998n.raidboard.R
 import io.github.phil1998n.raidboard.RaidboardApplication
 import io.github.phil1998n.raidboard.background.CoroutineJobService
 import io.github.phil1998n.raidboard.domain.Importance
+import io.github.phil1998n.raidboard.domain.PushLevel
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerNotification
 import io.github.phil1998n.raidboard.inAppLanguage
+import io.github.phil1998n.raidboard.push.PushMessage
+import io.github.phil1998n.raidboard.push.hash
 
 private val Context.raidboard get() = applicationContext as RaidboardApplication
 
@@ -39,6 +42,7 @@ class WatchNotifier(private val context: Context) {
     private enum class Channel(val id: String, val title: Int, val importance: Int) {
         ALERTS("alerts", R.string.watch_channel_alerts, NotificationManagerCompat.IMPORTANCE_HIGH),
         WARNINGS("warnings", R.string.watch_channel_warnings, NotificationManagerCompat.IMPORTANCE_DEFAULT),
+        NEWS("news", R.string.push_channel_news, NotificationManagerCompat.IMPORTANCE_LOW),
         REACH("reach", R.string.watch_channel_reach, NotificationManagerCompat.IMPORTANCE_DEFAULT),
     }
 
@@ -67,6 +71,24 @@ class WatchNotifier(private val context: Context) {
         items.forEach { item ->
             post(server, MESSAGE + item.id, channel(listOf(item)), false, item.title, item.subject, item.description, item.timestamp?.toEpochMilli())
         }
+    }
+
+    internal fun show(server: Server, message: PushMessage, locked: Boolean) {
+        val texts = context.inAppLanguage()
+        val channel = when (message.level) {
+            PushLevel.ALERTS -> Channel.ALERTS
+            PushLevel.WARNINGS -> Channel.WARNINGS
+            PushLevel.ALL -> if (message.isTest) Channel.WARNINGS else Channel.NEWS
+        }
+        // Mit Sperre genügt eine Meldung ohne Inhalt.
+        val tag = INSTANT + if (locked) MANY else hash(message.id).take(16)
+        if (message.isTest) post(server, tag, channel, locked, texts.getString(R.string.push_test_title), texts.getString(R.string.push_test_text))
+        else post(server, tag, channel, locked, message.event.ifBlank { server.name }, message.subject, listOf(message.text, message.more).filter { it.isNotBlank() }.joinToString("\n"), message.time.toEpochMilli())
+    }
+
+    fun renewPush(server: Server, locked: Boolean) {
+        val texts = context.inAppLanguage()
+        post(server, RENEW, Channel.REACH, locked, texts.getString(R.string.push_renew_title), texts.getString(R.string.push_renew_text, server.name))
     }
 
     private fun channel(items: List<ServerNotification>) = if (items.any { it.importance == Importance.ALERT }) Channel.ALERTS else Channel.WARNINGS
@@ -120,6 +142,9 @@ class WatchNotifier(private val context: Context) {
 
     fun cancel(serverId: String) = cancelWhere { it.startsWith("$serverId/") }
 
+    /** Nimmt nur zurück, was mit den Sofortmeldungen zusammenhängt. */
+    fun cancelPush(serverId: String) = cancelWhere { it.startsWith("$serverId/$INSTANT") || it == "$serverId/$RENEW" }
+
     fun cancelAll() = compat.cancelAll()
 
     private fun cancelWhere(matches: (String) -> Boolean) =
@@ -130,6 +155,8 @@ class WatchNotifier(private val context: Context) {
         const val STATE = "state"
         const val MANY = "many"
         const val MESSAGE = "message/"
+        const val INSTANT = "instant/"
+        const val RENEW = "push"
         const val MOST_AT_ONCE = 5
         const val ORANGE = 0xFFFF8C2F.toInt()
     }

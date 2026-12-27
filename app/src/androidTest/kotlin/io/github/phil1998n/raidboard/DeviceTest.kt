@@ -10,7 +10,6 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.NetworkOnMainThreadException
-import android.util.Log
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import androidx.activity.compose.setContent
@@ -40,17 +39,23 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.WebViewFeature
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.auth.AuthorizationFlow
+import io.github.phil1998n.raidboard.data.net.LocalWaker
 import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.net.sha256
 import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
+import io.github.phil1998n.raidboard.data.ssh.LogBuffer
+import io.github.phil1998n.raidboard.data.ssh.LogEntry
 import io.github.phil1998n.raidboard.data.ssh.SshAccess
 import io.github.phil1998n.raidboard.data.ssh.SshSettingsStore
 import io.github.phil1998n.raidboard.data.store.AppStore
 import io.github.phil1998n.raidboard.data.store.KeystoreCipher
+import io.github.phil1998n.raidboard.data.web.parseMoverRunning
+import io.github.phil1998n.raidboard.data.web.parseSmart
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.ArrayState
 import io.github.phil1998n.raidboard.domain.BrowserSession
+import io.github.phil1998n.raidboard.domain.MacAddress
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
 import io.github.phil1998n.raidboard.domain.ServerAddress
@@ -287,6 +292,30 @@ class DeviceTest {
         }
     }
 
+    /** Die Textmuster laufen auf Android in einer anderen Bibliothek als im lokalen Test. */
+    @Test fun readsLogsAndSmartValuesOnAndroid() {
+        val lines = LogBuffer().apply {
+            "2026-12-23T21:40:00Z \u001B[31m[ERR] rot\u001B[0m\nlevel=warn x\n0 errors\n".toByteArray().let { add(it, it.size) }
+        }.snapshot()
+        assertEquals(listOf("[ERR] rot", "level=warn x", "0 errors"), lines.map { it.text })
+        assertEquals(listOf(LogEntry.Level.ERROR, LogEntry.Level.WARNING, LogEntry.Level.NORMAL), lines.map { it.level })
+        val report = parseSmart("<tr class='warn'><td>-</td><td>Temperature</td><td colspan='8'>70 Celsius</td></tr>", "")
+        assertEquals("70 Celsius", report.attributes.single().raw)
+        assertEquals(true, parseMoverRunning("<input type=\"submit\" name=\"cmdStartMover\" value=\"Move\" disabled>"))
+        assertEquals("1c:2d:3e:4f:5a:6b", MacAddress.parse("1C-2D-3E-4F-5A-6B").toString())
+    }
+
+    @Test fun sendsTheWakeSignalOnlyIntoTheLocalNetwork() {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        @Suppress("DEPRECATION")
+        val local = connectivity.allNetworks.any {
+            val found = connectivity.getNetworkCapabilities(it) ?: return@any false
+            found.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || found.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        }
+        val sent = runBlocking(Dispatchers.Main) { LocalWaker(connectivity).wake(listOf(MacAddress.parse("1c:2d:3e:4f:5a:6b")!!)) }
+        assertEquals(local, sent)
+    }
+
     @Test fun showsTheWebInterfaceWithTheConfirmedCertificateOnly() = FakeUnraid().use { unraid ->
         val certificate = HeldCertificate.Builder().commonName("tower.local").build()
         val address = ServerAddress(unraid.startWithTls(certificate), certificate.certificate.sha256())
@@ -299,12 +328,13 @@ class DeviceTest {
             }
             openAdmin()
             tap(string(R.string.web_ui_full))
+            if (!webDetour) return@use waitFor(string(R.string.web_ui_outdated))
             compose.waitUntil(30_000) { "/Dashboard" in unraid.web.pagesInWebView }
 
             // Unter demselben Namen antwortet jetzt ein Server mit einem anderen Zertifikat, bestätigt ist nur das erste.
             FakeUnraid().use { stranger ->
                 val url = stranger.startWithTls(HeldCertificate.Builder().commonName("tower.local").build())
-                val session = BrowserSession(ServerAddress(url, address.pinnedCertificate), "unraid_test=${unraid.web.session}")
+                val session = BrowserSession(ServerAddress(url, address.pinnedCertificate), "unraid_test=${unraid.web.session}", connect = ServerHttpClient(ServerAddress(url))::connect)
                 compose.runOnUiThread {
                     compose.activity.setContent { WebUiScreen("x", "/Dashboard", session, WebUiActions({}, {}, { _, _ -> null }, {}, {})) }
                 }
@@ -325,14 +355,12 @@ class DeviceTest {
         unraid.web.session = "s1"
         val opened = AtomicInteger()
         val http = ServerHttpClient(ServerAddress(unraid.url))
-        val session = BrowserSession(http.address, "unraid_test=s1") { http.connectPlain().also { opened.incrementAndGet() } }
-        val supported = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)
-        Log.i("DeviceTest", "Umweg für die Webansicht: $supported")
+        val session = BrowserSession(http.address, "unraid_test=s1") { http.connect().also { opened.incrementAndGet() } }
         fun show(path: String, session: BrowserSession) = compose.runOnUiThread {
             compose.activity.setContent { key(path) { WebUiScreen("x", path, session, WebUiActions({}, {}, { _, _ -> null }, {}, {})) } }
         }
         show("/Dashboard", session)
-        if (supported) {
+        if (webDetour) {
             compose.waitUntil(30_000) { "/Dashboard" in unraid.web.pagesInWebView }
             assertTrue(opened.get() > 0)
             // Lässt die App keine Verbindung mehr zu, kommt auch von der Webansicht nichts an.
@@ -345,9 +373,38 @@ class DeviceTest {
         }
     }
 
+    /** Eine Seite darf nennen, was sie will: Verbunden wird nur mit der Adresse des Servers. */
+    @Test fun theWebInterfaceConnectsOnlyToItsServer() = FakeUnraid().use { unraid ->
+        assumeTrue(webDetour)
+        FakeUnraid().use { other ->
+            other.server.start()
+            val certificate = HeldCertificate.Builder().commonName("tower.local").addSubjectAlternativeName("localhost").build()
+            val address = ServerAddress(unraid.startWithTls(certificate), certificate.certificate.sha256())
+            TlsFront(other.server.port, certificate).use { front ->
+                unraid.web.session = "s1"
+                unraid.web.redirects["/moved"] = "${front.url}/moved"
+                // Meldet „/tried“, sobald alles Fremde beendet und der eigene Kanal offen ist.
+                unraid.web.extras["/Dashboard"] = """<script>
+                    var open = 6; function done() { if (--open == 0) new Image().src = '/tried'; }
+                    function image(url) { var i = new Image(); i.onload = i.onerror = done; i.src = url; }
+                    image('${front.url}/image'); image('/moved');
+                    new WebSocket('${address.url.replace("https", "wss")}/sub/dockerload').onopen = done;
+                    new WebSocket('${front.url.replace("https", "wss")}/channel').onclose = done;
+                    fetch('${front.url}/data', { mode: 'no-cors', credentials: 'include' }).then(done, done);
+                    </script><iframe src="${front.url}/frame" onload="done()"></iframe>"""
+                val session = BrowserSession(address, "unraid_test=s1", connect = ServerHttpClient(address)::connect)
+                compose.runOnUiThread {
+                    compose.activity.setContent { WebUiScreen("x", "/Dashboard", session, WebUiActions({}, {}, { _, _ -> null }, {}, {})) }
+                }
+                compose.waitUntil(60_000) { "/tried" in unraid.web.pagesInWebView }
+                assertEquals(0, other.server.requestCount)
+            }
+        }
+    }
+
     /** Bei einem schnellen Seitenwechsel schließt die alte Seite erst nach dem Öffnen der neuen. */
     @Test fun closingTheOldPageKeepsTheChecksOfTheNewOne() {
-        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS))
+        assumeTrue(webDetour)
         val listener = object : ServerBrowser.Listener {
             override fun onProgress(percent: Int) = Unit
             override fun onHistory(back: Boolean) = Unit
@@ -365,8 +422,8 @@ class DeviceTest {
             fun browser(connect: () -> Socket) = ServerBrowser(compose.activity, BrowserSession(http.address, "unraid_test=s1", connect = connect), listener)
             lateinit var new: ServerBrowser
             compose.runOnUiThread {
-                val old = browser(http::connectPlain).apply { open("/Dashboard") }
-                new = browser { http.connectPlain().also { opened.incrementAndGet() } }.apply { open("/Main") }
+                val old = browser(http::connect).apply { open("/Dashboard") }
+                new = browser { http.connect().also { opened.incrementAndGet() } }.apply { open("/Main") }
                 old.close()
             }
             try {
@@ -402,6 +459,9 @@ class DeviceTest {
         compose.onNodeWithText("Ende").performScrollTo()
         compose.waitUntil(10_000) { bottom(compose.onNodeWithText("Ende")) <= view.height - keyboard() }
     }
+
+    /** Kennt die Webansicht dieses Geräts den Umweg über die App? Android 8 im Emulator ist dafür zu alt. */
+    private val webDetour get() = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)
 
     private fun openAdmin() {
         compose.waitUntilAtLeastOneExists(hasContentDescription(string(R.string.nav_admin)), 20_000)

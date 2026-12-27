@@ -8,9 +8,14 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.phil1998n.raidboard.data.ServerConnection
+import io.github.phil1998n.raidboard.data.ssh.LogBuffer
+import io.github.phil1998n.raidboard.data.ssh.LogEntry
 import io.github.phil1998n.raidboard.domain.*
+import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -19,7 +24,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.connectbot.terminal.TerminalEmulator
 import org.connectbot.terminal.TerminalEmulatorFactory
 
@@ -29,7 +36,10 @@ sealed interface TerminalState {
     data class ConfirmHost(val hostKey: String, val fingerprint: String, val changed: Boolean) : TerminalState
     data class Login(val rejected: Boolean) : TerminalState
     data class Open(val emulator: TerminalEmulator, val keyNotInstalled: Boolean) : TerminalState
-    data object Ended : TerminalState
+    /** [entries] sind die neuesten Zeilen, die letzte zuletzt. [ended] heißt, dass nichts mehr nachkommt. */
+    data class Log(val entries: List<LogEntry>, val ended: Boolean = false, val keyNotInstalled: Boolean = false, val saving: Boolean = false) : TerminalState
+    /** [noShell]: Im Container gibt es kein Programm für eine Konsole. */
+    data class Ended(val noShell: Boolean = false) : TerminalState
     data class Failed(val failure: SshFailure, val port: Int) : TerminalState
 }
 
@@ -77,7 +87,7 @@ class TerminalViewModel(
     private val stateFlow = MutableStateFlow<TerminalState>(TerminalState.Connecting)
     val state: StateFlow<TerminalState> = stateFlow.asStateFlow()
     private var job: Job? = null
-    private val away = AwayLimit(viewModelScope) { if (stateFlow.value is TerminalState.Open) job?.cancel() }
+    private val away = AwayLimit(viewModelScope) { if (stateFlow.value is TerminalState.Open || stateFlow.value is TerminalState.Log) job?.cancel() }
 
     fun left() = away.left()
     fun returned() = away.returned()
@@ -125,8 +135,12 @@ class TerminalViewModel(
 
     private suspend fun open(login: TerminalLogin) {
         val session = access.open(login, target, COLUMNS, ROWS)
+        val keyNotInstalled = login is TerminalLogin.Password && login.installKey && !access.settings().keyInstalled
+        if (target.kind == TerminalTarget.Kind.CONTAINER_LOG) return showLog(session, keyNotInstalled)
+        var typed = false
         val input = Channel<suspend () -> Unit>(Channel.UNLIMITED)
         var emulator: TerminalEmulator? = null
+        var noShell = false
         val writer = viewModelScope.launch {
             // Eine Reihe für Eingaben und Größe, damit nichts überholt.
             for (send in input) try {
@@ -138,14 +152,16 @@ class TerminalViewModel(
             }
         }
         try {
-            emulator = createEmulator({ input.trySend { session.write(it) } }, { columns, rows -> input.trySend { session.resize(columns, rows) } })
-            stateFlow.value = TerminalState.Open(emulator, login is TerminalLogin.Password && login.installKey && !access.settings().keyInstalled)
+            emulator = createEmulator({ typed = true; input.trySend { session.write(it) } }, { columns, rows -> input.trySend { session.resize(columns, rows) } })
+            stateFlow.value = TerminalState.Open(emulator, keyNotInstalled)
             session.read { bytes, count -> emulator.writeInput(bytes, 0, count) }
+            // Nach einer Eingabe kann der Rückgabewert auch vom letzten Befehl stammen.
+            noShell = target.kind == TerminalTarget.Kind.CONTAINER_SHELL && !typed && session.exitStatus() in NOT_EXECUTABLE
         } catch (_: java.io.IOException) {
             // Abgerissene Verbindung, die Oberfläche bietet neu verbinden an.
         } finally {
             writer.cancel()
-            stateFlow.value = TerminalState.Ended
+            stateFlow.value = TerminalState.Ended(noShell)
             cleanup.launch {
                 session.close()
                 launch(Dispatchers.Main) { emulator?.close() }
@@ -153,7 +169,79 @@ class TerminalViewModel(
         }
     }
 
+    private suspend fun showLog(session: TerminalSession, keyNotInstalled: Boolean) {
+        val buffer = LogBuffer()
+        val changed = Channel<Unit>(Channel.CONFLATED)
+        logSession = session
+        stateFlow.value = TerminalState.Log(emptyList(), keyNotInstalled = keyNotInstalled)
+        val show = viewModelScope.launch(Dispatchers.Default) {
+            for (change in changed) {
+                val entries = buffer.snapshot()
+                stateFlow.update { if (it is TerminalState.Log) it.copy(entries = entries) else it }
+                delay(LOG_PAUSE_MILLIS)
+            }
+        }
+        try {
+            session.read { bytes, count ->
+                buffer.add(bytes, count)
+                changed.trySend(Unit)
+            }
+            // Bei einem gestoppten Container ist das Log einfach zu Ende. Die Verbindung bleibt dann für das Speichern offen.
+            if (session.exitStatus() != null) {
+                buffer.finish()
+                show.cancelAndJoin()
+                stateFlow.update { if (it is TerminalState.Log) it.copy(entries = buffer.snapshot(), ended = true) else it }
+                awaitCancellation()
+            }
+        } catch (_: java.io.IOException) {
+            // Was schon da ist, bleibt lesbar.
+        } finally {
+            withContext(NonCancellable) { show.cancelAndJoin() }
+            // Vor dem Schließen gemerkt, denn das Speichern läuft noch über dieselbe Verbindung.
+            val closing = export
+            logSession = null
+            buffer.finish()
+            stateFlow.value = TerminalState.Log(buffer.snapshot(), ended = true, keyNotInstalled = keyNotInstalled, saving = closing?.isActive == true)
+            cleanup.launch {
+                closing?.join()
+                session.close()
+            }
+        }
+    }
+
+    private var logSession: TerminalSession? = null
+    private var export: Job? = null
+
+    /** Schreibt das vollständige Log vom Server. Geht das nicht, stehen in der Datei die angezeigten Zeilen und [onDone] meldet `false`. */
+    fun saveLog(open: () -> OutputStream?, onDone: (complete: Boolean?) -> Unit) {
+        val shown = stateFlow.value as? TerminalState.Log ?: return
+        if (shown.saving) return
+        val session = logSession
+        stateFlow.value = shown.copy(saving = true)
+        export = viewModelScope.launch {
+            val complete = try {
+                withContext(Dispatchers.IO) {
+                    (open() ?: throw java.io.IOException()).use { target ->
+                        if (session != null) return@use session.export(target)
+                        target.write(shown.entries.joinToString("") { "${it.at?.let { at -> "$at " }.orEmpty()}${it.text}\n" }.toByteArray())
+                        false
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } finally {
+                stateFlow.update { if (it is TerminalState.Log) it.copy(saving = false) else it }
+            }
+            onDone(complete)
+        }
+    }
+
     private companion object {
+        /** So meldet Docker, dass das Programm im Container fehlt oder sich nicht starten lässt. */
+        val NOT_EXECUTABLE = 126..127
+        const val LOG_PAUSE_MILLIS = 250L
         const val COLUMNS = 80
         const val ROWS = 24
     }

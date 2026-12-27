@@ -38,9 +38,11 @@ import io.github.phil1998n.raidboard.data.store.NavigationArea
 import io.github.phil1998n.raidboard.data.store.OverviewArea
 import io.github.phil1998n.raidboard.domain.*
 import io.github.phil1998n.raidboard.ui.components.*
+import io.github.phil1998n.raidboard.ui.screens.plugin.*
 import io.github.phil1998n.raidboard.ui.screens.storage.ParityCard
 import io.github.phil1998n.raidboard.ui.state.OverviewUiState
 import io.github.phil1998n.raidboard.ui.state.ServerSummary
+import io.github.phil1998n.raidboard.ui.state.WakeState
 import io.github.phil1998n.raidboard.ui.theme.Danger
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
@@ -64,6 +66,9 @@ class OverviewActions(
     val onSetUpAccess: (() -> Unit)? = null,
     val onTerminal: () -> Unit,
     val onNetwork: () -> Unit,
+    val onWake: () -> Unit,
+    val onHistory: () -> Unit = {},
+    val onPlans: () -> Unit = {},
 )
 
 /** Was die Übersicht in welcher Reihenfolge zeigt. */
@@ -99,6 +104,7 @@ fun OverviewScreen(
         if (state.system.failure != null) block("failure") {
             SectionContent(state.system, actions.onRetry, actions.onCheckCertificate) {}
         }
+        if (state.wake != WakeState.UNAVAILABLE) block("wake") { WakeCard(server.name, state.wake, actions.onWake) }
         layout.order.forEach { area ->
             if (area !in layout.hidden) area(area, server, servers, state, layout.hiddenAreas, actions)
             // Was Aufmerksamkeit braucht, steht hier auch dann, wenn der Teil sonst ausgeblendet ist.
@@ -120,8 +126,9 @@ private fun LazyListScope.area(
         OverviewArea.USAGE -> state.system.data?.let { system ->
             block("usage") {
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
-                    CpuCard(server.id, state, Modifier.weight(1f).fillMaxHeight())
-                    MemoryCard(system, Modifier.weight(1f).fillMaxHeight())
+                    val onHistory = actions.onHistory.takeIf { state.plugin?.isOk(PluginFeature.HISTORY) == true }
+                    CpuCard(server.id, state, Modifier.weight(1f).fillMaxHeight(), onHistory)
+                    MemoryCard(system, Modifier.weight(1f).fillMaxHeight(), onHistory)
                 }
             }
         }
@@ -157,6 +164,10 @@ private fun LazyListScope.area(
             state.temperatures.data?.takeUnless { state.temperatures.isStale }?.let(::summarize)?.takeIf { it.isNotEmpty() }?.let { readings ->
                 block("temperatures") { TemperatureCard(readings) }
             }
+        OverviewArea.HARDWARE -> state.plugin?.takeIf { it.hasHardware }?.let { block("hardware") { HardwareCard(it) } }
+        OverviewArea.PLANS -> state.plugin?.takeIf { it.isOk(PluginFeature.SCHEDULE) }?.schedule?.let { schedule ->
+            schedule.nextPlan?.let { block("plans") { NextPlanCard(schedule, it, actions.onPlans) } }
+        }
     }
 }
 
@@ -165,9 +176,26 @@ private fun LazyListScope.attention(state: OverviewUiState, statusHidden: Boolea
     if (statusHidden && storage != null && storage.hasProblems) block("status") { StatusRows(storage, actions) }
     // Läuft der Server auf Akku, ist das gerade das Wichtigste.
     state.currentUps?.takeIf { it.state != UpsStatus.State.ONLINE }?.let { block("ups") { UpsCard(it) } }
+    state.plugin?.brokenPools.orEmpty().forEach { block("pool/${it.name}") { BrokenPoolCard(it) } }
     if (state.storage.failure != null && state.system.failure == null) block("storageFailure") {
         SectionContent(state.storage, actions.onRetry) {}
     }
+}
+
+@Composable
+private fun WakeCard(serverName: String, wake: WakeState, onWake: () -> Unit) = RaidCard(gap = 20.dp) {
+    val busy = wake == WakeState.SENDING || wake == WakeState.WAITING
+    IconRow(
+        stringResource(if (busy) R.string.wake_waiting else R.string.wake_title),
+        when (wake) {
+            WakeState.SENDING, WakeState.WAITING -> stringResource(R.string.wake_waiting_text)
+            WakeState.NO_HOME_NETWORK -> stringResource(R.string.wake_no_home_network)
+            WakeState.NO_ANSWER -> stringResource(R.string.wake_no_answer, serverName)
+            WakeState.READY, WakeState.UNAVAILABLE -> stringResource(R.string.wake_text)
+        },
+        leading = { IconDisc(R.drawable.ic_power) },
+    )
+    PillButton(stringResource(R.string.wake, serverName), onWake, icon = R.drawable.ic_power, busy = busy)
 }
 
 /** Der älteste Stand unter den Werten, die jeder Server liefert. */
@@ -344,7 +372,7 @@ private fun StatusRow(title: String, text: String, icon: Int, disc: Color, onDis
 private const val HISTORY = 12
 
 @Composable
-private fun CpuCard(serverId: String, state: OverviewUiState, modifier: Modifier) {
+private fun CpuCard(serverId: String, state: OverviewUiState, modifier: Modifier, onClick: (() -> Unit)?) {
     val percent = state.system.data?.cpuPercent
     // Verlauf nur aus dem, was die App selbst gesehen hat.
     var history by rememberSaveable(serverId) { mutableStateOf(FloatArray(0)) }
@@ -358,7 +386,7 @@ private fun CpuCard(serverId: String, state: OverviewUiState, modifier: Modifier
     }
     val temperature = state.temperatures.data.orEmpty().takeUnless { state.temperatures.isStale }
         ?.filter { it.kind == TemperatureReading.Kind.CPU }?.maxByOrNull { it.celsius }
-    ValueCard(stringResource(R.string.cpu), temperature?.let { String.format(currentLocale(), "%.0f °C", it.celsius) }, percentText(percent), modifier) {
+    ValueCard(stringResource(R.string.cpu), temperature?.let { String.format(currentLocale(), "%.0f °C", it.celsius) }, percentText(percent), modifier, onClick) {
         val description = stringResource(R.string.cpu_history)
         Row(
             Modifier.fillMaxWidth().height(36.dp).semantics { contentDescription = description },
@@ -376,13 +404,13 @@ private fun CpuCard(serverId: String, state: OverviewUiState, modifier: Modifier
 }
 
 @Composable
-private fun MemoryCard(system: SystemStatus, modifier: Modifier) {
+private fun MemoryCard(system: SystemStatus, modifier: Modifier, onClick: (() -> Unit)?) {
     val total = system.memoryTotalBytes
     val used = if (total != null && system.memoryAvailableBytes != null) total - system.memoryAvailableBytes else null
     val fraction = system.memoryPercent?.div(100) ?: if (used != null && total != null && total > 0) used.toDouble() / total else null
     ValueCard(
         stringResource(R.string.ram), total?.let { stringResource(R.string.of_total, bytesText(it)) },
-        if (used != null) bytesText(used) else percentText(system.memoryPercent), modifier,
+        if (used != null) bytesText(used) else percentText(system.memoryPercent), modifier, onClick,
     ) {
         val filled = fraction?.let { Math.round(it * 10).toInt().coerceIn(0, 10) } ?: 0
         Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(3.dp)) {
@@ -394,8 +422,8 @@ private fun MemoryCard(system: SystemStatus, modifier: Modifier) {
 }
 
 @Composable
-private fun ValueCard(label: String, extra: String?, value: String, modifier: Modifier, graphic: @Composable () -> Unit) =
-    RaidCard(modifier, padding = 18.dp, gap = 6.dp) {
+private fun ValueCard(label: String, extra: String?, value: String, modifier: Modifier, onClick: (() -> Unit)?, graphic: @Composable () -> Unit) =
+    RaidCard(modifier, padding = 18.dp, gap = 6.dp, onClick = onClick) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Text(label, color = Raid.colors.muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             if (extra != null) Text(

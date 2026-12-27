@@ -69,12 +69,14 @@ fun StorageScreen(
     onCheckCertificate: (ApiFailure) -> Unit,
     onShare: (Share) -> Unit,
     onParityHistory: () -> Unit,
+    onSetUpAccess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var managing by remember { mutableStateOf(false) }
     val storage = state.storage.data
-    val actions = storage?.let { arrayActions(it, state.access, onAction) }.orEmpty()
+    val onDrives = { action: ServerAction -> if (state.rootReady) onAction(action) else onSetUpAccess() }
+    val actions = storage?.let { arrayActions(it, state.access, onAction, onDrives) }.orEmpty()
     ScreenList(modifier) {
         block("header") {
             ScreenHeader(
@@ -101,6 +103,7 @@ fun StorageScreen(
                 SectionContent(state.storage, onRetry, onCheckCertificate, showUpdating = false) { data ->
                     if (data.pools.isEmpty()) MessageCard(R.drawable.ic_database, null, stringResource(R.string.no_pools))
                     data.pools.forEach { PoolCard(it, onDisk) }
+                    if (data.pools.isNotEmpty() && data.state == ArrayState.STARTED && state.access.canControl(Area.DRIVES)) MoverCard(state, data.parity.isActive, onDrives)
                 }
             }
             else -> block("shares") {
@@ -313,6 +316,27 @@ private fun PoolCard(pool: Disk, onDisk: (Disk) -> Unit) = RaidCard(onClick = { 
     pool.fill?.let { Bar(it, stringResource(R.string.used_of, bytesText(pool.usedBytes), bytesText(pool.sizeBytes)), height = 34.dp) }
 }
 
+/** Unraid sperrt den Mover, solange die Parität arbeitet. */
+@Composable
+private fun MoverCard(state: StorageUiState, parityActive: Boolean, onDrives: (ServerAction) -> Unit) = RaidCard {
+    val running = state.moverRunning.takeUnless { it.isStale }?.data == true
+    IconRow(
+        stringResource(R.string.mover),
+        stringResource(
+            when {
+                running -> R.string.mover_running
+                parityActive -> R.string.mover_parity
+                else -> R.string.mover_text
+            },
+        ),
+        leading = { IconDisc(R.drawable.ic_arrow_right) },
+    )
+    PillButton(
+        stringResource(R.string.mover_start), { onDrives(ServerAction.StartMover) }, icon = R.drawable.ic_play,
+        enabled = state.access.isReady && !parityActive, busy = running || state.access.isRunning(ServerAction.StartMover.target),
+    )
+}
+
 @Composable
 private fun SharesCard(shares: List<Share>, onShare: ((Share) -> Unit)?) = RaidCard(gap = 18.dp) {
     shares.forEach { share ->
@@ -326,13 +350,22 @@ private fun SharesCard(shares: List<Share>, onShare: ((Share) -> Unit)?) = RaidC
     }
 }
 
+/** Unraid schaltet Platten nur bei laufendem Array, und nicht, während die Parität alle braucht. */
+internal val StorageStatus.canSpin get() = state == ArrayState.STARTED && !parity.isActive
+
 /** Aktionen, die gerade sinnvoll und erlaubt sind. */
 @Composable
-private fun arrayActions(storage: StorageStatus, access: Access, onAction: (ServerAction) -> Unit): List<SheetAction> {
-    if (!access.canControl(Area.ARRAY)) return emptyList()
+private fun arrayActions(
+    storage: StorageStatus, access: Access, onAction: (ServerAction) -> Unit, onDrives: (ServerAction) -> Unit,
+): List<SheetAction> {
     @Composable
     fun action(icon: Int, text: Int, action: ServerAction, danger: Boolean = false) = SheetAction(icon, stringResource(text), danger) { onAction(action) }
-    return when (storage.state) {
+    val drives = if (!storage.canSpin || !access.canControl(Area.DRIVES)) emptyList() else listOf(
+        SheetAction(R.drawable.ic_moon, stringResource(R.string.disks_sleep)) { onDrives(ServerAction.SpinAllDisks(up = false)) },
+        SheetAction(R.drawable.ic_sun, stringResource(R.string.disks_wake)) { onDrives(ServerAction.SpinAllDisks(up = true)) },
+    )
+    if (!access.canControl(Area.ARRAY)) return drives
+    return drives + when (storage.state) {
         ArrayState.STARTED -> buildList {
             when {
                 storage.parities.isEmpty() -> Unit

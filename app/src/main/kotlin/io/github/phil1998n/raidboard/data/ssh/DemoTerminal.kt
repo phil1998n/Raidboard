@@ -10,6 +10,8 @@ import io.github.phil1998n.raidboard.domain.TerminalAccess
 import io.github.phil1998n.raidboard.domain.TerminalLogin
 import io.github.phil1998n.raidboard.domain.TerminalSession
 import io.github.phil1998n.raidboard.domain.TerminalTarget
+import java.io.OutputStream
+import java.time.Instant
 import kotlinx.coroutines.channels.Channel
 
 /** Nachgestelltes Terminal des Demo-Servers. Führt nichts aus und verbindet sich nirgendwohin. */
@@ -31,10 +33,27 @@ private class DemoTerminal(private val target: TerminalTarget) : TerminalSession
 
     init {
         if (target.kind == TerminalTarget.Kind.CONTAINER_LOG) {
-            repeat(12) { output.trySend("demo: request ${it + 1} handled in ${20 + it * 3} ms\r\n") }
+            lines().forEach { output.trySend("$it\r\n") }
         } else {
             output.trySend("Raidboard demo: nothing here is real. Try: help\r\n$prompt")
         }
+    }
+
+    private fun lines(): List<String> {
+        val start = Instant.now().minusSeconds(40 * 45)
+        return List(40) {
+            val text = when (it) {
+                7, 23 -> "WARN  demo: cache is almost full (${88 + it / 7} %)"
+                31 -> "ERROR demo: upstream did not answer within 5000 ms"
+                else -> "INFO  demo: request ${it + 1} handled in ${20 + it * 3 % 41} ms"
+            }
+            "${start.plusSeconds(it * 45L)} $text"
+        }
+    }
+
+    override suspend fun export(target: OutputStream): Boolean {
+        target.write(lines().joinToString("\n", postfix = "\n").toByteArray())
+        return true
     }
 
     override suspend fun read(onData: (ByteArray, Int) -> Unit) {

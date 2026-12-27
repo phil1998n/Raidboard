@@ -15,11 +15,13 @@ import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.SocketFactory
 import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 import okhttp3.ConnectionPool
+import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.internal.tls.OkHostnameVerifier
@@ -116,11 +118,14 @@ class ServerHttpClient(val address: ServerAddress, private val networkGeneration
         .readTimeout(10, TimeUnit.MINUTES)
         .build()
 
-    /** Eine Verbindung ohne TLS mit denselben Prüfungen, für die eingebettete Weboberfläche. */
-    fun connectPlain(): Socket {
-        check(!address.isEncrypted)
+    /**
+     * Eine nackte Verbindung zu genau diesem Server, für die eingebettete Weboberfläche. Ohne TLS gelten dieselben
+     * Prüfungen wie sonst, mit TLS prüft die Webansicht das Zertifikat.
+     */
+    fun connect(): Socket {
         val url = address.url.toHttpUrl()
-        return plainSockets.connect(url.host, url.port, 5_000)
+        val (sockets, dns) = if (address.isEncrypted) SocketFactory.getDefault() to Dns.SYSTEM else plainSockets to PrivateOnlyDns()
+        return sockets.connectToFirst(dns.lookup(url.host), url.port, 5_000)
     }
 
     /** Zertifikat, dessen Name nicht zur Adresse passte, seit dem letzten Aufruf. */

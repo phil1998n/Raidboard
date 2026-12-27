@@ -13,7 +13,8 @@ import io.github.phil1998n.raidboard.background.BackgroundAccess
 import io.github.phil1998n.raidboard.background.HomeNetwork
 import io.github.phil1998n.raidboard.data.api.GraphQlUnraidApi
 import io.github.phil1998n.raidboard.data.net.NetworkGeneration
-import io.github.phil1998n.raidboard.data.web.PlainGate
+import io.github.phil1998n.raidboard.data.net.ServerHttpClient
+import io.github.phil1998n.raidboard.data.web.ServerGate
 import io.github.phil1998n.raidboard.data.web.WebSession
 import io.github.phil1998n.raidboard.domain.*
 import java.io.IOException
@@ -27,9 +28,12 @@ import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.RecordedRequest
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -168,13 +172,13 @@ class NetworkChangeTest {
         assertEquals(generation.current(), generation.changes.value)
     }
 
-    private fun browser(gate: PlainGate) = OkHttpClient.Builder().proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", gate.port)))
+    private fun browser(gate: ServerGate) = OkHttpClient.Builder().proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", gate.port)))
         .followRedirects(false).retryOnConnectionFailure(false).readTimeout(5, TimeUnit.SECONDS).build()
 
     @Test fun theWebInterfaceReachesOnlyItsServerAndOnlyInItsNetwork() = runBlocking {
         signIn()
         val opened = session.browserSession()
-        PlainGate(unraid.server.hostName, unraid.server.port, opened.connect!!).use { gate ->
+        ServerGate(unraid.server.hostName, unraid.server.port, encrypted = false, opened.connect).use { gate ->
             val browser = browser(gate)
             fun load(url: String, body: String? = null) = browser.newCall(
                 Request.Builder().url(url).header("Cookie", opened.cookie).header("User-Agent", "Mozilla").apply { body?.let { post(it.toRequestBody()) } }.build(),
@@ -200,7 +204,7 @@ class NetworkChangeTest {
     @Test fun webSocketsTunnelThroughTheSameChecks() = runBlocking {
         signIn()
         val opened = session.browserSession()
-        PlainGate(unraid.server.hostName, unraid.server.port, opened.connect!!).use { gate ->
+        ServerGate(unraid.server.hostName, unraid.server.port, encrypted = false, opened.connect).use { gate ->
             fun tunnel(target: String) = Socket("127.0.0.1", gate.port).use { socket ->
                 socket.soTimeout = 5_000
                 socket.getOutputStream().write("CONNECT $target HTTP/1.1\r\nHost: $target\r\n\r\n".toByteArray())
@@ -220,8 +224,26 @@ class NetworkChangeTest {
         }
     }
 
+    @Test fun withHttpsOnlyTunnelsToTheServerPassThrough() = FakeUnraid().use { other ->
+        other.server.start()
+        val certificate = HeldCertificate.Builder().commonName("tower.local").addSubjectAlternativeName("localhost").build()
+        unraid.web.session = "s1"
+        val own = TlsFront(unraid.server.port, certificate)
+        val url = own.url.toHttpUrl()
+        ServerGate(url.host, url.port, encrypted = true, ServerHttpClient(ServerAddress(own.url))::connect).use { gate ->
+            val trusted = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
+            val browser = browser(gate).newBuilder().sslSocketFactory(trusted.sslSocketFactory(), trusted.trustManager).build()
+            fun load(url: String) = browser.newCall(Request.Builder().url(url).header("Cookie", "unraid_test=s1").build()).execute().use { it.body.string() }
+            assertTrue("Dashboard" in load("${own.url}/Dashboard"))
+            TlsFront(other.server.port, certificate).use { front -> assertThrows(IOException::class.java) { load("${front.url}/") } }
+            assertThrows(IOException::class.java) { load("http://${url.host}:${url.port}/") }
+            assertEquals(0, other.server.requestCount)
+        }
+        own.close()
+    }
+
     @Test fun publicAddressesAreRefusedForTheWebInterface() {
-        val http = io.github.phil1998n.raidboard.data.net.ServerHttpClient(ServerAddress("http://8.8.8.8"))
-        assertThrows(io.github.phil1998n.raidboard.data.net.PublicAddressException::class.java) { http.connectPlain() }
+        val http = ServerHttpClient(ServerAddress("http://8.8.8.8"))
+        assertThrows(io.github.phil1998n.raidboard.data.net.PublicAddressException::class.java) { http.connect() }
     }
 }

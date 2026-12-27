@@ -20,7 +20,7 @@ If you managed the server with the app, also do this on the server:
 
 - `http` only works with private addresses and after you agree. The API key still travels unencrypted: anyone on the same network can read it, and a device that
   imitates an Unraid server at the same address can obtain it. Use HTTPS, or Tailscale or WireGuard when away from home.
-- Managing shares, settings and power needs the root password, because the API does not offer these functions. Root can
+- Managing shares, settings, power, mover, disk standby and SMART values needs the root password, because the API does not offer these functions. Root can
   do everything on the server. "View only" in the settings turns these areas off.
 - Over `http`, the root password and the sign-in cookie can be read on the network. The app asks before each such
   sign-in and never remembers the password in that case. Such a sign-in ends when the phone changes to another network.
@@ -33,6 +33,8 @@ If you managed the server with the app, also do this on the server:
 - Pages of the web interface run the JavaScript of your server and its plugins. The app gives them no access to the
   phone, only opens your own server and sends other links to the browser. Images from other servers are loaded as in a
   browser.
+- Instant messages of the optional plugin go through Google, encrypted for your phone. A message is only shown and never
+  starts an action. Planned actions run on the server, even if the phone is off or lost. Delete them in the app or in Unraid.
 - App lock protects against someone picking up your unlocked phone. It does not protect against a rooted phone or
   someone who knows its PIN.
 - Debug builds can be read over USB debugging. For your own server use the `preview` or `release` build type.

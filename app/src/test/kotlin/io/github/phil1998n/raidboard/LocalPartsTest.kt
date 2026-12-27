@@ -90,7 +90,7 @@ class LocalPartsTest {
         val data = AppStore(file, ReversingCipher).also { it.load() }.data.value!!
         assertEquals(OverviewArea.entries.toSet(), data.overviewOrder.toSet())
         assertEquals(OverviewArea.entries.size, data.overviewOrder.size)
-        assertEquals(listOf("TEMPERATURES", "SERVER", "STATUS", "USAGE", "PARITY"), data.overviewOrder.take(5).map { it.name })
+        assertEquals(listOf("TEMPERATURES", "HARDWARE", "PLANS", "SERVER", "STATUS", "USAGE", "PARITY"), data.overviewOrder.take(7).map { it.name })
         assertEquals(setOf(OverviewArea.UPS), data.hiddenOverview)
     }
 
