@@ -1,0 +1,68 @@
+{
+  "data": {
+    "me": {
+      "roles": [
+        "VIEWER"
+      ],
+      "permissions": [
+        {
+          "resource": "INFO",
+          "actions": [
+            "READ_ANY"
+          ]
+        },
+        {
+          "resource": "ARRAY",
+          "actions": [
+            "READ_ANY"
+          ]
+        },
+        {
+          "resource": "DOCKER",
+          "actions": [
+            "READ_ANY"
+          ]
+        },
+        {
+          "resource": "VMS",
+          "actions": [
+            "READ_ANY"
+          ]
+        },
+        {
+          "resource": "SHARE",
+          "actions": [
+            "READ_ANY"
+          ]
+        },
+        {
+          "resource": "NOTIFICATIONS",
+          "actions": [
+            "READ_ANY"
+          ]
+        },
+        {
+          "resource": "NETWORK",
+          "actions": [
+            "READ_ANY"
+          ]
+        },
+        {
+          "resource": "LOGS",
+          "actions": [
+            "READ_ANY"
+          ]
+        },
+        {
+          "resource": "UPS",
+          "actions": [
+            "READ_ANY"
+          ]
+        }
+      ]
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

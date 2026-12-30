@@ -1,0 +1,37 @@
+{
+  "data": {
+    "array": {
+      "state": "STARTED",
+      "capacity": {
+        "kilobytes": {
+          "total": "7812500000",
+          "used": "3906250000",
+          "free": "3906250000"
+        }
+      },
+      "disks": [
+        {
+          "id": "studio:ssd1",
+          "name": "ssd1",
+          "fsSize": 7812500000,
+          "fsUsed": "3906250000",
+          "fsFree": "3906250000",
+          "size": 7812500000,
+          "temp": 32,
+          "numErrors": 0,
+          "isSpinning": true,
+          "status": "DISK_OK"
+        }
+      ],
+      "caches": [],
+      "parities": [],
+      "parityCheckStatus": {
+        "status": "NEVER_RUN",
+        "errors": null
+      }
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "studio"
+  }
+}

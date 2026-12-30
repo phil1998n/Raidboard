@@ -1,0 +1,18 @@
+{
+  "data": {
+    "info": {
+      "os": {
+        "hostname": "Demo-Studio"
+      },
+      "versions": {
+        "core": {
+          "unraid": "7.4.1",
+          "api": "4.37.5"
+        }
+      }
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "studio"
+  }
+}

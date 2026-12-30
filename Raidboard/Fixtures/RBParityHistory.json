@@ -1,0 +1,37 @@
+{
+  "data": {
+    "parityHistory": [
+      {
+        "date": "2026-12-18T09:00:00Z",
+        "duration": 76300,
+        "speed": "157.3 MB/s",
+        "status": "COMPLETED",
+        "errors": 0
+      },
+      {
+        "date": "2026-09-19T09:00:00Z",
+        "duration": 75900,
+        "speed": "158102766",
+        "status": "COMPLETED",
+        "errors": 0
+      },
+      {
+        "date": "2026-06-19T09:00:00Z",
+        "duration": 81200,
+        "speed": "147.8 MB/s",
+        "status": "CANCELLED",
+        "errors": 0
+      },
+      {
+        "date": "2026-03-20T09:00:00Z",
+        "duration": 76100,
+        "speed": "157687253",
+        "status": "COMPLETED",
+        "errors": 0
+      }
+    ]
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

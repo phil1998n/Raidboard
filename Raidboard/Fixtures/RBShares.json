@@ -1,0 +1,30 @@
+{
+  "data": {
+    "shares": [
+      {
+        "id": "s1",
+        "name": "appdata",
+        "used": "175781250",
+        "free": 1328125000,
+        "cache": true
+      },
+      {
+        "id": "s2",
+        "name": "backup",
+        "used": "4882812500",
+        "free": 6835937500,
+        "cache": false
+      },
+      {
+        "id": "s3",
+        "name": "media",
+        "used": "13671875000",
+        "free": 7812500000,
+        "cache": true
+      }
+    ]
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "data": {
+    "info": {
+      "os": {
+        "hostname": "Demo-Studio"
+      },
+      "versions": {
+        "core": {
+          "unraid": "7.4.1",
+          "api": "4.37.5"
+        }
+      }
+    },
+    "metrics": {
+      "cpu": {
+        "percentTotal": 7
+      },
+      "memory": {
+        "total": 16000000000,
+        "available": "12000000000",
+        "percentTotal": 25
+      }
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "studio"
+  }
+}

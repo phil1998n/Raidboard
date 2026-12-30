@@ -1,0 +1,59 @@
+{
+  "data": {
+    "docker": {
+      "containers": [
+        {
+          "id": "docker:adguard-home",
+          "sizeRootFs": "286400000",
+          "sizeRw": 6400000,
+          "sizeLog": 1300000
+        },
+        {
+          "id": "docker:home-assistant",
+          "sizeRootFs": "1432000000",
+          "sizeRw": 32000000,
+          "sizeLog": 1340000000
+        },
+        {
+          "id": "docker:immich",
+          "sizeRootFs": "1317600000",
+          "sizeRw": 57600000,
+          "sizeLog": 3900000
+        },
+        {
+          "id": "docker:jellyfin",
+          "sizeRootFs": "1132800000",
+          "sizeRw": 12800000,
+          "sizeLog": 5200000
+        },
+        {
+          "id": "docker:nextcloud",
+          "sizeRootFs": "1018400000",
+          "sizeRw": 38400000,
+          "sizeLog": 6500000
+        },
+        {
+          "id": "docker:paperless-ngx",
+          "sizeRootFs": "904000000",
+          "sizeRw": 64000000,
+          "sizeLog": 7800000
+        },
+        {
+          "id": "docker:mariadb",
+          "sizeRootFs": "719200000",
+          "sizeRw": 19200000,
+          "sizeLog": 9100000
+        },
+        {
+          "id": "docker:minecraft",
+          "sizeRootFs": "604800000",
+          "sizeRw": 44800000,
+          "sizeLog": 1300000
+        }
+      ]
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

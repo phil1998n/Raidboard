@@ -1,0 +1,29 @@
+{
+  "data": {
+    "notifications": {
+      "list": [
+        {
+          "id": "n1",
+          "title": "Disk temperature",
+          "subject": "disk3 · 49 °C",
+          "description": "Disk 3 is hot (49 °C).",
+          "importance": "WARNING",
+          "type": "UNREAD",
+          "timestamp": "2026-12-30T08:00:00Z"
+        },
+        {
+          "id": "n2",
+          "title": "Docker",
+          "subject": "immich · jellyfin",
+          "description": "2 container updates available.",
+          "importance": "INFO",
+          "type": "UNREAD",
+          "timestamp": "2026-12-30T01:00:00Z"
+        }
+      ]
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

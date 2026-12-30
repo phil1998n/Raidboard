@@ -1,0 +1,169 @@
+{
+  "data": {
+    "docker": {
+      "containers": [
+        {
+          "id": "docker:adguard-home",
+          "names": [
+            "/adguard-home"
+          ],
+          "state": "RUNNING",
+          "isUpdateAvailable": false,
+          "image": "adguard/adguardhome:latest",
+          "ports": [
+            {
+              "privatePort": 53,
+              "publicPort": 53,
+              "type": "UDP"
+            }
+          ]
+        },
+        {
+          "id": "docker:home-assistant",
+          "names": [
+            "/home-assistant"
+          ],
+          "state": "RUNNING",
+          "isUpdateAvailable": false,
+          "image": "homeassistant/home-assistant:stable",
+          "ports": [
+            {
+              "privatePort": 8123,
+              "publicPort": 8123,
+              "type": "TCP"
+            }
+          ]
+        },
+        {
+          "id": "docker:immich",
+          "names": [
+            "/immich"
+          ],
+          "state": "RUNNING",
+          "isUpdateAvailable": true,
+          "image": "ghcr.io/immich-app/immich-server:release",
+          "ports": [
+            {
+              "privatePort": 2283,
+              "publicPort": 2283,
+              "type": "TCP"
+            }
+          ]
+        },
+        {
+          "id": "docker:jellyfin",
+          "names": [
+            "/jellyfin"
+          ],
+          "state": "RUNNING",
+          "isUpdateAvailable": true,
+          "image": "jellyfin/jellyfin:latest",
+          "ports": [
+            {
+              "privatePort": 8096,
+              "publicPort": 8096,
+              "type": "TCP"
+            }
+          ]
+        },
+        {
+          "id": "docker:nextcloud",
+          "names": [
+            "/nextcloud"
+          ],
+          "state": "RUNNING",
+          "isUpdateAvailable": false,
+          "image": "nextcloud:stable",
+          "ports": [
+            {
+              "privatePort": 443,
+              "publicPort": 8443,
+              "type": "TCP"
+            }
+          ]
+        },
+        {
+          "id": "docker:paperless-ngx",
+          "names": [
+            "/paperless-ngx"
+          ],
+          "state": "RUNNING",
+          "isUpdateAvailable": false,
+          "image": "paperlessngx/paperless-ngx:latest",
+          "ports": [
+            {
+              "privatePort": 8000,
+              "publicPort": 8000,
+              "type": "TCP"
+            }
+          ]
+        },
+        {
+          "id": "docker:mariadb",
+          "names": [
+            "/mariadb"
+          ],
+          "state": "RUNNING",
+          "isUpdateAvailable": false,
+          "image": "mariadb:11",
+          "ports": [
+            {
+              "privatePort": 3306,
+              "publicPort": 3306,
+              "type": "TCP"
+            }
+          ]
+        },
+        {
+          "id": "docker:minecraft",
+          "names": [
+            "/minecraft"
+          ],
+          "state": "EXITED",
+          "isUpdateAvailable": false,
+          "image": "itzg/minecraft-server:latest",
+          "ports": []
+        }
+      ]
+    },
+    "vms": {
+      "domains": [
+        {
+          "id": "vm:0",
+          "name": "Home Assistant",
+          "state": "RUNNING"
+        },
+        {
+          "id": "vm:1",
+          "name": "Windows 11",
+          "state": "SHUTOFF"
+        }
+      ]
+    },
+    "info": {
+      "networkInterfaces": [
+        {
+          "name": "eth0",
+          "speed": 2500
+        }
+      ]
+    },
+    "upsDevices": [
+      {
+        "status": "ONLINE",
+        "battery": {
+          "chargeLevel": 100,
+          "estimatedRuntime": 2460
+        },
+        "name": "Back-UPS ES 700G",
+        "power": {
+          "loadPercentage": 18,
+          "currentPower": 73
+        }
+      }
+    ]
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

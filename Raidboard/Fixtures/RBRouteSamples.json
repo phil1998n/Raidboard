@@ -1,0 +1,27 @@
+{
+  "data": {
+    "routes": [
+      {
+        "profile": "tower",
+        "endpoint": "local",
+        "address": "https://tower-local.invalid",
+        "certificate": "localExample",
+        "trusted": true,
+        "redirected": false,
+        "canRead": true
+      },
+      {
+        "profile": "tower",
+        "endpoint": "remote",
+        "address": "https://tower-remote.invalid",
+        "certificate": "remoteExample",
+        "trusted": true,
+        "redirected": false,
+        "canRead": true
+      }
+    ]
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "data": {
+    "routes": [
+      {
+        "profile": "studio",
+        "endpoint": "local",
+        "address": "https://studio-local.invalid",
+        "certificate": "localExample",
+        "trusted": true,
+        "redirected": false,
+        "canRead": true
+      },
+      {
+        "profile": "studio",
+        "endpoint": "remote",
+        "address": "https://studio-remote.invalid",
+        "certificate": "remoteExample",
+        "trusted": true,
+        "redirected": false,
+        "canRead": true
+      }
+    ]
+  },
+  "extensions": {
+    "fixtureProfile": "studio"
+  }
+}

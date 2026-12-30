@@ -1,0 +1,20 @@
+{
+  "data": {
+    "notifications": {
+      "list": [
+        {
+          "id": "n3",
+          "title": "Parity check",
+          "subject": "0 errors",
+          "description": "Finished without errors.",
+          "importance": "INFO",
+          "type": "ARCHIVE",
+          "timestamp": "2026-12-18T10:00:00Z"
+        }
+      ]
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

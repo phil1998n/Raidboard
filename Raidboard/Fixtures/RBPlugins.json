@@ -1,0 +1,10 @@
+{
+  "data": {
+    "installedUnraidPlugins": [
+      "raidboard.plg"
+    ]
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

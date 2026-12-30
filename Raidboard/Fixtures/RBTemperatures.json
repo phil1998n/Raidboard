@@ -1,0 +1,20 @@
+{
+  "data": {
+    "metrics": {
+      "temperature": {
+        "sensors": [
+          {
+            "type": "CPU_PACKAGE",
+            "current": {
+              "value": 46,
+              "unit": "CELSIUS"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

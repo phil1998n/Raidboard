@@ -1,0 +1,32 @@
+{
+  "data": {
+    "info": {
+      "os": {
+        "hostname": "Demo-Tower"
+      },
+      "versions": {
+        "core": {
+          "unraid": "7.4.1",
+          "api": "4.37.16"
+        }
+      },
+      "cpu": {
+        "brand": "Intel Core i5-13500"
+      }
+    },
+    "metrics": {
+      "sampleUptimeDays": 23,
+      "cpu": {
+        "percentTotal": 18
+      },
+      "memory": {
+        "total": "64000000000",
+        "available": 37000000000,
+        "percentTotal": 42.1875
+      }
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

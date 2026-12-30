@@ -1,0 +1,10 @@
+.local/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+*.xcresult/
+.build/
+*.p12
+*.mobileprovision
+.env

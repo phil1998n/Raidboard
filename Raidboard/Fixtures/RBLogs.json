@@ -1,0 +1,465 @@
+{
+  "data": {
+    "byContainer": {
+      "docker:adguard-home": {
+        "docker": {
+          "logs": {
+            "containerId": "docker:adguard-home",
+            "lines": [
+              {
+                "timestamp": "2026-12-30T09:54:00Z",
+                "message": "demo: request 1 handled in 20 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:54:30Z",
+                "message": "demo: request 2 handled in 23 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:00Z",
+                "message": "demo: request 3 handled in 26 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:30Z",
+                "message": "demo: request 4 handled in 29 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:00Z",
+                "message": "demo: request 5 handled in 32 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:30Z",
+                "message": "demo: request 6 handled in 35 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:00Z",
+                "message": "demo: request 7 handled in 38 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:30Z",
+                "message": "demo: request 8 handled in 41 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:00Z",
+                "message": "demo: request 9 handled in 44 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:30Z",
+                "message": "demo: request 10 handled in 47 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:00Z",
+                "message": "demo: request 11 handled in 50 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:30Z",
+                "message": "demo: request 12 handled in 53 ms"
+              }
+            ]
+          }
+        }
+      },
+      "docker:home-assistant": {
+        "docker": {
+          "logs": {
+            "containerId": "docker:home-assistant",
+            "lines": [
+              {
+                "timestamp": "2026-12-30T09:54:00Z",
+                "message": "demo: request 1 handled in 20 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:54:30Z",
+                "message": "demo: request 2 handled in 23 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:00Z",
+                "message": "demo: request 3 handled in 26 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:30Z",
+                "message": "demo: request 4 handled in 29 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:00Z",
+                "message": "demo: request 5 handled in 32 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:30Z",
+                "message": "demo: request 6 handled in 35 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:00Z",
+                "message": "demo: request 7 handled in 38 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:30Z",
+                "message": "demo: request 8 handled in 41 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:00Z",
+                "message": "demo: request 9 handled in 44 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:30Z",
+                "message": "demo: request 10 handled in 47 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:00Z",
+                "message": "demo: request 11 handled in 50 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:30Z",
+                "message": "demo: request 12 handled in 53 ms"
+              }
+            ]
+          }
+        }
+      },
+      "docker:immich": {
+        "docker": {
+          "logs": {
+            "containerId": "docker:immich",
+            "lines": [
+              {
+                "timestamp": "2026-12-30T09:54:00Z",
+                "message": "demo: request 1 handled in 20 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:54:30Z",
+                "message": "demo: request 2 handled in 23 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:00Z",
+                "message": "demo: request 3 handled in 26 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:30Z",
+                "message": "demo: request 4 handled in 29 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:00Z",
+                "message": "demo: request 5 handled in 32 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:30Z",
+                "message": "demo: request 6 handled in 35 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:00Z",
+                "message": "demo: request 7 handled in 38 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:30Z",
+                "message": "demo: request 8 handled in 41 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:00Z",
+                "message": "demo: request 9 handled in 44 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:30Z",
+                "message": "demo: request 10 handled in 47 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:00Z",
+                "message": "demo: request 11 handled in 50 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:30Z",
+                "message": "demo: request 12 handled in 53 ms"
+              }
+            ]
+          }
+        }
+      },
+      "docker:jellyfin": {
+        "docker": {
+          "logs": {
+            "containerId": "docker:jellyfin",
+            "lines": [
+              {
+                "timestamp": "2026-12-30T09:54:00Z",
+                "message": "demo: request 1 handled in 20 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:54:30Z",
+                "message": "demo: request 2 handled in 23 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:00Z",
+                "message": "demo: request 3 handled in 26 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:30Z",
+                "message": "demo: request 4 handled in 29 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:00Z",
+                "message": "demo: request 5 handled in 32 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:30Z",
+                "message": "demo: request 6 handled in 35 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:00Z",
+                "message": "demo: request 7 handled in 38 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:30Z",
+                "message": "demo: request 8 handled in 41 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:00Z",
+                "message": "demo: request 9 handled in 44 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:30Z",
+                "message": "demo: request 10 handled in 47 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:00Z",
+                "message": "demo: request 11 handled in 50 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:30Z",
+                "message": "demo: request 12 handled in 53 ms"
+              }
+            ]
+          }
+        }
+      },
+      "docker:nextcloud": {
+        "docker": {
+          "logs": {
+            "containerId": "docker:nextcloud",
+            "lines": [
+              {
+                "timestamp": "2026-12-30T09:54:00Z",
+                "message": "demo: request 1 handled in 20 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:54:30Z",
+                "message": "demo: request 2 handled in 23 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:00Z",
+                "message": "demo: request 3 handled in 26 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:30Z",
+                "message": "demo: request 4 handled in 29 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:00Z",
+                "message": "demo: request 5 handled in 32 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:30Z",
+                "message": "demo: request 6 handled in 35 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:00Z",
+                "message": "demo: request 7 handled in 38 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:30Z",
+                "message": "demo: request 8 handled in 41 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:00Z",
+                "message": "demo: request 9 handled in 44 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:30Z",
+                "message": "demo: request 10 handled in 47 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:00Z",
+                "message": "demo: request 11 handled in 50 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:30Z",
+                "message": "demo: request 12 handled in 53 ms"
+              }
+            ]
+          }
+        }
+      },
+      "docker:paperless-ngx": {
+        "docker": {
+          "logs": {
+            "containerId": "docker:paperless-ngx",
+            "lines": [
+              {
+                "timestamp": "2026-12-30T09:54:00Z",
+                "message": "demo: request 1 handled in 20 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:54:30Z",
+                "message": "demo: request 2 handled in 23 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:00Z",
+                "message": "demo: request 3 handled in 26 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:30Z",
+                "message": "demo: request 4 handled in 29 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:00Z",
+                "message": "demo: request 5 handled in 32 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:30Z",
+                "message": "demo: request 6 handled in 35 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:00Z",
+                "message": "demo: request 7 handled in 38 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:30Z",
+                "message": "demo: request 8 handled in 41 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:00Z",
+                "message": "demo: request 9 handled in 44 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:30Z",
+                "message": "demo: request 10 handled in 47 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:00Z",
+                "message": "demo: request 11 handled in 50 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:30Z",
+                "message": "demo: request 12 handled in 53 ms"
+              }
+            ]
+          }
+        }
+      },
+      "docker:mariadb": {
+        "docker": {
+          "logs": {
+            "containerId": "docker:mariadb",
+            "lines": [
+              {
+                "timestamp": "2026-12-30T09:54:00Z",
+                "message": "demo: request 1 handled in 20 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:54:30Z",
+                "message": "demo: request 2 handled in 23 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:00Z",
+                "message": "demo: request 3 handled in 26 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:30Z",
+                "message": "demo: request 4 handled in 29 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:00Z",
+                "message": "demo: request 5 handled in 32 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:30Z",
+                "message": "demo: request 6 handled in 35 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:00Z",
+                "message": "demo: request 7 handled in 38 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:30Z",
+                "message": "demo: request 8 handled in 41 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:00Z",
+                "message": "demo: request 9 handled in 44 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:30Z",
+                "message": "demo: request 10 handled in 47 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:00Z",
+                "message": "demo: request 11 handled in 50 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:30Z",
+                "message": "demo: request 12 handled in 53 ms"
+              }
+            ]
+          }
+        }
+      },
+      "docker:minecraft": {
+        "docker": {
+          "logs": {
+            "containerId": "docker:minecraft",
+            "lines": [
+              {
+                "timestamp": "2026-12-30T09:54:00Z",
+                "message": "demo: request 1 handled in 20 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:54:30Z",
+                "message": "demo: request 2 handled in 23 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:00Z",
+                "message": "demo: request 3 handled in 26 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:55:30Z",
+                "message": "demo: request 4 handled in 29 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:00Z",
+                "message": "demo: request 5 handled in 32 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:56:30Z",
+                "message": "demo: request 6 handled in 35 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:00Z",
+                "message": "demo: request 7 handled in 38 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:57:30Z",
+                "message": "demo: request 8 handled in 41 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:00Z",
+                "message": "demo: request 9 handled in 44 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:58:30Z",
+                "message": "demo: request 10 handled in 47 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:00Z",
+                "message": "demo: request 11 handled in 50 ms"
+              },
+              {
+                "timestamp": "2026-12-30T09:59:30Z",
+                "message": "demo: request 12 handled in 53 ms"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}

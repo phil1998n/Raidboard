@@ -1,0 +1,54 @@
+{
+  "data": {
+    "info": {
+      "networkInterfaces": [
+        {
+          "name": "br0",
+          "speed": -1,
+          "ipAddress": "192.0.2.10"
+        },
+        {
+          "name": "eth0",
+          "speed": 2500,
+          "ipAddress": ""
+        },
+        {
+          "name": "veth123",
+          "speed": 10000,
+          "ipAddress": ""
+        }
+      ]
+    },
+    "metrics": {
+      "network": [
+        {
+          "name": "br0",
+          "id": "iface-br0",
+          "operstate": "up",
+          "lastUpdated": "2026-12-30T09:00:00.000Z",
+          "bytesReceived": "4000380000000",
+          "bytesSent": "9000064000000"
+        },
+        {
+          "name": "eth0",
+          "id": "iface-eth0",
+          "operstate": "up",
+          "lastUpdated": "2026-12-30T09:00:00.000Z",
+          "bytesReceived": "4000381000000",
+          "bytesSent": "9000065000000"
+        },
+        {
+          "name": "veth123",
+          "id": "iface-veth123",
+          "operstate": "up",
+          "lastUpdated": "2026-12-30T09:00:00.000Z",
+          "bytesReceived": "4000000000010",
+          "bytesSent": "9000000000010"
+        }
+      ]
+    }
+  },
+  "extensions": {
+    "fixtureProfile": "tower"
+  }
+}
