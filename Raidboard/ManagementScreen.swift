@@ -59,7 +59,7 @@ struct ManagementScreen: View {
                     group("Server") {
                         if value.shares.items != nil {
                             NavigationLink {
-                                List { ShareList(shares: value.shares) }.navigationTitle("Shares")
+                                List { ShareList(origin: .demo(profile), shares: value.shares) }.navigationTitle("Shares")
                             } label: {
                                 ManagementRow(title: "Shares", subtitle: "Space used and available", icon: "folder")
                             }

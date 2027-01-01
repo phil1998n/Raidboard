@@ -37,6 +37,29 @@ struct ByteCount: Decodable, Sendable {
     }
 }
 
+/// Capacity in the GraphQL schema is decimal text in KiB. Disk sizes and
+/// counters are BigInt and keep their stricter decoder. One byte is exactly
+/// 0.0009765625 KiB, so digits past the tenth cannot change the whole bytes.
+struct CapacityKiB: Decodable, Sendable {
+    let bytes: Int64
+
+    init(from decoder: Decoder) throws {
+        let field = try decoder.singleValueContainer()
+        if let integer = try? field.decode(Int64.self), integer >= 0, integer <= Int64.max / 1024 {
+            bytes = integer * 1024
+            return
+        }
+        let raw = try field.decode(String.self)
+        guard raw.utf8.count <= 40 else { throw ReadFailure.invalid }
+        let parts = raw.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count <= 2, parts.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } }),
+              let whole = Int64(parts[0]), whole <= Int64.max / 1024 else { throw ReadFailure.invalid }
+        let digits = parts.count == 2 ? String(parts[1].prefix(10)) : ""
+        let fraction = Int64(digits + String(repeating: "0", count: 10 - digits.count)) ?? 0
+        bytes = whole * 1024 + fraction * 1024 / 10_000_000_000
+    }
+}
+
 enum ServerVersion {
     static func parse(_ raw: String?) -> (Int, Int, Int)? {
         guard var raw else { return nil }
@@ -57,7 +80,7 @@ enum ServerVersion {
     }
 }
 
-private struct Errors: Decodable {
+struct Errors: Decodable {
     let errors: [Issue]?
     struct Issue: Decodable {
         let extensions: Details?
@@ -125,36 +148,11 @@ struct DemoReader: OverviewReading {
         try Task.checkCancellation()
         if let raw = overrides[operation] { return try decode(raw) }
         let request = SampleRequest(profile: profile, operation: operation)
-        let deadline = ContinuousClock.now.advanced(by: timeout)
-        // One reply wins. A late producer can finish its current fixture but cannot publish
-        // or trigger another operation. Do not join an uncooperative producer on timeout.
-        let (stream, replies) = AsyncThrowingStream<Data, Error>.makeStream(bufferingPolicy: .bufferingOldest(1))
-        let transfer = Task {
-            do {
-                try Task.checkCancellation()
-                let data = try await send(request)
-                try Task.checkCancellation()
-                guard ContinuousClock.now < deadline else { throw ReadFailure.unavailable }
-                replies.yield(data)
-                replies.finish()
-            } catch is CancellationError {
-                replies.finish(throwing: CancellationError())
-            } catch {
-                replies.finish(throwing: ReadFailure.unavailable)
-            }
+        let raw = try await withReadDeadline(timeout) {
+            do { return try await send(request) }
+            catch is CancellationError { throw CancellationError() }
+            catch { throw ReadFailure.unavailable }
         }
-        let timer = Task {
-            try await Task.sleep(until: deadline, clock: .continuous)
-            replies.finish(throwing: ReadFailure.unavailable)
-        }
-        defer {
-            transfer.cancel()
-            timer.cancel()
-            replies.finish()
-        }
-        var result = stream.makeAsyncIterator()
-        guard let raw = try await result.next() else { throw CancellationError() }
-        try Task.checkCancellation()
         return try decode(raw)
     }
 
@@ -197,19 +195,25 @@ struct DemoReader: OverviewReading {
             serviceFailure = failure
         }
         let supplement = try await supplement(for: permissions)
+        let forecasts: [StorageForecast]
+        do {
+            forecasts = try await storageForecasts(account: permissions, storage: storage.array)
+        } catch is ReadFailure { forecasts = [] }
         try Task.checkCancellation()
         return try Overview(account: permissions, info: identity.info, system: system.metrics, storage: storage.array,
                             cpuCelsius: temperature, extras: extras, serviceFailure: serviceFailure,
-                            supplement: supplement)
+                            supplement: supplement, forecasts: forecasts,
+                            now: Date(timeIntervalSince1970: Double(Self.referenceTime)))
     }
 }
 
 struct Identity: Decodable {
     let info: Info
     struct Info: Decodable, Equatable {
+        let id: String?
         let os: OS
         let versions: Versions
-        struct OS: Decodable, Equatable { let hostname: String }
+        struct OS: Decodable, Equatable { let hostname: String; var uptime: String? = nil }
         struct Versions: Decodable, Equatable {
             let core: Core
             struct Core: Decodable, Equatable { let unraid: String; let api: String? }
@@ -265,46 +269,58 @@ struct Sensors: Decodable {
         struct Temperature: Decodable {
             let sensors: [Sensor]
             struct Sensor: Decodable {
+                let id, name: String?
                 let type: String
                 let current: Reading
-                struct Reading: Decodable { let value: Double; let unit: String }
+                struct Reading: Decodable { let value: Double; let unit: String; let status: String? }
             }
         }
     }
 
-    var cpuCelsius: Double? {
-        metrics.temperature?.sensors.compactMap { sensor -> Double? in
-            guard ["CPU_PACKAGE", "CPU_CORE"].contains(sensor.type) else { return nil }
-            let t = sensor.current.value
-            let c: Double
-            switch sensor.current.unit {
-            case "CELSIUS": c = t
-            case "FAHRENHEIT": c = (t - 32) / 1.8
-            case "KELVIN": c = t - 273.15
-            case "RANKINE": c = t / 1.8 - 273.15
-            default: return nil
-            }
-            return c > 0 && c < 120 ? c : nil
-        }.max()
+    var cpuCelsius: Double? { summary.first(where: { $0.kind == .cpu })?.celsius }
+}
+
+/// Used only for display measurements. A corrupt scalar is unavailable,
+/// while identity, grants, device identifiers and state remain mandatory.
+@propertyWrapper
+struct DisplayReading<Value: Decodable>: Decodable {
+    let wrappedValue: Value?
+    init(wrappedValue: Value?) { self.wrappedValue = wrappedValue }
+    init(from decoder: Decoder) { wrappedValue = try? Value(from: decoder) }
+}
+
+extension DisplayReading: Sendable where Value: Sendable {}
+
+extension KeyedDecodingContainer {
+    func decode<T>(_ type: DisplayReading<T>.Type, forKey key: Key) throws -> DisplayReading<T> {
+        try decodeIfPresent(type, forKey: key) ?? DisplayReading(wrappedValue: nil)
     }
 }
 
 struct ArrayReply: Decodable {
     let array: Storage
     struct Storage: Decodable {
+        var id: String? = nil
         let state: String
-        let capacity: Capacity
+        @DisplayReading var capacity: Capacity?
         let disks, caches, parities: [Drive]
         let parityCheckStatus: Parity
-        struct Parity: Decodable { let status: String; let errors: Int? }
         struct Capacity: Decodable {
-            let kilobytes: Sizes
-            struct Sizes: Decodable { let total, used, free: ByteCount }
+            @DisplayReading var kilobytes: Sizes?
+            struct Sizes: Decodable {
+                @DisplayReading var total: CapacityKiB?
+                @DisplayReading var used: CapacityKiB?
+                @DisplayReading var free: CapacityKiB?
+            }
         }
         struct Drive: Decodable {
             let id: String
-            let name, status, color: String?
-            let size, fsSize, fsUsed, fsFree, numErrors: ByteCount?
+            let name, status, color, device, fsType: String?
+            @DisplayReading var size: ByteCount?
+            @DisplayReading var fsSize: ByteCount?
+            @DisplayReading var fsUsed: ByteCount?
+            @DisplayReading var fsFree: ByteCount?
+            let numErrors: ByteCount?
             let temp: Int?
             let isSpinning: Bool?
             let warnTemperatureCelsius, criticalTemperatureCelsius: Int?
@@ -317,6 +333,13 @@ struct ServicesReply: Decodable {
     let vms: VMs?
     let info: Info
     let upsDevices: [PowerReport]
+    init(docker: Docker?, vms: VMs?, info: Info?, upsDevices: [PowerReport]?) {
+        self.docker = docker
+        self.vms = vms
+        self.info = info ?? Info(networkInterfaces: [])
+        self.upsDevices = upsDevices ?? []
+    }
+
     private enum Keys: CodingKey { case docker, vms, info, upsDevices }
 
     init(from decoder: Decoder) throws {
@@ -331,6 +354,13 @@ struct ServicesReply: Decodable {
         struct Container: Decodable {
             let id, state: String
             let names: [String]
+            var displayName: String {
+                let text = names.first?.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return text.isEmpty ? id : text
+            }
+            let status, iconUrl, webUiUrl: String?
+            let autoStart: Bool?
             let isUpdateAvailable: Bool?
             let image: String?
             let ports: [Port]?
@@ -339,17 +369,57 @@ struct ServicesReply: Decodable {
                 let type: String?
                 var display: String? {
                     guard let port = publicPort, (1...65535).contains(port) else { return nil }
-                    return "\(port) → \(privatePort ?? port)/" + (type ?? "?").lowercased()
+                    let target = privatePort.flatMap { (1...65535).contains($0) ? String($0) : nil }
+                    return "\(port) → \(target ?? "?")/" + (type ?? "?").lowercased()
                 }
             }
         }
     }
     struct VMs: Decodable {
         let domains: [VM]?
-        struct VM: Decodable { let id, name, state: String }
+        struct VM: Decodable { let id, state: String; let name: String? }
     }
     struct Info: Decodable {
         let networkInterfaces: [Interface]
         struct Interface: Decodable { let name: String; let speed: Int? }
     }
+}
+
+func withReadDeadline<Output: Sendable>(
+    _ timeout: Duration, operation: @escaping @Sendable () async throws -> Output
+) async throws -> Output {
+    try Task.checkCancellation()
+    let deadline = ContinuousClock.now.advanced(by: timeout)
+    // One reply wins. A late producer can finish its current fixture but cannot publish
+    // or trigger another operation. Do not join an uncooperative producer on timeout.
+    let (stream, replies) = AsyncThrowingStream<Output, Error>.makeStream(bufferingPolicy: .bufferingOldest(1))
+    let transfer = Task {
+        do {
+            try Task.checkCancellation()
+            let data = try await operation()
+            try Task.checkCancellation()
+            guard ContinuousClock.now < deadline else { throw ReadFailure.unavailable }
+            replies.yield(data)
+            replies.finish()
+        } catch is CancellationError {
+            replies.finish(throwing: CancellationError())
+        } catch let reason as ReadFailure {
+            replies.finish(throwing: reason)
+        } catch {
+            replies.finish(throwing: ReadFailure.unavailable)
+        }
+    }
+    let timer = Task {
+        try await Task.sleep(until: deadline, clock: .continuous)
+        replies.finish(throwing: ReadFailure.unavailable)
+    }
+    defer {
+        transfer.cancel()
+        timer.cancel()
+        replies.finish()
+    }
+    var result = stream.makeAsyncIterator()
+    guard let raw = try await result.next() else { throw CancellationError() }
+    try Task.checkCancellation()
+    return raw
 }

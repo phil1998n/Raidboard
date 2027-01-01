@@ -61,8 +61,8 @@ final class PluginHistoryTests: XCTestCase {
         let history = try XCTUnwrap(report.history)
         XCTAssertEqual(history.series["temp:disk3"]?.count, 448)
         XCTAssertTrue(history.series["temp:disk3"]?.contains(nil) == true)
-        XCTAssertNil(history.daysUntilFull(now: report.now))
-        XCTAssertEqual(report.pools.first?.used, 640_000_000_000)
+        XCTAssertEqual(try XCTUnwrap(history.daysUntilFull(now: report.now)), 77, accuracy: 1)
+        XCTAssertEqual(report.pools.first?.used, 1_640_000_000_000)
     }
 
     func testStalePluginOrNewSchemaCannotDisplayHardware() throws {

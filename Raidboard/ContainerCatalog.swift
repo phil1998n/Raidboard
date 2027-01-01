@@ -4,6 +4,28 @@
 
 import Foundation
 
+struct ContainerOrder {
+    private(set) var ids: [String] = []
+
+    private var measured = false
+
+    mutating func record(_ rows: [Overview.Service], readings: [String: Double]) {
+        let complete = !readings.isEmpty && rows.allSatisfy { !$0.running || readings[$0.id] != nil }
+        guard measured != complete || Set(ids) != Set(rows.map(\.id)) else { return }
+        measured = complete
+        // Input is already alphabetical. Stable sorting preserves ties and
+        // freezing the result avoids moving controls as samples arrive.
+        ids = complete ? rows.sorted {
+            (readings[$0.id] ?? -1) > (readings[$1.id] ?? -1)
+        }.map(\.id) : rows.map(\.id)
+    }
+
+    func apply(_ rows: [Overview.Service]) -> [Overview.Service] {
+        let rank = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+        return rows.sorted { (rank[$0.id] ?? ids.count) < (rank[$1.id] ?? ids.count) }
+    }
+}
+
 struct ContainerCatalog {
     enum Filter: CaseIterable, Identifiable {
         case all, running, stopped, updates

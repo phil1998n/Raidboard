@@ -12,7 +12,7 @@ final class OverviewTests: XCTestCase {
         XCTAssertEqual(value.name, "Demo-Tower")
         XCTAssertEqual(value.capacity, 60_000_000_000_000)
         XCTAssertEqual(value.used, 37_000_000_000_000)
-        XCTAssertEqual(value.capacity - value.used, 23_000_000_000_000)
+        XCTAssertEqual(value.free, 23_000_000_000_000)
         XCTAssertEqual(value.warnings.map(\.name), ["disk3"])
         XCTAssertEqual(value.warnings.first?.errors, 3)
         XCTAssertEqual(value.disks.filter(\.sleeping).map(\.name), ["disk2", "disk5"])
@@ -100,12 +100,21 @@ final class OverviewTests: XCTestCase {
     }
 
     func testBadDataFailsClosed() async throws {
-        for reader in try [altered("id", "disk:disk2"), altered("fsSize", -1),
-                           altered("fsSize", 1), altered("fsUsed", "9223372036854775807")] {
+        for reader in try [altered("id", "disk:disk2"), altered("id", " ")] {
             do {
                 _ = try await reader.read()
                 XCTFail("Accepted invalid disk")
             } catch { XCTAssertEqual(error as? ReadFailure, .invalid) }
+        }
+    }
+
+    func testImpossibleDiskMeasurementLeavesIdentityAndOtherCountersIntact() async throws {
+        for reader in try [altered("fsSize", -1), altered("fsSize", 1), altered("fsUsed", "9223372036854775807")] {
+            let overview = try await reader.read()
+            let disk = try XCTUnwrap(overview.disks.first)
+            XCTAssertEqual(disk.id, "disk:disk1")
+            XCTAssertNil(disk.used)
+            XCTAssertNil(disk.fill)
         }
     }
 

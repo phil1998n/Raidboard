@@ -18,12 +18,11 @@ final class IsolationTests: XCTestCase {
         }
     }
 
-    func testImpossibleDiskSumIsRejected() async throws {
+    func testDiskCountersAreIndependentWhenBothFit() async throws {
         let invalid = try reader(.array, replacing: #""fsFree": 2929687500"#, with: #""fsFree": 4000000000"#)
-        do {
-            _ = try await invalid.read()
-            XCTFail("Accepted conflicting free and used sizes")
-        } catch { XCTAssertEqual(error as? ReadFailure, .invalid) }
+        let view = try await invalid.read()
+        XCTAssertEqual(view.disks.first?.free, 4_000_000_000 * 1024)
+        XCTAssertEqual(view.disks.first?.used, 8_789_062_500 * 1024)
     }
 
     func testOptionalFailuresDoNotDiscardCore() async throws {

@@ -1,34 +1,40 @@
-# Raidboard for iOS
+# Raidboard for iPhone
 
-Native SwiftUI adaptation of [Raidboard for Android](https://github.com/phil1998n/Raidboard) by Philipp Niebler. This development snapshot runs on iOS 18 or later. It is an offline demo in English, German and Spanish. It needs no account, server address or key.
+Native iPhone app for Unraid® servers: storage, containers, VMs, files, terminal and notifications.
+Free, open source, no account, no ads, no tracking. English, German and Spanish.
 
-## Run the demo
+[Privacy policy](PRIVACY.md) · [Questions and bug reports](https://github.com/phil1998n/Raidboard/issues) · [Raidboard project](https://github.com/phil1998n/Raidboard)
 
-Open `Raidboard.xcodeproj`, select the **Raidboard** scheme and an iPhone simulator, then run the app. Choose **Open demo**. The gear on Overview opens Settings. Scroll to About to check the version.
+## What it does
 
-- **Storage** shows array usage, selectable drives, pools, parity history and shares. Choose the second column to inspect a sleeping drive.
-- **Containers** supports name search, status and update filters, pinned items, sizes and logs. The update flow is a local simulation. It never installs software.
-- **VMs** and **Manage** show sample services and the actions available to each demo profile. Switch to Demo-Studio to check restricted access.
+- **Storage:** array, pools, shares and every disk. Start and stop the array, check parity
+- **Containers and VMs:** start, stop, restart, pause and update, full searchable logs, console
+- **Files and terminal** over SSH, if you like without a password, protected by Face ID or Touch ID
+- **Server:** CPU, memory, temperature, network and UPS, restart, shutdown, Wake-on-LAN, and Unraid's own web interface
+- **Optional [Raidboard plugin](https://github.com/phil1998n/Raidboard_plugin):** history, forecast and planned actions
+- **Safety:** confirmations, view-only mode, app lock
 
-The samples are synthetic. Real connections, server actions and notification delivery are outside this snapshot.
+Requires iOS 18 and Unraid 7.2 or newer. **Open demo** on the first screen shows the app with made-up data, without a server.
 
-## Verify the build
+## Build
 
-This snapshot contains the app, Xcode project, tests and scripts from local source commit `f27e961da69c5eb79275878b77ade6e192f57aa0`. It has its own Git history. Version **0.1.0 (4)** was checked using Xcode 27.3 and an iPhone 12 mini simulator on iOS 27.3. The simulator tests do not require a signing identity.
+Open `Raidboard.xcodeproj` in Xcode 27.3, select the **Raidboard** scheme and an iPhone simulator, then run.
+For a device, set your own team and bundle identifier.
 
-Use **Product → Test** in Xcode. For serial command-line checks, first create a dedicated iPhone 12 mini simulator named **Raidboard Mini** with the iOS 27.3 runtime installed. Close the Simulator window and stop other simulators before starting the script.
+`Raidboard.xcodeproj/Vendor/RaidSSH.xcframework` contains libssh2 1.11.1 and libcrypto from OpenSSL 3.5.10.
+[Scripts/build-ssh.sh](Scripts/build-ssh.sh) builds it from the original sources.
 
-```sh
-Scripts/regression.sh mini
-python3 -B -m unittest discover -s Scripts -p test_inventory.py
-```
+Tests use a simulated server and never contact a real one. This branch is a snapshot with its own history and holds the source
+of the published app version.
 
-The script verifies the XCTest inventory and writes the local results under `.local/`. No profiles, signing certificates, application builds or device logs are distributed here.
+## Deutsch
 
-## Attribution
+Native iPhone-App für Unraid®-Server. Kostenlos, quelloffen, ohne Konto, Werbung und Tracking.
+[Datenschutzerklärung](PRIVACY.md#datenschutzerklärung-für-raidboard-auf-dem-iphone) · [Fragen und Fehler melden](https://github.com/phil1998n/Raidboard/issues)
 
-Copyright © 2026 Philipp Niebler. See [GPL-3.0-only](LICENSE) and [additional terms](ADDITIONAL-TERMS.md). This branch contains a modified implementation for iOS. The project name and icon are subject to the additional terms.
+## License
 
-The tower and welcome illustrations are Raidboard project artwork. The three WebP illustrations match Android 1.3 at `8d50cbc`. The seven program logos are monochrome vector paths from the Android project's [Simple Icons](https://simpleicons.org) assets. They identify the sample programs. The logos and names are trademarks of their respective owners. Other controls use SF Symbols supplied by iOS.
+Copyright © 2026 Philipp Niebler. [GPL-3.0-only](LICENSE) with [additional terms](ADDITIONAL-TERMS.md): keep the credits, and give modified
+versions their own name and icon. Font, icons and libraries keep their own licenses, listed in the app under Credits.
 
-Unraid® is a registered trademark of Lime Technology, Inc. Raidboard is an independent project.
+Unraid® is a registered trademark of Lime Technology, Inc. Raidboard is an independent project, not made or endorsed by Lime Technology, Inc.

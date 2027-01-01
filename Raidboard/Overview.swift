@@ -5,27 +5,68 @@
 import Foundation
 import Observation
 
+/// Unraid rounds the two counters independently, including per-drive
+/// rounding. Neither their sum nor their difference is a measured value.
+enum StorageReading {
+    static func positive(_ value: Int64?) -> Int64? {
+        guard let value, value > 0 else { return nil }
+        return value
+    }
+
+    static func valid(_ value: Int64?, for capacity: Int64?) -> Int64? {
+        guard let capacity = positive(capacity), let value, (0...capacity).contains(value) else { return nil }
+        return value
+    }
+}
+
 struct Overview: Equatable, Sendable {
     let name, unraid: String
     let api: String?
     let sampleUptimeDays: Int?
+    let bootedAt: Date?
+    let thermals: [ThermalReading]
     let cpu: Double?
     let memoryTotal, memoryAvailable: Int64?
     let cpuCelsius: Double?
     let canReadNetwork: Bool
     let linkMbps: Int?
+    private(set) var interfaces: ReadSection<InterfaceReading>?
+
+    mutating func clearRates() {
+        guard case .loaded(var rows) = interfaces, rows.contains(where: { $0.rates != nil }) else { return }
+        for index in rows.indices { rows[index].rates = nil }
+        interfaces = .loaded(rows)
+    }
+
     let power: PowerReport?
+    let hasUniquePowerName: Bool
     var battery: Int? { power?.charge }
-    let capacity, used, free: Int64
-    let state, parityStatus: String
-    let parityErrors: Int?
+    let capacity, used, free: Int64?
+    let state: String
+    let parity: ParityCheck
+    let arrayTarget: ArrayTarget
+    var parityStatus: String { parity.status }
+    var parityErrors: Int? { parity.errors }
     let disks, pools, parities: [Disk]
+    let forecasts: [StorageForecast]
     let shares: ReadSection<Share>
     let unread, archived: ReadSection<Notice>
     let containers, machines: [Service]
     let serviceFailure: ReadFailure?
     let canReadContainers, canReadVMs, canReadLogs: Bool
+    let controlAreas: Set<ServerArea>
     let dockerAvailable, vmsAvailable: Bool
+    var visibleResources: Set<String> {
+        var result: Set<String> = ["INFO", "ARRAY"]
+        if canReadContainers { result.insert("DOCKER") }
+        if canReadVMs { result.insert("VMS") }
+        if canReadNetwork { result.insert("NETWORK") }
+        if power != nil { result.insert("UPS") }
+        if shares.items != nil { result.insert("SHARE") }
+        if unread.items != nil || archived.items != nil { result.insert("NOTIFICATIONS") }
+        return result
+    }
+
     var warnings: [Disk] {
         (disks + pools + parities).filter(\.warning).sorted { $0.urgency > $1.urgency }
     }
@@ -38,8 +79,7 @@ struct Overview: Equatable, Sendable {
     fileprivate func sameStorage(as next: Overview) -> Bool {
         name == next.name && state == next.state && capacity == next.capacity &&
         used == next.used && free == next.free && disks == next.disks && pools == next.pools &&
-        parities == next.parities && parityStatus == next.parityStatus &&
-        parityErrors == next.parityErrors && shares == next.shares
+        parities == next.parities && parity == next.parity && shares == next.shares && forecasts == next.forecasts
     }
 
     struct Disk: Equatable, Identifiable, Sendable {
@@ -72,12 +112,9 @@ struct Overview: Equatable, Sendable {
             let displayName = raw.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             name = displayName.isEmpty ? id : displayName
             let mounted = (raw.fsSize?.value ?? 0) > 0
-            capacity = try (mounted ? raw.fsSize : raw.size)?.fromKiB()
-            used = mounted ? try raw.fsUsed?.fromKiB() : nil
-            free = mounted ? try raw.fsFree?.fromKiB() : nil
-            if let capacity {
-                guard (used ?? 0) <= capacity, (free ?? 0) <= capacity - (used ?? 0) else { throw ReadFailure.invalid }
-            }
+            capacity = StorageReading.positive(try? (mounted ? raw.fsSize : raw.size)?.fromKiB())
+            used = mounted ? StorageReading.valid(try? raw.fsUsed?.fromKiB(), for: capacity) : nil
+            free = mounted ? StorageReading.valid(try? raw.fsFree?.fromKiB(), for: capacity) : nil
             errors = raw.numErrors?.value
             sleeping = raw.isSpinning == false
             celsius = sleeping ? nil : raw.temp.flatMap { $0 > 0 ? $0 : nil }
@@ -110,12 +147,23 @@ struct Overview: Equatable, Sendable {
         var update: Bool
         var image: String? = nil
         var ports: [String] = []
+        var status: String?
+        var autoStart: Bool?
+        var webUI: URL?
         var running: Bool { state == .running }
     }
 
     init(account: Account, info: Identity.Info, system: SystemReply.Metrics, storage: ArrayReply.Storage,
          cpuCelsius: Double?, extras: ServicesReply?, serviceFailure: ReadFailure?,
-         supplement: Supplement) throws {
+         supplement: Supplement, interfaces: ReadSection<InterfaceReading>? = nil,
+         forecasts: [StorageForecast] = [], now: Date = Date(), arrayFresh: Bool = true, trace: ReadingTrace? = nil,
+         bootedAt: Date? = nil, thermals: [ThermalReading] = []) throws {
+        var areas = account.controlAreas
+        if supplement.unread == .unavailable(.denied) || supplement.archived == .unavailable(.denied) {
+            areas.remove(.notifications)
+        }
+        controlAreas = areas
+        self.forecasts = account.canRead("LOGS") ? forecasts : []
         shares = supplement.shares
         unread = supplement.unread
         archived = supplement.archived
@@ -124,25 +172,26 @@ struct Overview: Equatable, Sendable {
         api = info.versions.core.api
         sampleUptimeDays = system.sampleUptimeDays.flatMap { $0 > 0 ? $0 : nil }
         cpu = system.cpu?.percentTotal
-        if let cpu, !(0...100).contains(cpu) { throw ReadFailure.invalid }
+        if let cpu, !(0...100).contains(cpu) { trace?.mark(.cpu); throw ReadFailure.invalid }
         if let memory = system.memory {
             guard memory.total.value > 0, memory.available.value <= memory.total.value,
-                  (0...100).contains(memory.percentTotal) else { throw ReadFailure.invalid }
+                  (0...100).contains(memory.percentTotal) else { trace?.mark(.memory); throw ReadFailure.invalid }
         }
         memoryTotal = system.memory?.total.value
         memoryAvailable = system.memory?.available.value
         self.cpuCelsius = cpuCelsius
+        self.bootedAt = bootedAt.flatMap { $0 <= now ? $0 : nil }
+        self.thermals = thermals
         state = storage.state
-        parityStatus = storage.parityCheckStatus.status
-        parityErrors = storage.parityCheckStatus.errors
-        let sizes = storage.capacity.kilobytes
-        capacity = try sizes.total.fromKiB()
-        used = try sizes.used.fromKiB()
-        free = try sizes.free.fromKiB()
-        guard used <= capacity, free <= capacity - used, (parityErrors ?? 0) >= 0,
-              state != "STARTED" || capacity > 0 else { throw ReadFailure.invalid }
+        arrayTarget = ArrayTarget(storage)
+        parity = ParityCheck(storage.parityCheckStatus, state: state, fresh: arrayFresh, now: now)
+        let sizes = storage.capacity?.kilobytes
+        capacity = StorageReading.positive(sizes?.total?.bytes)
+        used = StorageReading.valid(sizes?.used?.bytes, for: capacity)
+        free = StorageReading.valid(sizes?.free?.bytes, for: capacity)
+        guard (parity.errors ?? 0) >= 0 else { trace?.mark(.parity); throw ReadFailure.invalid }
         func map(_ drives: [ArrayReply.Storage.Drive]) throws -> [Disk] {
-            guard drives.count <= 256 else { throw ReadFailure.invalid }
+            guard drives.count <= 256 else { trace?.mark(.devices); throw ReadFailure.invalid }
             return try drives.filter { $0.status != "DISK_NP" }.map(Disk.init)
         }
         disks = try map(storage.disks)
@@ -157,34 +206,20 @@ struct Overview: Equatable, Sendable {
         dockerAvailable = docker.map { Self.validIDs($0.map(\.id)) } ?? false
         vmsAvailable = domains.map { Self.validIDs($0.map(\.id)) } ?? false
         canReadNetwork = account.canRead("NETWORK")
-        linkMbps = canReadNetwork ? extras?.info.networkInterfaces.first { $0.name == "eth0" }?.speed.flatMap { $0 > 0 ? $0 : nil } : nil
-        power = account.canRead("UPS") ? extras?.upsDevices.first : nil
-        func serviceName(_ name: String?, fallback: String) -> String {
-            let text = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return text.isEmpty ? fallback : text
+        self.interfaces = canReadNetwork ? interfaces : .unavailable(.denied)
+        if let interfaces = self.interfaces {
+            linkMbps = interfaces.items?.first { $0.up == true && $0.speed != nil }?.speed
+        } else {
+            linkMbps = extras?.info.networkInterfaces.first { $0.name == "eth0" }?.speed.flatMap { $0 > 0 ? $0 : nil }
         }
-        containers = (dockerAvailable ? docker ?? [] : []).map {
-            let state: Service.State = switch $0.state {
-            case "RUNNING": .running
-            case "PAUSED": .paused
-            case "EXITED": .stopped
-            default: .unknown
-            }
-            return Service(id: $0.id, name: serviceName($0.names.first?.trimmingCharacters(in: CharacterSet(charactersIn: "/")), fallback: $0.id),
-                           state: state, update: $0.isUpdateAvailable == true, image: $0.image,
-                           ports: Set($0.ports?.compactMap(\.display) ?? []).sorted())
-        }
-        machines = (vmsAvailable ? domains ?? [] : []).map {
-            let state: Service.State = switch $0.state {
-            case "RUNNING", "IDLE", "SHUTDOWN": .running
-            case "PMSUSPENDED", "PAUSED": .paused
-            case "SHUTOFF": .stopped
-            case "CRASHED": .crashed
-            default: .unknown
-            }
-            return Service(id: $0.id, name: serviceName($0.name, fallback: $0.id), state: state, update: false)
-        }
-        guard Self.validIDs((disks + pools + parities).map(\.id)) else { throw ReadFailure.invalid }
+        let devices = account.canRead("UPS") ? extras?.upsDevices ?? [] : []
+        power = devices.first
+        if let name = devices.first?.name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            hasUniquePowerName = devices.filter { $0.name == name }.count == 1
+        } else { hasUniquePowerName = false }
+        containers = (dockerAvailable ? docker ?? [] : []).map(\.service)
+        machines = (vmsAvailable ? domains ?? [] : []).map(\.service)
+        guard Self.validIDs((disks + pools + parities).map(\.id)) else { trace?.mark(.ids); throw ReadFailure.invalid }
     }
 }
 
@@ -193,7 +228,8 @@ protocol OverviewReading: Sendable {
 }
 
 enum ReadFailure: Error {
-    case unavailable, invalid, partial, denied, identity, unsupported
+    case resolution, tlsName, tlsDate, tlsPeriod, tlsUsage, tlsIssuer
+    case unavailable, invalid, partial, denied, identity, unsupported, tls, connectionLost, certificateChanged
 }
 @Observable @MainActor
 final class OverviewStore {
@@ -208,6 +244,34 @@ final class OverviewStore {
     private(set) var storageRevision = UUID()
     private(set) var containerRevision = UUID()
     private(set) var updates = ContainerUpdates()
+
+    private(set) var machineRevision = UUID()
+    private(set) var machineDemo = MachineDemo()
+
+    var machineScope: MachineDemo.Scope? {
+        guard canAccess, let demo = reader as? DemoReader, demo.profile == .tower,
+              case .ready(let value) = phase, value.name == demo.profile.name,
+              value.canReadVMs, value.vmsAvailable, value.serviceFailure == nil else { return nil }
+        return .init(session: sessionID, revision: machineRevision, generation: machineDemo.generation,
+                     machines: value.machines.map(machineDemo.display))
+    }
+
+    func beginMachine(_ command: MachineDemo.Command, on target: Overview.Service, from scope: MachineDemo.Scope) {
+        guard scope == machineScope else { return }
+        machineDemo.begin(command, on: target, from: scope)
+    }
+
+    func cancelMachine(_ request: MachineDemo.Request) { machineDemo.cancel(request) }
+
+    func confirmMachine(_ request: MachineDemo.Request) {
+        guard request.scope == machineScope else { return }
+        machineDemo.confirm(request)
+    }
+
+    func resetMachines(from scope: MachineDemo.Scope) {
+        guard scope == machineScope, machineDemo.pending == nil else { return }
+        machineDemo = MachineDemo()
+    }
 
     var containerScope: ContainerUpdates.Scope? {
         guard canAccess, let demo = reader as? DemoReader, demo.profile == .tower,
@@ -267,6 +331,7 @@ final class OverviewStore {
 
     private func discardReadings() {
         updates = ContainerUpdates()
+        machineDemo = MachineDemo()
         invalidateRead()
         phase = .loading
         lastConfirmed = nil
@@ -315,6 +380,7 @@ final class OverviewStore {
         guard !closed, !suspended else { return }
         suspended = true
         updates = ContainerUpdates()
+        machineDemo = MachineDemo()
         demoLock.interrupt()
         invalidateRead()
     }
@@ -380,12 +446,22 @@ final class OverviewStore {
                 containerRevision = current
                 updates = ContainerUpdates()
             }
+            let sameMachines = if case .ready(let previous) = phase {
+                previous.name == overview.name && previous.machines == overview.machines &&
+                previous.canReadVMs == overview.canReadVMs && previous.vmsAvailable == overview.vmsAvailable &&
+                previous.serviceFailure == overview.serviceFailure
+            } else { false }
+            if !sameMachines {
+                machineRevision = current
+                machineDemo = MachineDemo()
+            }
             displayedRequest = current
             lastConfirmed = Date()
             phase = .ready(overview)
         } catch {
             guard current == request, !Task.isCancelled else { return }
             updates = ContainerUpdates()
+            machineDemo = MachineDemo()
             phase = .failed(error as? ReadFailure ?? .unavailable)
         }
     }
@@ -433,9 +509,10 @@ final class OverviewStore {
     }
 
     var canPractice: Bool {
-        guard canAccess, case .ready(let value) = phase,
-              value.name == DemoProfile.tower.name else { return false }
-        return value.dockerAvailable && value.vmsAvailable
+        guard machineScope != nil, containerScope != nil, case .ready(let value) = phase else { return false }
+        // Practice starts from fixed samples, independent of both local simulations.
+        return value.containers.contains { $0.id == "docker:immich" && $0.name == Practice.Target.container.name && $0.running } &&
+            value.machines.contains { $0.id == "vm:1" && $0.name == Practice.Target.vm.name && $0.state == .stopped }
     }
 
     var canSimulateWarning: Bool {
@@ -456,6 +533,7 @@ final class OverviewStore {
         guard canAccess else { return }
         invalidateRead()
         updates = ContainerUpdates()
+        machineDemo = MachineDemo()
         phase = .failed(.unavailable)
     }
 }

@@ -1,0 +1,2 @@
+"NSLocalNetworkUsageDescription" = "Raidboard findet Unraid-Server im Heimnetz und aktualisiert automatisch die Daten des ausgewählten Servers.";
+"NSFaceIDUsageDescription" = "Raidboard schützt die App-Sperre und den Zugriff auf die Unraid-Verwaltung mit Face ID.";

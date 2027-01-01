@@ -22,35 +22,23 @@ struct SectionRows<Row: Identifiable & Equatable & Sendable, Content: View>: Vie
 }
 
 struct ShareList: View {
+    let origin: DashboardOrigin
     let shares: ReadSection<Share>
 
     var body: some View {
-        Section("Shares") { ShareRows(shares: shares, inCard: false) }
+        Section("Shares") { ShareRows(origin: origin, shares: shares, inCard: false) }
     }
 }
 
 struct ShareRows: View {
+    let origin: DashboardOrigin
     let shares: ReadSection<Share>
     let inCard: Bool
 
     var body: some View {
         SectionRows(section: shares) { share in
-            NavigationLink {
-                List {
-                    Section("Demo · Read only") {
-                        LabeledContent("Used space", value: share.used.map(bytes) ?? String(localized: "Unavailable"))
-                            .accessibilityIdentifier("usedShare")
-                        LabeledContent("Free space", value: share.free.map(bytes) ?? String(localized: "Unavailable"))
-                        if let cache = share.cache {
-                            LabeledContent("Uses cache") {
-                                if cache { Text("Yes") } else { Text("No") }
-                            }
-                        }
-                    }
-                    if share.id == "s3", share.rawName == "media" {
-                        SampleFilesButton()
-                    }
-                }.navigationTitle(share.name)
+            ReadLink(origin: origin, page: .share(share.id)) {
+                ShareDetail(origin: origin, share: share)
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "folder")
@@ -73,11 +61,14 @@ struct ShareRows: View {
 }
 
 struct AlertList: View {
+    let origin: DashboardOrigin
     let value: Overview
-    @State private var archive = false
+    var selection: Binding<Bool>? = nil
+    @State private var localArchive = false
 
     var body: some View {
-        Picker("Alerts", selection: $archive) {
+        let archive = selection ?? $localArchive
+        Picker("Alerts", selection: archive) {
             Text("Unread").tag(false)
             Text("Archive").tag(true)
         }
@@ -86,15 +77,9 @@ struct AlertList: View {
         .listRowInsets(EdgeInsets())
 
         Section {
-            SectionRows(section: archive ? value.archived : value.unread) { item in
-                NavigationLink {
-                    List {
-                        Section("Demo · Read only") {
-                            Text(verbatim: item.subject).font(.headline)
-                            Text(verbatim: item.description).accessibilityIdentifier("noticeBody")
-                            if let date = item.date { Text(date, format: .dateTime.day().month().year().hour().minute()) }
-                        }
-                    }.navigationTitle(item.title)
+            SectionRows(section: archive.wrappedValue ? value.archived : value.unread) { item in
+                ReadLink(origin: origin, page: .notice(item.id, archived: archive.wrappedValue)) {
+                    NoticeDetail(origin: origin, item: item)
                 } label: {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
@@ -108,5 +93,43 @@ struct AlertList: View {
                 }.accessibilityIdentifier("notice-" + item.id)
             }
         }
+    }
+}
+
+struct ShareDetail: View {
+    let origin: DashboardOrigin
+    let share: Share
+
+    var body: some View {
+        List {
+            Section(origin.sectionTitle) {
+                LabeledContent("Used space", value: share.used.map(bytes) ?? String(localized: "Unavailable"))
+                    .accessibilityIdentifier("usedShare")
+                LabeledContent("Free space", value: share.free.map(bytes) ?? String(localized: "Unavailable"))
+                if let cache = share.cache {
+                    LabeledContent("Uses cache") {
+                        if cache { Text("Yes") } else { Text("No") }
+                    }
+                }
+            }
+            if origin == .demo(.tower), share.id == "s3", share.rawName == "media" {
+                SampleFilesButton()
+            }
+        }.navigationTitle(share.name)
+    }
+}
+
+struct NoticeDetail: View {
+    let origin: DashboardOrigin
+    let item: Notice
+
+    var body: some View {
+        List {
+            Section(origin.sectionTitle) {
+                Text(verbatim: item.subject).font(.headline)
+                Text(verbatim: item.description).accessibilityIdentifier("noticeBody")
+                if let date = item.date { Text(date, format: .dateTime.day().month().year().hour().minute()) }
+            }
+        }.navigationTitle(item.title)
     }
 }

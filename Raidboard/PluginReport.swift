@@ -6,6 +6,7 @@ import Foundation
 
 struct PluginReport: Sendable {
     let now: Int64
+    let forecasts: [StorageForecast]
     let version: String
     let fans: [Fan]
     let gpus: [GPU]
@@ -16,8 +17,27 @@ struct PluginReport: Sendable {
     var history: PluginHistory? { histories[.weeks] }
 
     struct Fan: Decodable, Sendable { let name: String; let rpm: Int }
-    struct GPU: Decodable, Sendable { let name: String; let asleep: Bool; let load, power: Double? }
-    struct Pool: Decodable, Sendable { let name, state: String; let used, size: Int64? }
+    struct GPU: Decodable, Sendable {
+        let name: String
+        let asleep: Bool
+        let load, power: Double?
+        var memoryUsed, memoryTotal: Int64?
+        var temperature: Double?
+        var fanPercent: Double?
+    }
+    struct Pool: Decodable, Sendable {
+        struct Scan: Decodable, Sendable {
+            let state: String
+            let percent: Double?
+            let errors: Int?
+            let time: Int64?
+        }
+        let name, state: String
+        let used, size: Int64?
+        var faulty: Int?
+        var errors: String?
+        var scan: Scan?
+    }
     struct Update: Decodable, Sendable { let name, installed: String; let available: String? }
 }
 
@@ -64,6 +84,32 @@ extension DemoReader {
     // All plugin measurements and the freshness check share a frozen demo clock.
     static let referenceTime: Int64 = 1798621200
 
+    private func checkedPlugin(_ status: StatusLine) throws -> (PluginFields, Set<PluginSnapshot.Feature>) {
+        let line = Data(status.logFile.content.utf8)
+        let state = PluginSnapshot.parse(line: line, now: Self.referenceTime)
+        guard case .current(let features) = state else {
+            if state == .needsUpdate { throw ReadFailure.unsupported }
+            if state == .stale { throw ReadFailure.unavailable }
+            throw ReadFailure.invalid
+        }
+        guard let fields = try? JSONDecoder().decode(PluginFields.self, from: line) else { throw ReadFailure.invalid }
+        return (fields, features)
+    }
+
+    func storageForecasts(account: Account, storage: ArrayReply.Storage) async throws -> [StorageForecast] {
+        guard account.canRead("LOGS"), storage.state == "STARTED" else { return [] }
+        let installed: PluginList = try await fetch(.plugins)
+        guard installed.installedUnraidPlugins.contains("raidboard.plg") else { return [] }
+        let (fields, features) = try await checkedPlugin(fetch(.pluginStatus))
+        guard features.contains(.history) else { return [] }
+        let line: StatusLine = try await fetch(.history)
+        try Task.checkCancellation()
+        guard let history = try? JSONDecoder().decode(PluginHistory.self, from: Data(line.logFile.content.utf8)) else {
+            return []
+        }
+        return history.forecasts(at: Self.referenceTime, storage: storage, pools: features.contains(.zfs) ? fields.pools : [])
+    }
+
     func plugin() throws -> PluginReport {
         _ = try verifiedIdentity()
         let account: Account = try response(.me)
@@ -72,16 +118,8 @@ extension DemoReader {
         let installed: PluginList = try response(.plugins)
         guard installed.installedUnraidPlugins.contains("raidboard.plg") else { throw ReadFailure.unavailable }
         let status: StatusLine = try response(.pluginStatus)
-        let state = try PluginSnapshot.parse(plugins: bytes(.plugins), status: bytes(.pluginStatus), now: Self.referenceTime)
-        guard case .current(let features) = state else {
-            if state == .needsUpdate { throw ReadFailure.unsupported }
-            if state == .stale { throw ReadFailure.unavailable }
-            throw ReadFailure.invalid
-        }
+        let (fields, features) = try checkedPlugin(status)
         let decoder = JSONDecoder()
-        guard let fields = try? decoder.decode(PluginFields.self, from: Data(status.logFile.content.utf8)) else {
-            throw ReadFailure.invalid
-        }
         var histories = [HistoryPeriod: PluginHistory]()
         if features.contains(.history) {
             for period in HistoryPeriod.allCases {
@@ -93,12 +131,18 @@ extension DemoReader {
             }
         }
         try Task.checkCancellation()
+        let pools = features.contains(.zfs) ? fields.pools : []
+        let forecasts: [StorageForecast]
+        if let history = histories[.weeks], let array: ArrayReply = try? response(.array) {
+            forecasts = history.forecasts(at: Self.referenceTime, storage: array.array, pools: pools)
+        } else { forecasts = [] }
+        try Task.checkCancellation()
         return PluginReport(
-            now: Self.referenceTime,
+            now: Self.referenceTime, forecasts: forecasts,
             version: fields.version,
             fans: features.contains(.fans) ? fields.fans.filter { $0.rpm >= 0 } : [],
             gpus: features.contains(.gpu) ? fields.gpu : [],
-            pools: features.contains(.zfs) ? fields.pools : [],
+            pools: pools,
             updates: features.contains(.updates) ? fields.updates.filter { $0.available != nil } : [],
             smart: features.contains(.smart) ? SavedSMART.parse(Data(status.logFile.content.utf8), now: fields.time) : [],
             histories: histories

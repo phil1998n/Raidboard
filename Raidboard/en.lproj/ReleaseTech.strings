@@ -1,0 +1,6 @@
+"power.uncertain" = "No confirmation. The command may have run. Close this page and check the server.";
+"power.blocked" = "Check access and connectivity. The array must be stable and the parity check complete.";
+"warning.new" = "New warning";
+"warning.test" = "Test notification from Raidboard";
+"warning.access" = "Turning on a server lets Raidboard access its API keys while this iPhone is locked after the first unlock. Background checks only read warnings and alerts. Turning it off restores the previous protection.";
+"warning.privacy" = "Only enabled servers’ API keys are accessible while this iPhone is locked after the first unlock. Raidboard requests notices from the first verified HTTPS address. It saves an internal profile identifier, check times, error status and up to 300 hashes of message IDs per server. iOS shows only the server name and “New warning”. Turning checks off clears these records and restricts key access to when the iPhone is unlocked. No push service is involved.";

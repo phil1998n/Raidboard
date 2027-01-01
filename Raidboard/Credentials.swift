@@ -5,10 +5,10 @@
 import Foundation
 import Security
 
-// Real server records will own a random ID independent of hostname and display name.
+// A record ID is independent of hostname and display name.
 // DemoProfile has no credential identifier and never instantiates a vault.
 struct SecretKey: Sendable {
-    enum Kind: String, Sendable { case api, ssh }
+    enum Kind: String, Sendable { case api, ssh, wake, identity }
     let profile: UUID
     let kind: Kind
 }
@@ -22,6 +22,32 @@ protocol CredentialStore: Sendable {
 }
 
 actor DeviceKeychain: CredentialStore {
+    let profileService: String
+
+    init(profileNamespace: UUID = UUID()) {
+        profileService = "io.github.phil1998n.raidboard.ios.local.profiles.v1." + profileNamespace.uuidString
+    }
+
+    // Only the explicit server entry uses this store. Simulator fixtures always
+    // have a separate service, even if a test did not specify its own namespace.
+    @MainActor static let serverStore: DeviceKeychain = {
+        #if DEBUG && targetEnvironment(simulator)
+        if SimulatorServer.enabled {
+            let raw = ProcessInfo.processInfo.environment["RBTestProfiles"] ?? ""
+            return DeviceKeychain(profileNamespace: UUID(uuidString: raw) ?? UUID())
+        }
+        #endif
+        let defaults = UserDefaults.standard
+        let name = "serverProfileNamespace"
+        if let stored = defaults.string(forKey: name), let id = UUID(uuidString: stored) {
+            return DeviceKeychain(profileNamespace: id)
+        }
+        let id = UUID()
+        defaults.set(id.uuidString, forKey: name)
+        return DeviceKeychain(profileNamespace: id)
+    }()
+
+
     private func attributes(_ key: SecretKey) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: "io.github.phil1998n.raidboard.ios.local." + key.kind.rawValue,
@@ -29,7 +55,7 @@ actor DeviceKeychain: CredentialStore {
          kSecAttrSynchronizable as String: false]
     }
 
-    private func check(_ status: OSStatus) throws {
+    func check(_ status: OSStatus) throws {
         switch status {
         case errSecSuccess: break
         case errSecInteractionNotAllowed, errSecAuthFailed: throw VaultError.locked

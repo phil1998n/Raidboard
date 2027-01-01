@@ -58,7 +58,13 @@ struct PluginHistory: Decodable, Equatable, Sendable {
 
     /// Median daily values and median pairwise slope follow Android's Forecast.kt.
     func daysUntilFull(now: Int64, key: String = "use:array") -> Double? {
-        guard valid(at: now), key.hasPrefix("use:"), let values = series[key] else { return nil }
+        guard valid(at: now), key.hasPrefix("use:") else { return nil }
+        return trend(now: now, name: String(key.dropFirst(4)))?.days
+    }
+
+    /// The caller validates the whole grid once, even when it contains many pools.
+    private func trend(now: Int64, name: String) -> StorageForecast? {
+        guard !name.isEmpty, let values = series["use:" + name] else { return nil }
         var groups: [Int64: [Double]] = [:]
         for (index, sample) in values.enumerated() {
             guard let sample else { continue }
@@ -84,6 +90,52 @@ struct PluginHistory: Decodable, Equatable, Sendable {
         guard daily * Double(oldest.age - latest.age) >= 1, slope(Array(days.suffix(7))) >= 0 else { return nil }
         let left = max(0, (100 - latest.percent) / daily)
         let atRisk = (latest.percent >= 80 && left <= 365) || (latest.percent >= 60 && left < 91)
-        return atRisk ? left : nil
+        return atRisk ? StorageForecast(id: name, days: left, usedPercent: latest.percent) : nil
+    }
+
+    func forecasts(at now: Int64, storage: ArrayReply.Storage, pools: [PluginReport.Pool]) -> [StorageForecast] {
+        guard storage.state == "STARTED", storage.caches.count <= 256,
+              HistoryPeriod.weeks.accepts(self, at: now) else { return [] }
+        var result: [StorageForecast] = []
+        func append(_ name: String, used: Int64, capacity: Int64) {
+            // History contains percentages only. Reject a mismatch beyond rounding
+            // against the newest measurement before using the rolling daily median.
+            guard capacity > 0, (0...capacity).contains(used),
+                  let newest = series["use:" + name]?.reversed().compactMap({ $0 }).first,
+                  abs(newest - Double(used) * 100 / Double(capacity)) <= 0.5,
+                  let forecast = trend(now: now, name: name) else { return }
+            result.append(forecast)
+        }
+        let sizes = storage.capacity?.kilobytes
+        let drives = Dictionary(grouping: storage.caches, by: \.name)
+        let reports = Dictionary(grouping: pools, by: \.name)
+        if drives["array"] == nil, reports["array"] == nil,
+           let total = sizes?.total?.bytes, let used = StorageReading.valid(sizes?.used?.bytes, for: total) {
+            append("array", used: used, capacity: total)
+        }
+        for (name, matches) in reports {
+            guard name != "array", !name.isEmpty, name == name.trimmingCharacters(in: .whitespacesAndNewlines),
+                  matches.count == 1, let pool = matches.first, pool.state == "ONLINE",
+                  let devices = drives[name], devices.count == 1, let raw = devices.first,
+                  raw.status == "DISK_OK", let disk = try? Overview.Disk(raw),
+                  let capacity = disk.capacity, let used = disk.used,
+                  capacity == pool.size, used == pool.used else { continue }
+            append(name, used: used, capacity: capacity)
+        }
+        return result.sorted { ($0.days, $0.id) < ($1.days, $1.id) }
+    }
+}
+
+struct StorageForecast: Equatable, Identifiable, Sendable {
+    let id: String
+    let days, usedPercent: Double
+    var isArray: Bool { id == "array" }
+    var urgent: Bool { days < 30 }
+
+    enum Horizon: Equatable { case soon, weeks(Int), months(Int) }
+    var horizon: Horizon {
+        if days < 7 { return .soon }
+        let weeks = Int((days / 7).rounded())
+        return weeks < 9 ? .weeks(weeks) : .months(Int((days / 30.4).rounded()))
     }
 }

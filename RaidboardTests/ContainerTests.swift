@@ -8,6 +8,37 @@ import XCTest
 final class ContainerTests: XCTestCase {
     let target = "docker:immich"
 
+    func testMissingOrInvalidLogTimeAndOversizeLineCannotAppearAsValidLogs() throws {
+        let original = String(decoding: try DemoReader().bytes(.logs), as: UTF8.self)
+        for text in [
+            original.replacingOccurrences(of: "2026-12-30T09:54:00Z", with: "2026-02-30T09:54:00Z"),
+            original.replacingOccurrences(of: "timestamp", with: "missing"),
+            original.replacingOccurrences(of: "demo: request 1 handled in 20 ms", with: String(repeating: "a", count: 16_385))
+        ] {
+            let reader = DemoReader(overrides: [.logs: Data(text.utf8)])
+            XCTAssertThrowsError(try reader.logs(for: target))
+        }
+    }
+
+    func testContainerLogsRenderUntrustedControlsAsText() throws {
+        let original = String(decoding: try DemoReader().bytes(.logs), as: UTF8.self)
+        let text = original.replacingOccurrences(of: "demo: request 1 handled in 20 ms", with: #"message\nfake\u001B[31m\u202E"#)
+        let log = try DemoReader(overrides: [.logs: Data(text.utf8)]).logs(for: target)
+        XCTAssertEqual(log.first?.message, #"message\nfake\u{1B}[31m\u{202E}"#)
+    }
+
+    func testSizeRowsRejectAmbiguousInventoryAndMissingRequestedFields() throws {
+        let original = String(decoding: try DemoReader().bytes(.sizes), as: UTF8.self)
+        for text in [
+            original.replacingOccurrences(of: "docker:adguard-home", with: "docker:home-assistant"),
+            original.replacingOccurrences(of: "docker:adguard-home", with: " "),
+            original.replacingOccurrences(of: "sizeLog", with: "omitted")
+        ] {
+            let reader = DemoReader(overrides: [.sizes: Data(text.utf8)])
+            XCTAssertThrowsError(try reader.usage(for: target))
+        }
+    }
+
     func testOtherProfileCannotOpenLogsOrMeasure() throws {
         let studio = DemoReader(profile: .studio)
         XCTAssertThrowsError(try studio.logs(for: target)) { XCTAssertEqual($0 as? ReadFailure, .denied) }

@@ -4,7 +4,7 @@
 
 import Foundation
 
-struct ParityRun: Sendable {
+struct ParityRun: Sendable, Equatable {
     let date: Date
     let duration: Int?
     let bytesPerSecond: Int64?
@@ -13,13 +13,13 @@ struct ParityRun: Sendable {
 
     static func speed(_ text: String?) -> Int64? {
         guard let text, text.utf8.count <= 64,
-              let matches = text.uppercased().wholeMatch(of: /\s*([0-9]+(?:\.[0-9]+)?)\s*([KMG]?)B?(?:\/S)?\s*/),
+              let matches = text.uppercased().wholeMatch(of: /[ \t]*([0-9]+(?:\.[0-9]+)?)[ \t]*([KMG]?)(B?)(?:\/S)?[ \t]*/),
               let value = Double(matches.1), value > 0 else { return nil }
         let factor: Double = switch matches.2 {
         case "K": 1_000
         case "M": 1_000_000
         case "G": 1_000_000_000
-        default: value < 100_000 ? 1_000_000 : 1
+        default: matches.3.isEmpty && value < 100_000 ? 1_000_000 : 1
         }
         let result = value * factor
         guard result >= 1, result < Double(Int64.max) else { return nil }
@@ -27,17 +27,37 @@ struct ParityRun: Sendable {
     }
 }
 
-private struct ParityReply: Decodable {
+struct ParityReply: Decodable, Sendable {
+    static func isMissingFile(_ data: Data, profile: String? = nil) -> Bool {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (root["extensions"] as? [String: Any])?["fixtureProfile"] as? String == profile,
+              root["data"] == nil || root["data"] is NSNull,
+              let issues = root["errors"] as? [[String: Any]], issues.count == 1,
+              (issues[0]["extensions"] as? [String: Any])?["code"] as? String == "INTERNAL_SERVER_ERROR",
+              let message = issues[0]["message"] as? String else { return false }
+        let prefix = "Parity history file not found: "
+        return message.hasPrefix(prefix) &&
+            !message.dropFirst(prefix.count).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func runs(at now: Date) throws -> [ParityRun] {
+        guard parityHistory.count <= 1024 else { throw ReadFailure.invalid }
+        let rows = try parityHistory.compactMap { try $0.parsed(at: now) }
+        guard !rows.isEmpty || parityHistory.isEmpty else { throw ReadFailure.invalid }
+        return rows.sorted { $0.date > $1.date }
+    }
+
     let parityHistory: [Row]
-    struct Row: Decodable {
+    struct Row: Decodable, Sendable {
         let date, status, speed: String?
         let duration, errors: Int?
 
-        func parsed() throws -> ParityRun? {
+        func parsed(at now: Date) throws -> ParityRun? {
+            try Task.checkCancellation()
+            let valid = 0...Int(Int32.max)
+            guard valid.contains(errors ?? 0), valid.contains(duration ?? 0) else { throw ReadFailure.invalid }
             guard let date, !date.isEmpty else { return nil }
-            guard let instant = (try? Date(date, strategy: .iso8601)) ??
-                (try? Date(date, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))),
-                (errors ?? 0) >= 0 else { throw ReadFailure.invalid }
+            guard let instant = ReadingTimestamp(date)?.date, instant <= now else { throw ReadFailure.invalid }
             return ParityRun(date: instant, duration: duration.flatMap { $0 > 0 ? $0 : nil },
                              bytesPerSecond: ParityRun.speed(speed), status: status ?? "", errors: errors)
         }
@@ -51,16 +71,10 @@ extension DemoReader {
         try account.requireViewer()
         do {
             let reply: ParityReply = try response(.parityHistory)
-            guard reply.parityHistory.count <= 1024 else { throw ReadFailure.invalid }
-            return try reply.parityHistory.compactMap { try $0.parsed() }.sorted { $0.date > $1.date }
+            return try reply.runs(at: Date(timeIntervalSince1970: Double(Self.referenceTime)))
         } catch ReadFailure.partial {
             // One specific API error means the server has never recorded a run.
-            guard let root = try? JSONSerialization.jsonObject(with: bytes(.parityHistory)) as? [String: Any],
-                  (root["extensions"] as? [String: Any])?["fixtureProfile"] as? String == profile.rawValue,
-                  root["data"] == nil || root["data"] is NSNull,
-                  let issues = root["errors"] as? [[String: Any]], issues.count == 1,
-                  (issues[0]["extensions"] as? [String: Any])?["code"] as? String == "INTERNAL_SERVER_ERROR",
-                  let message = issues[0]["message"] as? String, message.hasPrefix("Parity history file not found:")
+            guard ParityReply.isMissingFile(try bytes(.parityHistory), profile: profile.rawValue)
             else { throw ReadFailure.partial }
             return []
         }

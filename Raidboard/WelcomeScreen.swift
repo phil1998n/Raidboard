@@ -35,6 +35,7 @@ struct ServerArt: View {
 struct WelcomeScreen: View {
     let open: () -> Void
     let credits: () -> Void
+    let server: () -> Void
     private let night = Color(red: 18 / 255, green: 10 / 255, blue: 7 / 255)
 
     var body: some View {
@@ -43,29 +44,21 @@ struct WelcomeScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Your server in your pocket")
-                        .font(.largeTitle.bold()).tracking(-0.7)
+                        .font(.raid(40, .semibold, relativeTo: .largeTitle)).tracking(-1.2)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Explore your Unraid dashboard with sample data.")
-                        .font(.body).foregroundStyle(Color(red: 0.89, green: 0.83, blue: 0.79))
+                    Text("Status, storage, containers and VMs of your Unraid server. View and control.")
+                        .font(.raidBody).foregroundStyle(Color(red: 0.89, green: 0.83, blue: 0.79))
                         .padding(.bottom, 8)
-                    Button(action: open) {
-                        Text("Open demo")
-                            .font(.headline).frame(maxWidth: .infinity, minHeight: 54)
-                            .padding(.horizontal, 12)
-                            .foregroundStyle(Color.ink)
-                            .background(Color.raidOrange, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("openDemo")
-                    VStack(spacing: 8) {
-                        Label("Offline · Read only", systemImage: "lock.fill")
-                            .font(.subheadline)
-                        Text("Free project, not made by Lime Technology.")
-                            .font(.footnote).foregroundStyle(.white.opacity(0.75))
-                    }
+                    Button(action: server) { WelcomePill(title: "Connect to server", main: true) }
+                        .accessibilityIdentifier("openServer")
+                    Button(action: open) { WelcomePill(title: "Open demo", main: false) }
+                        .accessibilityIdentifier("openDemo")
+                    Text("Free project, not made by Lime Technology.")
+                        .font(.raidSmall).foregroundStyle(.white.opacity(0.75)).padding(.top, 4)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.plain)
                 .foregroundStyle(.white)
                 .padding(24)
                 .frame(maxWidth: 480, alignment: .leading)
@@ -113,5 +106,25 @@ struct WelcomeScreen: View {
                 .padding(.horizontal, 20).padding(.top, 4)
             }
         }
+    }
+}
+
+/// On the dark picture in both appearances, so the colours are fixed.
+private struct WelcomePill: View {
+    let title: LocalizedStringKey
+    let main: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Color.clear.frame(width: 50, height: 1)
+            Text(title).font(.raidAction).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            Image(systemName: main ? "arrow.right" : "play.fill").font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(main ? Color.white : .ink)
+                .frame(width: 50, height: 50).background(main ? Color.ink : .white, in: Circle())
+        }
+        .foregroundStyle(main ? Color.ink : .white)
+        .padding(5).frame(minHeight: 60)
+        .background(main ? Color.raidOrange : .white.opacity(0.16), in: Capsule())
+        .contentShape(Capsule())
     }
 }

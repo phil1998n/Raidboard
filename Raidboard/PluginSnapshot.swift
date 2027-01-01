@@ -50,6 +50,11 @@ enum PluginSnapshot: Equatable {
               response.errors?.isEmpty != false else { return .invalid }
 
         let line = Data(response.data.logFile.content.utf8)
+        return parse(line: line, now: now)
+    }
+
+    static func parse(line: Data, now: Int64) -> Self {
+        let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: line) else { return .invalid }
         if header.schema > 1 { return .needsUpdate }
         guard header.schema == 1, let info = try? decoder.decode(Status.self, from: line),

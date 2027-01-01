@@ -1,0 +1,6 @@
+"power.uncertain" = "Keine Bestätigung. Der Befehl kann bereits ausgeführt worden sein. Schließe die Seite und prüfe den Server.";
+"power.blocked" = "Prüfe die Freigabe und die Verbindung. Das Array muss stabil sein und die Paritätsprüfung abgeschlossen.";
+"warning.new" = "Neue Warnung";
+"warning.test" = "Testmitteilung von Raidboard";
+"warning.access" = "Schaltest du einen Server ein, kann Raidboard nach dem ersten Entsperren auch bei gesperrtem iPhone auf dessen API-Schlüssel zugreifen. Im Hintergrund liest es nur Warnungen und Alarme. Ausschalten stellt den bisherigen Schutz wieder her.";
+"warning.privacy" = "Nur bei eingeschalteten Servern sind deren API-Schlüssel nach dem ersten Entsperren auch bei gesperrtem iPhone zugänglich. Raidboard fragt die erste geprüfte HTTPS-Adresse nach Meldungen ab. Es speichert pro Server eine interne Kennung, Prüfzeiten, Fehlerstatus und bis zu 300 Prüfsummen von Meldungskennungen. iOS zeigt nur den Servernamen und „Neue Warnung“. Ausschalten entfernt die Prüfdaten und schützt die Schlüssel wieder bis zum Entsperren. Kein Push-Dienst ist beteiligt.";

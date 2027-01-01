@@ -8,9 +8,15 @@ import XCTest
 final class LayoutTests: XCTestCase {
     func testLocalCandidateBundleVersion() {
         let bundle = Bundle.main
-        XCTAssertEqual(bundle.bundleIdentifier, "io.github.phil1998n.raidboard.ios.local")
-        XCTAssertEqual(bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, "0.1.0")
-        XCTAssertEqual(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String, "4")
+        XCTAssertEqual(bundle.bundleIdentifier, "io.github.phil1998n.raidboard.ios")
+        XCTAssertEqual(bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, "1.0.0")
+        XCTAssertEqual(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String, "37")
+    }
+
+    func testStorageAndOverviewUseTheSameDecimalUnits() {
+        for size: Int64 in [4500, 104857600, 9220000000000, 5430000000000000] {
+            XCTAssertEqual(storageBytes(size), DockerStats.bytes(size))
+        }
     }
 
     func testInvalidPreferencesRestoreSafeLayout() {

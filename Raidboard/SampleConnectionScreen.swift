@@ -103,7 +103,7 @@ struct SampleConnectionScreen: View {
         case .checking: ProgressView()
         case .verified:
             if let snapshot, let probe, check.accepts(probe) {
-                Text(verbatim: String(localized: "Free space") + " · " + bytes(snapshot.free))
+                Text(verbatim: String(localized: "Free space") + " · " + storageBytes(snapshot.free))
                     .accessibilityIdentifier("checkedReading")
             } else { ProgressView() }
         case .blocked(.certificateChanged):

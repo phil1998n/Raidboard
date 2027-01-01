@@ -112,14 +112,15 @@
           "numErrors": "0",
           "size": "1953125000",
           "fsSize": 1953125000,
-          "fsUsed": "625000000",
-          "fsFree": 1328125000,
+          "fsUsed": "1601562500",
+          "fsFree": 351562500,
           "temp": 42,
           "isSpinning": true
         }
       ],
       "parityCheckStatus": {
         "status": "COMPLETED",
+        "date": "2026-12-18T09:00:00Z",
         "errors": 0
       }
     }

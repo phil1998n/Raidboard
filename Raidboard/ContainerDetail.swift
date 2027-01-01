@@ -7,16 +7,33 @@ import SwiftUI
 struct ContainerUsage: Decodable, Sendable {
     let id: String
     let sizeRootFs, sizeRw, sizeLog: ByteCount?
+
+    private enum Keys: CodingKey { case id, sizeRootFs, sizeRw, sizeLog }
+
+    init(from decoder: Decoder) throws {
+        let row = try decoder.container(keyedBy: Keys.self)
+        id = try row.decode(String.self, forKey: .id)
+        // GraphQL null is a legitimate unknown. An omitted selection is not.
+        sizeRootFs = try row.decode(ByteCount?.self, forKey: .sizeRootFs)
+        sizeRw = try row.decode(ByteCount?.self, forKey: .sizeRw)
+        sizeLog = try row.decode(ByteCount?.self, forKey: .sizeLog)
+    }
 }
 
-struct LogLine: Decodable, Sendable {
-    let timestamp: String?
-    let message: String
-}
-
-private struct Sizes: Decodable {
+struct ContainerSizes: Decodable, Sendable {
     let docker: Docker
-    struct Docker: Decodable { let containers: [ContainerUsage] }
+    struct Docker: Decodable {
+        let id: String?
+        let containers: [ContainerUsage]
+    }
+
+    func selected(_ id: String) throws -> ContainerUsage {
+        guard Overview.validIDs(docker.containers.map(\.id)) else { throw ReadFailure.invalid }
+        guard let row = docker.containers.first(where: { $0.id.utf8.elementsEqual(id.utf8) }) else {
+            throw ReadFailure.identity
+        }
+        return row
+    }
 }
 
 private struct LogFixtures: Decodable {
@@ -25,8 +42,7 @@ private struct LogFixtures: Decodable {
     struct Page: Decodable {
         let docker: Docker
         struct Docker: Decodable {
-            let logs: Logs
-            struct Logs: Decodable { let containerId: String; let lines: [LogLine] }
+            let logs: ContainerLogPage
         }
     }
 }
@@ -46,19 +62,15 @@ extension DemoReader {
 
     func usage(for id: String) throws -> ContainerUsage {
         try checkContainer(id, requiresLogs: false)
-        let sizes: Sizes = try response(.sizes)
-        let matches = sizes.docker.containers.filter { $0.id == id }
-        guard matches.count == 1, let size = matches.first else { throw ReadFailure.invalid }
-        return size
+        let sizes: ContainerSizes = try response(.sizes)
+        return try sizes.selected(id)
     }
 
     func logs(for id: String) throws -> [LogLine] {
         try checkContainer(id, requiresLogs: true)
         let fixture: LogFixtures = try response(.logs)
-        guard let log = fixture.byContainer[id]?.docker.logs, log.containerId == id else {
-            throw ReadFailure.identity
-        }
-        return log.lines
+        guard let log = fixture.byContainer[id]?.docker.logs else { throw ReadFailure.identity }
+        return try log.checked(for: id)
     }
 }
 
@@ -144,7 +156,7 @@ private struct ContainerLog: View {
             } else {
                 ForEach(Array(filtered.enumerated()), id: \.offset) { _, line in
                     VStack(alignment: .leading, spacing: 5) {
-                        if let time = line.timestamp { Text(verbatim: time).font(.caption).foregroundStyle(.secondary) }
+                        Text(verbatim: line.timestamp).font(.caption).foregroundStyle(.secondary)
                         Text(verbatim: line.message).font(.system(.body, design: .monospaced))
                     }
                 }

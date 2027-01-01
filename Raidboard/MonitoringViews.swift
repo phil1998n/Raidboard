@@ -4,15 +4,42 @@
 
 import SwiftUI
 
+enum TrafficMode {
+    case single, stopped, active
+
+    var hint: LocalizedStringKey {
+        switch self {
+        case .single: "A single reading shows totals only."
+        case .stopped: "Start automatic refresh to see transfer rates."
+        case .active: "Rates require two valid readings, usually ten seconds apart."
+        }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var trafficMode: TrafficMode = .single
+    // NavigationLink destinations outlive the snapshot that opened them.
+    @Entry var serverInterfaces: ReadSection<InterfaceReading>? = nil
+}
+
 struct NetworkDetail: View {
-    let profile: DemoProfile
-    @State private var interfaces: [InterfaceReading]?
-    @State private var failure: ReadFailure?
+    let origin: DashboardOrigin
+    @Environment(\.serverInterfaces) private var serverInterfaces
+    @Environment(\.trafficMode) private var trafficMode
+    @State private var demo: ReadSection<InterfaceReading>?
+
+    private var section: ReadSection<InterfaceReading>? {
+        switch origin {
+        case .server: serverInterfaces ?? .unavailable(.unavailable)
+        case .demo: demo
+        }
+    }
 
     var body: some View {
         List {
-            if let interfaces {
+            if case .loaded(let interfaces) = section {
                 if interfaces.isEmpty { Text("No entries") }
+                let hintRow = origin == .server ? interfaces.first(where: { $0.rates == nil })?.id : nil
                 ForEach(interfaces) { row in
                     Section {
                         if let address = row.address {
@@ -34,9 +61,15 @@ struct NetworkDetail: View {
                         rate("Sending", row.rates?.sent, symbol: "arrow.up.circle")
                         LabeledContent("Total received", value: bytes(row.received))
                         LabeledContent("Total sent", value: bytes(row.sent))
-                    } header: { Text(verbatim: row.name).textCase(nil) }
+                    } header: {
+                        Text(verbatim: row.name).textCase(nil)
+                    } footer: {
+                        if row.id == hintRow {
+                            Text(trafficMode.hint).accessibilityIdentifier("rateHint")
+                        }
+                    }
                 }
-            } else if let failure {
+            } else if case .unavailable(let failure) = section {
                 switch failure {
                 case .denied: Text("This profile lacks the required read permissions.")
                 case .identity: Text("The response belongs to a different server.")
@@ -45,15 +78,15 @@ struct NetworkDetail: View {
             } else { ProgressView() }
         }
         .navigationTitle("Network")
-        .task(id: profile) {
-            interfaces = nil
-            failure = nil
+        .task(id: origin) {
+            guard case .demo(let profile) = origin else { return }
+            demo = nil
             do {
                 let current = try DemoReader(profile: profile).interfaces()
                 try Task.checkCancellation()
-                interfaces = current
+                demo = .loaded(current)
             } catch is CancellationError { return }
-            catch { failure = error as? ReadFailure ?? .invalid }
+            catch { demo = .unavailable(error as? ReadFailure ?? .invalid) }
         }
     }
 
@@ -81,11 +114,12 @@ extension PowerReport.State {
 }
 
 struct PowerDetail: View {
+    let origin: DashboardOrigin
     let power: PowerReport
 
     var body: some View {
         List {
-            Section("Offline sample · Read only") {
+            Section(origin == .server ? "Status" : "Offline sample · Read only") {
                 if let name = power.name { Text(verbatim: name).font(.headline) }
                 Label(power.state.label, systemImage: power.state == .online ? "powerplug" : "battery.25percent")
             }

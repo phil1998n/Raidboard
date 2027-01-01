@@ -1,0 +1,6 @@
+"power.uncertain" = "Sin confirmación. El comando puede haberse ejecutado. Cierra la página y comprueba el servidor.";
+"power.blocked" = "Comprueba el acceso y la conexión. El array debe estar estable y la comprobación de paridad completada.";
+"warning.new" = "Nueva advertencia";
+"warning.test" = "Notificación de prueba de Raidboard";
+"warning.access" = "Al activar un servidor, Raidboard puede acceder a sus claves de API con el iPhone bloqueado tras el primer desbloqueo. En segundo plano solo lee advertencias y alertas. Desactivarlo restablece la protección anterior.";
+"warning.privacy" = "Solo las claves de API de los servidores activados están disponibles con el iPhone bloqueado tras el primer desbloqueo. Raidboard consulta los avisos en la primera dirección HTTPS verificada. Guarda un identificador interno, las horas de consulta, el estado de error y hasta 300 huellas de identificadores de avisos por servidor. iOS solo muestra el nombre del servidor y «Nueva advertencia». Desactivar las consultas borra esos datos y vuelve a restringir el acceso a las claves al iPhone desbloqueado. No interviene ningún servicio push.";

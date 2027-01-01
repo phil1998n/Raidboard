@@ -9,12 +9,19 @@ import sys
 def expected(root):
     names = set()
     for folder in ["RaidboardTests", "RaidboardUITests"]:
-        for source in (root / folder).rglob("*.swift"):
+        sources = list((root / folder).rglob("*.swift"))
+        # Swift allows tests in extensions, including extensions in other files.
+        suites = {name for source in sources for name in
+                  re.findall(r"\bclass\s+(\w+)\s*:\s*XCTestCase\b", source.read_text())}
+        for source in sources:
             suite = None
             for line in source.read_text().splitlines():
                 cls = re.search(r"\bclass\s+(\w+)\s*:\s*XCTestCase\b", line)
                 if cls:
                     suite = cls.group(1)
+                extension = re.match(r"\s*extension\s+(\w+)\b", line)
+                if extension:
+                    suite = extension.group(1) if extension.group(1) in suites else None
                 method = re.match(r"\s*(?:@MainActor\s+)?func\s+(test\w+)\(\)", line)
                 if suite and method:
                     names.add(suite + "/" + method.group(1) + "()")

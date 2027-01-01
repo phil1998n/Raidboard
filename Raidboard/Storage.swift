@@ -5,11 +5,30 @@
 import SwiftUI
 
 struct Storage: View {
-    let profile: DemoProfile
+    let origin: DashboardOrigin
     let value: Overview
-    private enum Area { case array, pools, shares }
-    @State private var area: Area = .array
-    @State private var choice: String?
+    let stale: Bool
+    let openHistory: (() -> Void)?
+    enum Area { case array, pools, shares }
+    @MainActor @Observable final class Selection {
+        var area: Area
+        let forecast: Area?
+        init(forecast: Area? = nil) {
+            self.forecast = forecast
+            area = forecast ?? .array
+        }
+        var choice: String?
+    }
+    @State private var selection: Selection
+
+    init(origin: DashboardOrigin, value: Overview, selection: Selection = Selection(), stale: Bool = false,
+         openHistory: (() -> Void)? = nil) {
+        self.openHistory = openHistory
+        self.stale = stale
+        self.origin = origin
+        self.value = value
+        _selection = State(initialValue: selection)
+    }
     @ScaledMetric(relativeTo: .largeTitle) private var amountSize = 42
 
     var body: some View {
@@ -24,7 +43,10 @@ struct Storage: View {
                     }
                 }
                 .scrollIndicators(.hidden)
-                switch area {
+                if selection.forecast == selection.area {
+                    forecastCards(array: selection.area == .array)
+                }
+                switch selection.area {
                 case .array:
                     card {
                         if value.state == "STARTED" {
@@ -38,27 +60,27 @@ struct Storage: View {
                                 VStack(alignment: .leading) { free; total }
                             }
                         }
-                        if let selected = value.selectedDisk(choice) {
-                            DiskColumns(disks: value.disks, selection: selected.id) { choice = $0 }
+                        if let selected = value.selectedDisk(selection.choice) {
+                            DiskColumns(disks: value.disks, selection: selected.id) { selection.choice = $0 }
                                 .padding(.vertical, 10)
                             diskLink(selected, highlight: true)
                         } else {
                             Label("No array disks", systemImage: "internaldrive")
                         }
                     }
+                    if selection.forecast != .array { forecastCards(array: true) }
                     if !value.parities.isEmpty {
                         card {
-                            Text("Parity check").font(.title2.bold())
-                            parityStatus(value.parityStatus).foregroundStyle(.secondary)
-                            if let errors = value.parityErrors, errors > 0 {
-                                LabeledContent("Errors", value: errors.formatted())
-                            }
+                            ParityReading(check: value.parity, stale: stale)
                             ForEach(value.parities) { disk in diskLink(disk) }
-                            NavigationLink { ParityHistoryScreen(profile: profile) } label: {
-                                Label("Parity history", systemImage: "clock.arrow.circlepath")
-                                    .font(.headline).frame(maxWidth: .infinity, minHeight: 48)
-                                    .padding(.horizontal, 12).background(Color.raidBackground, in: Capsule())
-                            }.accessibilityIdentifier("parity-history")
+                            if case .demo(let profile) = origin {
+                                NavigationLink { ParityHistoryScreen(profile: profile) } label: {
+                                    historyLabel
+                                }.accessibilityIdentifier("parity-history")
+                            } else if let openHistory, !stale {
+                                Button(action: openHistory) { historyLabel }
+                                    .accessibilityIdentifier("serverParityHistory")
+                            }
                         }
                     }
                 case .pools:
@@ -66,8 +88,9 @@ struct Storage: View {
                         card { Label("No pools", systemImage: "externaldrive") }
                     }
                     ForEach(value.pools) { disk in poolLink(disk) }
+                    if selection.forecast != .pools { forecastCards(array: false) }
                 case .shares:
-                    card { ShareRows(shares: value.shares, inCard: true) }
+                    card { ShareRows(origin: origin, shares: value.shares, inCard: true) }
                 }
             }
             .buttonStyle(.plain)
@@ -77,6 +100,23 @@ struct Storage: View {
         }
         .background(Color.raidBackground)
         .navigationTitle("Storage tab")
+    }
+
+    @ViewBuilder private func forecastCards(array: Bool) -> some View {
+        if origin == .demo(.tower) {
+            ForEach(value.forecasts.filter { $0.isArray == array }) { item in
+                card {
+                    Text("Storage forecast").font(.subheadline).foregroundStyle(.secondary)
+                    ForecastRow(item: item).accessibilityIdentifier("forecast-" + item.id)
+                }
+            }
+        }
+    }
+
+    private var historyLabel: some View {
+        Label("Parity history", systemImage: "clock.arrow.circlepath")
+            .font(.headline).frame(maxWidth: .infinity, minHeight: 48)
+            .padding(.horizontal, 12).background(Color.raidBackground, in: Capsule())
     }
 
     private var status: Text {
@@ -90,17 +130,19 @@ struct Storage: View {
     }
 
     private var free: some View {
-        Text(verbatim: bytes(value.free)).font(.system(size: amountSize, weight: .bold))
+        Text(verbatim: storageBytes(value.free)).font(.system(size: amountSize, weight: .bold))
             .tracking(-1.3).fixedSize(horizontal: false, vertical: true)
     }
 
     private var total: some View {
-        Text("of \(bytes(value.capacity))").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Group {
+            if let capacity = value.capacity { Text("of \(bytes(capacity))") }
+        }.foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     private func tab(_ target: Area, _ title: LocalizedStringKey, _ id: String) -> some View {
-        let active = area == target
-        return Button { area = target } label: {
+        let active = selection.area == target
+        return Button { selection.area = target } label: {
             Text(title).font(.body.weight(.medium))
                 .foregroundStyle(active ? Color.raidCard : Color.primary)
                 .padding(.horizontal, 18).frame(minHeight: 48)
@@ -117,8 +159,8 @@ struct Storage: View {
     }
 
     private func poolLink(_ disk: Overview.Disk) -> some View {
-        NavigationLink {
-            DiskDetail(profile: profile, disk: disk)
+        ReadLink(origin: origin, page: .drive(disk.id)) {
+            DiskDetail(origin: origin, disk: disk)
         } label: {
             card {
                 HStack {
@@ -159,8 +201,8 @@ struct Storage: View {
     }
 
     private func diskLink(_ disk: Overview.Disk, highlight: Bool = false) -> some View {
-        NavigationLink {
-            DiskDetail(profile: profile, disk: disk)
+        ReadLink(origin: origin, page: .drive(disk.id)) {
+            DiskDetail(origin: origin, disk: disk)
         } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -254,7 +296,7 @@ private struct DiskColumns: View {
     }
 }
 
-private extension Overview.Disk {
+extension Overview.Disk {
     var storageDescription: String {
         [displayName, statusLine].filter { !$0.isEmpty }.joined(separator: ", ")
     }

@@ -6,6 +6,10 @@ import SwiftUI
 
 @main
 struct RaidboardApp: App {
+    init() {
+        WarningDelivery.shared.launch()
+    }
+
     var body: some Scene {
         WindowGroup {
             StartScreen().background(WindowAppearance().frame(width: 0, height: 0))
@@ -48,15 +52,81 @@ extension Color {
 
 struct StartScreen: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var lifecycle
+    @AppStorage(AppLock.preference) private var locking = false
+    @State private var lock = AppLock()
+    @State private var home = ServerHome()
+    @State private var credits = false
+
+    var body: some View {
+        Group {
+            #if DEBUG && targetEnvironment(simulator)
+            // Explicit regression harness for isolated session and transport
+            // tests. The default simulator path uses the shipping root.
+            if ProcessInfo.processInfo.arguments.contains("-RBManualSession") {
+                ManualSessionStart()
+            } else { guarded }
+            #else
+            guarded
+            #endif
+        }
+        .onChange(of: lifecycle) { _, phase in
+            // Already on the way back, while the content is still covered.
+            if phase == .background { lock.left() } else { lock.returned(enabled: locking) }
+        }
+        // The locked page replaces the dashboard. A root connection must not outlive it.
+        .onChange(of: lock.locked) { _, locked in if locked { home.session.close() } }
+        .tint(scheme == .dark ? .raidOrange : Color(red: 0.67, green: 0.26, blue: 0.02))
+        .environment(\.locale, .app)
+    }
+
+    /// Without a saved server there is nothing to protect.
+    @ViewBuilder private var guarded: some View {
+        if lock.locked, home.page == .starting || home.page == .server { LockScreen(lock: lock) } else { root }
+    }
+
+    @ViewBuilder private var root: some View {
+        switch home.page {
+        case .starting:
+            ProgressView().task { await home.restore() }
+        case .locked:
+            VStack {
+                if let issue = home.issue { Text(issue.message) }
+                Button("Try again") { Task { await home.restore() } }
+            }
+        case .welcome:
+            WelcomeScreen(open: { home.demo() }, credits: { credits = true }, server: { home.add() })
+                .sheet(isPresented: $credits) {
+                    NavigationStack {
+                        CreditsScreen()
+                            .toolbar { Button("Done") { credits = false }.accessibilityIdentifier("closeCredits") }
+                    }
+                    .presentationDetents([.medium, .large])
+                }
+        case .server:
+            ServerAccessScreen(home: home)
+        case .demo:
+            Dashboard { Task { await home.restore() } }
+        }
+    }
+}
+
+#if DEBUG && targetEnvironment(simulator)
+private struct ManualSessionStart: View {
+    @Environment(\.colorScheme) private var scheme
     @State private var demo = false
     @State private var credits = false
+    @State private var server = false
 
     var body: some View {
         if demo {
             Dashboard { demo = false }
                 .tint(scheme == .dark ? .raidOrange : Color(red: 0.67, green: 0.26, blue: 0.02))
         } else {
-            WelcomeScreen(open: { demo = true }, credits: { credits = true })
+            WelcomeScreen(open: { demo = true }, credits: { credits = true }, server: { server = true })
+                .sheet(isPresented: $server) {
+                    ServerAccessScreen().tint(scheme == .dark ? .raidOrange : Color(red: 0.67, green: 0.26, blue: 0.02))
+                }
                 .sheet(isPresented: $credits) {
                     NavigationStack {
                         CreditsScreen()
@@ -67,6 +137,8 @@ struct StartScreen: View {
         }
     }
 }
+
+#endif
 
 struct Dashboard: View {
     @Environment(\.scenePhase) private var lifecycle
@@ -106,35 +178,29 @@ struct Dashboard: View {
             case .loading:
                 ProgressView("Loading sample data…")
             case .ready(let value):
-                TabView(selection: $area) {
-                    Tab("Overview", systemImage: "house.fill", value: Area.overview) {
+                DashboardTabs(area: $area, tabs: tabs) { target in
+                    switch target {
+                    case .overview:
                         overview(value).id(store.storageRevision)
-                    }
-                    if tabs.visible(.storage, selected: area) {
-                        Tab("Storage tab", systemImage: "internaldrive.fill", value: Area.storage) {
-                            destination { Storage(profile: profile, value: value) }.id(storageRoot).id(store.storageRevision)
-                        }
-                    }
-                    if tabs.visible(.containers, selected: area) {
-                        Tab("Containers", systemImage: "shippingbox.fill", value: Area.containers) {
-                            destination {
-                                ContainerScreen(value: value, profile: profile, store: store)
-                            }.id(containerRoot).id(store.containerRevision)
-                        }
-                    }
-                    if tabs.visible(.machines, selected: area) {
-                        Tab("VMs", systemImage: "desktopcomputer", value: Area.machines) {
-                            destination { MachineScreen(value: value) }.id(machineRoot)
-                        }
-                    }
-                    if tabs.visible(.manage, selected: area) {
-                        Tab("Manage", systemImage: "slider.horizontal.3", value: Area.manage) {
-                            destination {
-                                ManagementScreen(profile: profile, value: value) { [session = store.sessionID] target in
-                                    openManagement(target, session: session)
-                                }
-                            }.id(store.storageRevision)
-                        }
+                    case .storage:
+                        destination {
+                            Storage(origin: .demo(profile), value: value,
+                                    selection: Storage.Selection(forecast: forecastEntry?.revision == store.storageRevision
+                                        ? forecastEntry?.target : nil))
+                        }.id(storageRoot).id(store.storageRevision)
+                    case .containers:
+                        destination {
+                            ContainerScreen(value: value, profile: profile, store: store)
+                        }.id(containerRoot).id(store.containerRevision)
+                    case .machines:
+                        destination { MachineScreen(value: value, store: store) }
+                            .id(machineRoot).id(store.machineRevision)
+                    case .manage:
+                        destination {
+                            ManagementScreen(profile: profile, value: value) { [session = store.sessionID] target in
+                                openManagement(target, session: session)
+                            }
+                        }.id(store.storageRevision)
                     }
                 }
                 .id(profile)
@@ -144,7 +210,8 @@ struct Dashboard: View {
                 } description: {
                     switch reason {
                     case .invalid: Text("The sample data is incomplete or invalid.")
-                    case .unavailable: Text("Sample data is unavailable. Try loading it again.")
+                    case .unavailable, .tls, .resolution, .tlsName, .tlsDate, .tlsPeriod, .tlsUsage, .tlsIssuer,
+                        .connectionLost, .certificateChanged: Text("Sample data is unavailable. Try loading it again.")
                     case .partial: Text("Incomplete response. No data was applied.")
                     case .identity: Text("The response belongs to a different server.")
                     case .denied: Text("This profile lacks the required read permissions.")
@@ -176,7 +243,7 @@ struct Dashboard: View {
         .sheet(item: $inbox) { presentation in
             NavigationStack {
                 if case .ready(let value) = store.phase, store.sessionID == presentation.session {
-                    List { AlertList(value: value) }
+                    List { AlertList(origin: .demo(profile), value: value) }
                         .navigationTitle("Alerts")
                         .toolbar {
                             Button("Close") { inbox = nil }.accessibilityIdentifier("closeAlerts")
@@ -197,6 +264,11 @@ struct Dashboard: View {
             if value == nil, let shown { store.cancelUpdate(shown) }
         })) { job in
             ContainerUpdatePanel(store: store, job: job)
+        }
+        .sheet(item: Binding(get: { store.machineDemo.pending }, set: { [shown = store.machineDemo.pending] value in
+            if value == nil, let shown { store.cancelMachine(shown) }
+        })) { request in
+            MachineConfirmation(store: store, request: request)
         }
         .sheet(isPresented: $showPractice) {
             PracticeScreen(profile: profile, store: store)
@@ -258,6 +330,7 @@ struct Dashboard: View {
               profile == .tower, case .ready(let value) = store.phase, value.name == profile.name else { return }
         switch target {
         case .storage:
+            forecastEntry = nil
             storageRoot = UUID()
             area = .storage
         case .containers:
@@ -286,9 +359,11 @@ struct Dashboard: View {
     @Environment(\.verticalSizeClass) private var verticalSize
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var storageRoot = UUID()
+    @State private var forecastEntry: (revision: UUID, target: Storage.Area)?
 
     private func overview(_ value: Overview) -> some View {
         let session = store.sessionID
+        let revision = store.storageRevision
         let scrollHeader = verticalSize == .compact || textSize.isAccessibilitySize
         let unread = !store.newAlertIDs.isEmpty
         func current() -> Bool {
@@ -353,8 +428,9 @@ struct Dashboard: View {
         return NavigationStack {
             ScrollView {
                 if scrollHeader { header }
-                Summary(profile: profile, value: value, layout: layout.wrappedValue) {
-                    guard current() else { return }
+                Summary(origin: .demo(profile), value: value, layout: layout.wrappedValue) { target in
+                    guard current(), revision == store.storageRevision else { return }
+                    forecastEntry = target.map { (revision, $0) }
                     storageRoot = UUID()
                     area = .storage
                 }

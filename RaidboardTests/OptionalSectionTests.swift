@@ -41,7 +41,7 @@ final class OptionalSectionTests: XCTestCase {
 
     func testSizesAndParityAreSeparate() async throws {
         let data = try await DemoReader().read()
-        XCTAssertEqual(data.pools.first?.used, 640_000_000_000)
+        XCTAssertEqual(data.pools.first?.used, 1_640_000_000_000)
         XCTAssertNil(data.parities.first?.used)
         XCTAssertEqual(data.parityStatus, "COMPLETED")
         XCTAssertEqual(data.capacity, 60_000_000_000_000)

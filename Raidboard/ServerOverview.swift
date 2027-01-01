@@ -17,30 +17,50 @@ extension Color {
 }
 
 struct Summary: View {
-    let profile: DemoProfile
+    let origin: DashboardOrigin
     let value: Overview
     let layout: DashboardLayout
-    let openStorage: () -> Void
+    let openStorage: (Storage.Area?) -> Void
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var numberSize = 46
 
     var body: some View {
-        VStack(spacing: 14) {
-            serverCard
-            if value.parityStatus == "FAILED" || (value.parityErrors ?? 0) > 0 {
-                Label("Check parity", systemImage: "exclamationmark.triangle.fill")
-            }
-            if let state = value.power?.state, state != .online, state != .unknown {
-                Label(state.label, systemImage: "exclamationmark.triangle.fill")
-            }
-            ForEach(value.warnings) { disk in
-                NavigationLink { DiskDetail(profile: profile, disk: disk) } label: {
-                    warning(disk)
+        Group {
+            VStack(spacing: 14) {
+                serverCard
+                if value.parityStatus == "FAILED" || (value.parityErrors ?? 0) > 0 {
+                    Label("Check parity", systemImage: "exclamationmark.triangle.fill")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("warning-" + disk.name)
+                if let state = value.power?.state, state != .online, state != .unknown {
+                    Label(state.label, systemImage: "exclamationmark.triangle.fill")
+                }
+                ForEach(value.warnings) { disk in
+                    ReadLink(origin: origin, page: .drive(disk.id)) { DiskDetail(origin: origin, disk: disk) } label: {
+                        warning(disk)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("warning-" + disk.name)
+                }
+                DashboardMetrics(origin: origin, value: value, layout: layout)
+                if origin == .demo(.tower), !value.forecasts.isEmpty {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Storage forecast").font(.title2.bold())
+                        ForEach(value.forecasts) { forecast in
+                            Button { openStorage(forecast.isArray ? .array : .pools) } label: {
+                                HStack {
+                                    ForecastRow(item: forecast)
+                                    Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                                }
+                                .frame(minHeight: 48)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("openForecast-" + forecast.id)
+                        }
+                    }
+                    .padding(18).background(Color.raidCard, in: .rect(cornerRadius: 30))
+                }
             }
-            DashboardMetrics(profile: profile, value: value, layout: layout)
         }
     }
 
@@ -50,9 +70,14 @@ struct Summary: View {
                 if value.state == "STARTED" {
                     Text("Free in the array").font(.subheadline.weight(.medium))
                         .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.81))
-                    Text(verbatim: bytes(value.free))
+                    Text(verbatim: storageBytes(value.free))
+                        .accessibilityIdentifier("serverSpace", isEnabled: origin == .server)
                         .font(.system(size: numberSize, weight: .bold)).tracking(-1.6)
-                    Usage(used: value.used, total: value.capacity).font(.footnote)
+                    if let used = value.used, let capacity = value.capacity {
+                        Usage(used: used, total: capacity).font(.footnote)
+                    } else {
+                        HStack(spacing: 5) { Text("Used space"); Text("Unavailable") }.font(.footnote)
+                    }
                 } else if value.state == "STOPPED" {
                     Label("Array stopped", systemImage: "stop.circle").font(.title2.bold())
                 } else {
@@ -60,7 +85,7 @@ struct Summary: View {
                 }
             }
             .padding(.horizontal, 6)
-            Button(action: openStorage) {
+            Button { openStorage(nil) } label: {
                 HStack(spacing: 6) {
                     Spacer(minLength: 0)
                     Text("View storage").font(.body.weight(.medium))
@@ -81,7 +106,7 @@ struct Summary: View {
         .frame(maxWidth: .infinity, minHeight: 356, alignment: .bottomLeading)
         .background {
             let shade = Color(red: 20/255, green: 9/255, blue: 5/255)
-            ServerArt(motif: profile == .tower ? .tower : .studio)
+            ServerArt(motif: origin == .demo(.studio) ? .studio : .tower)
                 .overlay {
                     LinearGradient(stops: [
                         .init(color: shade.opacity(textSize.isAccessibilitySize ? 0.6 : 0), location: 0.27),
@@ -139,7 +164,7 @@ struct Summary: View {
 }
 
 private struct DashboardMetrics: View {
-    let profile: DemoProfile
+    let origin: DashboardOrigin
     let value: Overview
     let layout: DashboardLayout
     @Environment(\.dynamicTypeSize) private var textSize
@@ -154,9 +179,9 @@ private struct DashboardMetrics: View {
             ForEach(metrics, id: \.self) { metric in
                 Group {
                     if metric == .network, value.canReadNetwork {
-                        NavigationLink { NetworkDetail(profile: profile) } label: { card(metric, paired: paired, link: true) }
+                        ReadLink(origin: origin, page: .network) { NetworkDetail(origin: origin) } label: { card(metric, paired: paired, link: true) }
                     } else if metric == .battery, let power = value.power {
-                        NavigationLink { PowerDetail(power: power) } label: { card(metric, paired: paired, link: true) }
+                        ReadLink(origin: origin, page: .power(power.name)) { PowerDetail(origin: origin, power: power) } label: { card(metric, paired: paired, link: true) }
                     } else {
                         card(metric, paired: paired, link: false)
                     }

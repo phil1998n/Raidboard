@@ -144,7 +144,7 @@ private struct HistoryScreen: View {
                     Text(cadence).font(.footnote).foregroundStyle(.secondary)
                     let start = Date(timeIntervalSince1970: Double(history.start))
                     let end = Date(timeIntervalSince1970: Double(history.start + Int64(samples.count - 1) * history.step))
-                    let style = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute()
+                    let style = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute().locale(.app)
                     Text(verbatim: start.formatted(style) + " – " + end.formatted(style))
                         .font(.caption).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("historyRange")
@@ -181,10 +181,10 @@ private struct HistoryScreen: View {
             Section("Storage forecast") {
                 if report.history == nil {
                     Text("Unavailable")
-                } else if let days = report.history?.daysUntilFull(now: report.now) {
-                    Text("Estimated to fill in \(Int(days.rounded(.up))) days")
-                } else {
+                } else if report.forecasts.isEmpty {
                     Text("No reliable warning of low space.")
+                } else {
+                    ForEach(report.forecasts) { ForecastRow(item: $0) }
                 }
             }
         }

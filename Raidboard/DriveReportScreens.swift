@@ -6,40 +6,68 @@ import SwiftUI
 
 struct ParityHistoryScreen: View {
     let profile: DemoProfile
-    @State private var runs: [ParityRun]?
-    @State private var unavailable = false
+    @State private var result: ReadSection<ParityRun>?
+
+    var body: some View {
+        ParityHistoryList(result: result, server: false)
+            .navigationTitle("Parity history")
+            .task {
+                do { result = .loaded(try DemoReader(profile: profile).parityRuns()) }
+                catch { result = .unavailable(.invalid) }
+            }
+    }
+}
+
+struct ServerHistoryScreen: View {
+    let history: ServerDetail
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ServerDetailHeader(title: "Parity history", closeID: "closeServerHistory", close: close)
+            ParityHistoryList(result: history.runs, server: true)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .privacySensitive()
+    }
+}
+
+private struct ParityHistoryList: View {
+    let result: ReadSection<ParityRun>?
+    let server: Bool
 
     var body: some View {
         List {
-            if unavailable {
+            if case .unavailable = result {
                 Text("This section could not be loaded.")
-            } else if let runs {
+            } else if case .loaded(let runs) = result {
                 if runs.isEmpty { Text("No recorded parity checks.") }
-                ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
+                ForEach(Array(runs.enumerated()), id: \.offset) { index, run in
                     Section {
                         parityStatus(run.status)
+                            .accessibilityIdentifier("serverHistoryPhase-\(index)", isEnabled: server)
                         if let duration = run.duration {
                             LabeledContent("Duration", value: Duration.seconds(duration).formatted(.time(pattern: .hourMinuteSecond)))
                         }
                         if let speed = run.bytesPerSecond {
-                            LabeledContent("Speed", value: bytes(speed) + "/s")
+                            let rate = bytes(speed) + "/s"
+                            LabeledContent("Speed", value: rate)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel("Speed")
+                                .accessibilityValue(Text(verbatim: rate))
+                                .accessibilityIdentifier("serverHistorySpeed-\(index)", isEnabled: server)
                         }
                         LabeledContent("Errors", value: run.errors?.formatted() ?? String(localized: "Unknown"))
                     } header: {
                         Text(run.date.formatted(date: .abbreviated, time: .shortened))
                     }
                 }
-            } else { ProgressView() }
-        }
-        .navigationTitle("Parity history")
-        .task {
-            do { runs = try DemoReader(profile: profile).parityRuns() }
-            catch { unavailable = true }
+            } else { ProgressView().accessibilityIdentifier("historyLoading") }
         }
     }
 }
 
-@ViewBuilder func parityStatus(_ status: String) -> some View {
+func parityStatus(_ status: String) -> Text {
     switch status {
     case "COMPLETED": Text("Completed")
     case "NEVER_RUN": Text("Never run")

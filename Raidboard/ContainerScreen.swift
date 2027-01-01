@@ -8,6 +8,7 @@ struct ContainerScreen: View {
     let value: Overview
     let profile: DemoProfile
     let store: OverviewStore
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage private var saved: Data
     @State private var query = ""
     @State private var filter = ContainerCatalog.Filter.all
@@ -79,8 +80,9 @@ struct ContainerScreen: View {
     }
 
     private var searchBar: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").imageScale(.small).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             TextField("Search containers", text: $query)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.search).focused($searching).onSubmit { searching = false }
@@ -139,11 +141,12 @@ struct ContainerScreen: View {
                 Button {
                     store.beginUpdate(updates.count == 1 ? .one(updates[0].id) : .all, from: scope)
                 } label: {
-                    HStack {
-                        Spacer(minLength: 0)
+                    HStack(spacing: 10) {
                         Text(updates.count == 1 ? "Update now" : "Update all")
-                            .font(.body.weight(.medium)).padding(.leading, 36)
-                        Spacer(minLength: 0)
+                            .font(.body.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, typeSize.isAccessibilitySize ? 10 : 42)
+                            .frame(maxWidth: .infinity)
                         Image(systemName: "arrow.down.to.line").foregroundStyle(Color.ink)
                             .frame(width: 42, height: 42).background(.white, in: Circle())
                     }
@@ -218,33 +221,23 @@ struct ContainerScreen: View {
     }
 }
 
-private struct ContainerIcon: View {
+struct ContainerIcon: View {
     let item: Overview.Service
     let circle: Bool
 
-    private var mark: (String?, Int) {
-        switch item.id {
-        case "docker:adguard-home": ("adguard", 0x53985A)
-        case "docker:home-assistant": ("homeassistant", 0x1298C3)
-        case "docker:immich": ("immich", 0x4250AF)
-        case "docker:jellyfin": ("jellyfin", 0x0093C6)
-        case "docker:nextcloud": ("nextcloud", 0x0082C9)
-        case "docker:paperless-ngx": ("paperlessngx", 0x17541F)
-        case "docker:mariadb": ("mariadb", 0x003545)
-        default: (nil, 0x44608C)
-        }
-    }
+    var machine = false
 
     var body: some View {
-        let active = circle || item.running || item.state == .paused
-        let (logo, rgb) = mark
+        let active = (!machine && circle) || item.running || item.state == .paused
+        let brand = ServiceBrand.find(item.name, image: item.image, system: machine)
+        let rgb = brand?.rgb ?? 0x44608C
         let tint = Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,
                          blue: Double(rgb & 255) / 255)
-        let size: CGFloat = circle ? 46 : 50
+        let size: CGFloat = machine ? 60 : (circle ? 46 : 50)
         ZStack {
-            RoundedRectangle(cornerRadius: circle ? size / 2 : 17).fill(active ? tint : Color.raidCard)
-            if let logo {
-                Image("Container_" + logo).resizable().scaledToFit().frame(width: size * 0.52)
+            RoundedRectangle(cornerRadius: circle ? size / 2 : 17).fill(active ? tint : (machine ? Color.raidSoft : .raidCard))
+            if let brand {
+                Image("Container_" + brand.name).resizable().scaledToFit().frame(width: size * 0.52)
             } else {
                 Text(verbatim: item.name.prefix(1).uppercased()).font(.title3.bold())
             }
@@ -258,6 +251,7 @@ private struct ContainerIcon: View {
 struct ContainerUpdatePanel: View {
     let store: OverviewStore
     let job: ContainerUpdates.Job
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var lifecycle
 
     var body: some View {
@@ -286,7 +280,15 @@ struct ContainerUpdatePanel: View {
                 Section {
                     if store.updates.running {
                         HStack {
-                            ProgressView()
+                            if job.action == .check {
+                                Image(systemName: "arrow.clockwise")
+                                    .foregroundStyle(.tint)
+                                    .symbolEffect(.rotate, options: .repeating, isActive: !reduceMotion)
+                                    .accessibilityLabel("Checking for updates…")
+                                    .accessibilityIdentifier("updateCheckArrow")
+                            } else {
+                                ProgressView()
+                            }
                             Text(job.action == .check ? "Checking for updates…" : "Updating…")
                                 .accessibilityIdentifier("updateProgress")
                         }
@@ -306,7 +308,7 @@ struct ContainerUpdatePanel: View {
         .task(id: store.updates.running) {
             guard store.updates.running else { return }
             do {
-                try await Task.sleep(for: job.action == .check ? .milliseconds(750) : .seconds(3))
+                try await Task.sleep(for: job.action == .check ? .milliseconds(2200) : .seconds(3))
                 guard lifecycle == .active else { store.cancelUpdate(job); return }
                 await store.finishUpdate(job)
             } catch { store.cancelUpdate(job) }

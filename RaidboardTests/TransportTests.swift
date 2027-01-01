@@ -80,6 +80,36 @@ final class TransportTests: XCTestCase {
         XCTAssertEqual(store.phase, .loading)
     }
 
+    @MainActor func testSwitchWhileReadingForecastCancelsAndDropsPreviousMetrics() async {
+        let trace = Trace(stop: .history, fault: .sleep)
+        let store = OverviewStore(reader: DemoReader(send: { try await trace.receive($0) }))
+        let pending = Task { [id = store.sessionID] in await store.reload(for: id) }
+        await trace.waitFor(.history)
+        store.switchTo(DemoReader(profile: .studio))
+        await store.reload(for: store.sessionID)
+        await pending.value
+        await trace.assertCancelled()
+        guard case .ready(let next) = store.phase else { return XCTFail() }
+        XCTAssertEqual(next.name, "Demo-Studio")
+    }
+
+    func testOnlyLongHistoryAfterValidPluginAndLogPermission() async throws {
+        for stop in [ReadOperation.plugins, .pluginStatus, .history] {
+            let trace = Trace(stop: stop, fault: .denied)
+            let result = try await DemoReader(send: { try await trace.receive($0) }).read()
+            let calls = await trace.requests.map(\.operation)
+            XCTAssertEqual(result.warnings.map(\.name), ["disk3"])
+            XCTAssertEqual(calls.last, stop)
+            XCTAssertFalse(calls.contains(.historyDay) || calls.contains(.historyWeek))
+        }
+        let trace = Trace()
+        let me = String(decoding: try DemoReader().bytes(.me), as: UTF8.self)
+        let denied = me.replacingOccurrences(of: "LOGS", with: "OTHER")
+        _ = try await DemoReader(overrides: [.me: Data(denied.utf8)], send: { try await trace.receive($0) }).read()
+        let calls = await trace.requests.map(\.operation)
+        XCTAssertTrue(Set(calls).isDisjoint(with: [.plugins, .pluginStatus, .history]))
+    }
+
     func testStudioDoesNotRequestRestrictedOrUnsupportedFields() async throws {
         let trace = Trace()
         let studio = DemoReader(profile: .studio, send: { try await trace.receive($0) })

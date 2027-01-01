@@ -172,10 +172,9 @@ struct SettingsScreen: View {
                         } label: {
                             ManagementRow(title: "Navigation bar", subtitle: "Choose visible tabs", icon: "rectangle.bottomthird.inset.filled")
                         }.accessibilityIdentifier("tabVisibility")
-                        Label("Language follows the iOS app language.", systemImage: "globe")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 8)
+                        NavigationLink { LanguageScreen() } label: {
+                            ManagementRow(title: "Language", subtitle: "German, English and Spanish", icon: "globe")
+                        }.accessibilityIdentifier("settingsLanguage")
                     }
                     group("About") {
                         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
@@ -193,7 +192,7 @@ struct SettingsScreen: View {
                             ManagementRow(title: "Credits", subtitle: "Licenses", icon: "heart")
                         }.accessibilityIdentifier("settingsCredits")
                         NavigationLink {
-                            DemoPrivacyScreen()
+                            PrivacyScreen(demo: true)
                         } label: {
                             ManagementRow(title: "Privacy", subtitle: "On this iPhone", icon: "hand.raised")
                         }.accessibilityIdentifier("settingsPrivacy")
@@ -203,7 +202,7 @@ struct SettingsScreen: View {
                 .padding(18)
             }
             .background(Color.raidBackground)
-            .navigationTitle("Settings")
+            .navigationTitle(String(localized: "Settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Close", action: close).accessibilityIdentifier("done") }
             .sheet(isPresented: $plugin) { PluginScreen(profile: profile) }
@@ -303,7 +302,7 @@ private struct LayoutEditor: View {
     }
 }
 
-private struct TabEditor: View {
+struct TabEditor: View {
     @Binding var tabs: TabVisibility
     let close: () -> Void
 
@@ -323,6 +322,7 @@ private struct TabEditor: View {
             Button("Show all tabs") { tabs = TabVisibility() }
                 .accessibilityIdentifier("restoreTabs")
         }
+        .raidList()
         .navigationTitle("Navigation bar")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Close", action: close).accessibilityIdentifier("done") }

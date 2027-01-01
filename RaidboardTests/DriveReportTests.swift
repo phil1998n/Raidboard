@@ -16,6 +16,17 @@ final class DriveReportTests: XCTestCase {
         }
     }
 
+    func testImpossibleFutureOrIncompleteRunCannotTurnIntoAValidEmptyHistory() throws {
+        for row in [
+            #"{"date":"2099-12-01T10:00:00Z","status":"COMPLETED"}"#,
+            #"{"date":null,"errors":-1,"status":"FAILED"}"#,
+            #"{"date":"2026-03-01T12:00:00Z","duration":-10,"status":"FAILED"}"#
+        ] {
+            let raw = #"{"extensions":{"fixtureProfile":"tower"},"data":{"parityHistory":[\#(row)]}}"#
+            XCTAssertThrowsError(try DemoReader(overrides: [.parityHistory: Data(raw.utf8)]).parityRuns())
+        }
+    }
+
     func testHistoryRejectsPartialOrForeignResponses() throws {
         for json in [
             #"{"errors":[{"message":"PRIVATE"}],"data":{"parityHistory":[]}}"#,

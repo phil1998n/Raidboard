@@ -11,6 +11,10 @@ func bytes(_ value: Int64) -> String {
     return (Double(value) / Double(unit)).formatted(.number.precision(.fractionLength(0...2))) + " " + label
 }
 
+func storageBytes(_ value: Int64?) -> String {
+    value.map { DockerStats.bytes($0) } ?? String(localized: "Unavailable")
+}
+
 struct Usage: View {
     let used, total: Int64
     var body: some View {
@@ -18,7 +22,7 @@ struct Usage: View {
         if used % tb == 0 && total % tb == 0 {
             Text("\(used / tb) of \(total / tb) TB used")
         } else {
-            Text(verbatim: bytes(used) + " / " + bytes(total))
+            Text(verbatim: DockerStats.bytes(used) + " / " + DockerStats.bytes(total))
         }
     }
 }
@@ -32,7 +36,7 @@ struct Meter: View {
             Capsule().fill(.gray.opacity(0.35))
                 .overlay(alignment: .leading) {
                     Capsule().fill(Color.raidOrange)
-                        .frame(width: proxy.size.width * CGFloat(used) / CGFloat(max(1, total)))
+                        .frame(width: proxy.size.width * CGFloat(StorageReading.valid(used, for: total) ?? 0) / CGFloat(max(1, total)))
                 }
         }
         .frame(height: 9)
@@ -49,12 +53,12 @@ extension Overview.Disk {
 }
 
 struct DiskDetail: View {
-    let profile: DemoProfile
+    let origin: DashboardOrigin
     let disk: Overview.Disk
 
     var body: some View {
         List {
-            Section("Demo · Read only") {
+            Section(origin.sectionTitle) {
                 if disk.warning {
                     Label("Check drive", systemImage: "exclamationmark.triangle.fill")
                 }
@@ -68,10 +72,10 @@ struct DiskDetail: View {
                     .accessibilityLabel("Read errors")
                     .accessibilityValue(Text(verbatim: disk.errors?.formatted() ?? String(localized: "Unavailable")))
                     .accessibilityIdentifier("readErrors")
-                if let free = disk.free { LabeledContent("Free space", value: bytes(free)) }
+                LabeledContent("Free space", value: storageBytes(disk.free))
                 if let capacity = disk.capacity { LabeledContent("Capacity", value: bytes(capacity)) }
             }
-            if profile == .tower {
+            if case .demo(let profile) = origin, profile == .tower {
                 NavigationLink { SavedSMARTScreen(profile: profile, disk: disk) } label: {
                     Label("SMART", systemImage: "waveform.path.ecg")
                 }.accessibilityIdentifier("smart-report")
