@@ -9,6 +9,8 @@ Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible 
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-apoyar-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
 
+<a href="https://youtu.be/R5N_OryQdEs"><img src="docs/video.webp" width="97%" alt="Ver el vídeo de Raidboard en YouTube"></a>
+
 <p>
 <img src="docs/screenshots/es/overview.jpg" width="16%" alt="Resumen">
 <img src="docs/screenshots/es/storage.jpg" width="16%" alt="Discos">
@@ -18,7 +20,7 @@ Gratuita, de código abierto, sin cuenta y sin rastreo. La app está disponible 
 <img src="docs/screenshots/es/log.jpg" width="16%" alt="Registro completo de un contenedor">
 </p>
 
-<sub>Las imágenes muestran datos inventados.</sub>
+<sub>Las imágenes muestran datos inventados. El vídeo muestra la app de Android.</sub>
 
 > **La versión para el App Store está en preparación.** Hasta entonces puedes [compilar la app](#compilar) tú mismo. ¿Buscas la app de Android? Está en la [página principal](https://github.com/phil1998n/Raidboard/blob/main/README.es.md).
 

@@ -9,6 +9,8 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-unterstützen-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
 
+<a href="https://youtu.be/wDfocFYr0TM"><img src="docs/video.webp" width="97%" alt="Raidboard-Video auf YouTube ansehen"></a>
+
 <p>
 <img src="docs/screenshots/de/overview.jpg" width="16%" alt="Übersicht">
 <img src="docs/screenshots/de/storage.jpg" width="16%" alt="Speicher">
@@ -18,7 +20,7 @@ Kostenlos, Open Source, ohne Konto und ohne Tracking. Die App gibt es auf Deutsc
 <img src="docs/screenshots/de/log.jpg" width="16%" alt="Ganzes Container-Log">
 </p>
 
-<sub>Die Bilder zeigen erfundene Daten.</sub>
+<sub>Die Bilder zeigen erfundene Daten. Das Video zeigt die Android-App.</sub>
 
 > **Die Fassung für den App Store ist in Vorbereitung.** Bis dahin kannst du die App [selbst bauen](#bauen). Du suchst die Android-App? Sie ist auf der [Hauptseite](https://github.com/phil1998n/Raidboard/blob/main/README.de.md).
 

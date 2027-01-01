@@ -9,6 +9,8 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/phil1998n)
 
+<a href="https://youtu.be/6ezW9obPMv0"><img src="docs/video.webp" width="97%" alt="Watch the Raidboard video on YouTube"></a>
+
 <p>
 <img src="docs/screenshots/en/overview.jpg" width="16%" alt="Overview">
 <img src="docs/screenshots/en/storage.jpg" width="16%" alt="Storage">
@@ -18,7 +20,7 @@ Free, open source, no account, no tracking. The app speaks English, German and S
 <img src="docs/screenshots/en/log.jpg" width="16%" alt="Full container log">
 </p>
 
-<sub>The pictures show made-up data.</sub>
+<sub>The pictures show made-up data. The video shows the Android app.</sub>
 
 > **The App Store version is in preparation.** Until then you can [build the app yourself](#building). Looking for the Android app? It is on the [main page](https://github.com/phil1998n/Raidboard).
 
