@@ -39,6 +39,7 @@ import io.github.phil1998n.raidboard.data.store.OverviewArea
 import io.github.phil1998n.raidboard.domain.*
 import io.github.phil1998n.raidboard.ui.components.*
 import io.github.phil1998n.raidboard.ui.screens.plugin.*
+import io.github.phil1998n.raidboard.ui.screens.storage.ForecastCard
 import io.github.phil1998n.raidboard.ui.screens.storage.ParityCard
 import io.github.phil1998n.raidboard.ui.state.OverviewUiState
 import io.github.phil1998n.raidboard.ui.state.ServerSummary
@@ -65,6 +66,7 @@ class OverviewActions(
     val onAction: (ServerAction) -> Unit,
     val onSetUpAccess: (() -> Unit)? = null,
     val onTerminal: () -> Unit,
+    val onFiles: () -> Unit,
     val onNetwork: () -> Unit,
     val onWake: () -> Unit,
     val onHistory: () -> Unit = {},
@@ -176,6 +178,8 @@ private fun LazyListScope.attention(state: OverviewUiState, statusHidden: Boolea
     if (statusHidden && storage != null && storage.hasProblems) block("status") { StatusRows(storage, actions) }
     // Läuft der Server auf Akku, ist das gerade das Wichtigste.
     state.currentUps?.takeIf { it.state != UpsStatus.State.ONLINE }?.let { block("ups") { UpsCard(it) } }
+    // Steht nur da, wenn der Platz wirklich knapp wird.
+    if (state.forecasts.isNotEmpty()) block("forecast") { ForecastCard(state.forecasts, onClick = actions.onStorage) }
     state.plugin?.brokenPools.orEmpty().forEach { block("pool/${it.name}") { BrokenPoolCard(it) } }
     if (state.storage.failure != null && state.system.failure == null) block("storageFailure") {
         SectionContent(state.storage, actions.onRetry) {}
@@ -288,15 +292,23 @@ private fun ServerCard(server: ServerSummary, index: Int, height: Dp, state: Ove
             ),
         )
         // Auch ohne Antwort der API sichtbar: Dann hilft das Terminal am meisten.
-        if (server.active && !state.access.viewOnly) RoundButton(
-            R.drawable.ic_terminal_window, stringResource(R.string.open_terminal, server.name), actions.onTerminal,
-            Modifier.align(Alignment.TopStart).padding(16.dp), container = Color.White, content = Ink, size = 56.dp,
-        )
+        val shortcuts = server.active && !state.access.viewOnly
+        if (shortcuts) Column(Modifier.align(Alignment.TopStart).padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            RoundButton(
+                R.drawable.ic_terminal_window, stringResource(R.string.open_terminal, server.name), actions.onTerminal,
+                container = Color.White, content = Ink, size = 56.dp,
+            )
+            RoundButton(
+                R.drawable.ic_folder, stringResource(R.string.open_files, server.name), actions.onFiles,
+                container = Color.White, content = Ink, size = 56.dp,
+            )
+        }
         if (server.active && storage.data != null) ServerMenu(
             server.name, storage.data, state.access, state.powerSupported, actions.onAction, actions.onSetUpAccess,
             Modifier.align(Alignment.TopEnd).padding(16.dp),
         )
-        Column(Modifier.fillMaxWidth().padding(18.dp), Arrangement.spacedBy(14.dp)) {
+        // Mit großer Schrift wächst die Karte, statt dass der Text unter die Knöpfe gerät.
+        Column(Modifier.fillMaxWidth().padding(top = if (shortcuts) 132.dp else 0.dp).padding(18.dp), Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(horizontal = 6.dp)) {
                 Text(label, color = Color(0xFFFFE3CF), style = MaterialTheme.typography.labelMedium)
                 Text(

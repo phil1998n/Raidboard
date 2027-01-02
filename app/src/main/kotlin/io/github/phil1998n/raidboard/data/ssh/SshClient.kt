@@ -14,6 +14,7 @@ import com.jcraft.jsch.JSchAlgoNegoFailException
 import com.jcraft.jsch.JSchException
 import com.jcraft.jsch.JSchHostKeyException
 import com.jcraft.jsch.Session
+import com.jcraft.jsch.SocketFactory
 import com.jcraft.jsch.UserInfo
 import io.github.phil1998n.raidboard.domain.SshFailure
 import io.github.phil1998n.raidboard.domain.TerminalSession
@@ -29,6 +30,10 @@ import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
@@ -50,7 +55,9 @@ class SshClient(private val hosts: List<String>, private val port: Int, private 
             hostKeyRepository = keys
             if (login is SshLogin.Key) addIdentity(KeyIdentity(login.keys), null)
         }
+        val line = Line()
         val session = jsch.getSession("root", host, port).apply {
+            setSocketFactory(line)
             ALGORITHMS.forEach(::setConfig)
             setConfig("server_host_key", keys.algorithms)
             setConfig("PreferredAuthentications", if (login is SshLogin.Key) "publickey" else "password,keyboard-interactive")
@@ -66,10 +73,10 @@ class SshClient(private val hosts: List<String>, private val port: Int, private 
         try {
             runInterruptible(Dispatchers.IO) { session.connect(CONNECT_TIMEOUT) }
         } catch (e: Exception) {
-            withContext(NonCancellable + Dispatchers.IO) { session.disconnect() }
+            line.orCut { session.disconnect() }
             throw if (e is JSchException) e.translate(keys) else e
         }
-        return SshConnection(session)
+        return SshConnection(session, line)
     }
 
     private suspend fun reachableHost(): String {
@@ -99,7 +106,7 @@ class SshClient(private val hosts: List<String>, private val port: Int, private 
     }
 
     companion object {
-        private const val CONNECT_TIMEOUT = 10_000
+        internal const val CONNECT_TIMEOUT = 10_000
 
         /**
          * Nur Verfahren, die Android ohne Zusatzbibliothek kann und die heute als sicher gelten. OpenSSH auf Unraid
@@ -169,7 +176,38 @@ private class PasswordAnswers(private val password: String) : UserInfo, com.jcra
     ): Array<String>? = if (prompt.isEmpty()) emptyArray() else if (prompt.size == 1 && !echo[0]) arrayOf(password) else null
 }
 
-class SshConnection internal constructor(private val session: Session) {
+/**
+ * Die Leitung selbst. Stockt das Netz, blockiert das Schreiben und hält dabei die Sperren, die JSch auch zum Trennen
+ * braucht. Dann hilft nur, sie zu kappen.
+ */
+internal class Line : SocketFactory {
+    @Volatile private var socket: Socket? = null
+
+    override fun createSocket(host: String, port: Int) = Socket().also {
+        socket = it
+        it.connect(InetSocketAddress(host, port), SshClient.CONNECT_TIMEOUT)
+    }
+    override fun getInputStream(socket: Socket): InputStream = socket.getInputStream()
+    override fun getOutputStream(socket: Socket): OutputStream = socket.getOutputStream()
+
+    suspend fun orCut(end: () -> Unit) = withContext(NonCancellable + Dispatchers.IO) {
+        val cut = launch {
+            delay(PATIENCE_MILLIS)
+            runCatching { socket?.close() }
+        }
+        try {
+            end()
+        } finally {
+            cut.cancel()
+        }
+    }
+
+    private companion object {
+        const val PATIENCE_MILLIS = 3_000L
+    }
+}
+
+class SshConnection internal constructor(private val session: Session, private val line: Line) {
     /** Öffnet eine Shell. Mit ihr endet auch die Verbindung. [command] läuft darin statt der normalen Anmeldung. */
     suspend fun openTerminal(command: String?, columns: Int, rows: Int, exportCommand: String? = null): TerminalSession = runInterruptible(Dispatchers.IO) {
         val channel: Channel = if (command == null) {
@@ -218,7 +256,42 @@ class SshConnection internal constructor(private val session: Session) {
                 channel.awaitExit() == 0
             }
         } finally {
-            withContext(NonCancellable + Dispatchers.IO) { channel.disconnect() }
+            line.orCut { channel.disconnect() }
+        }
+    }
+
+    /**
+     * Führt [command] aus, schreibt fortlaufend nach [output] und füttert ihn über [input]. Liefert den Rückgabewert oder
+     * `null` bei abgerissener Verbindung. Ein Abbruch schließt den Kanal, denn das Schreiben lässt sich sonst nicht unterbrechen.
+     */
+    suspend fun run(command: String, output: OutputStream, errors: OutputStream, input: ((OutputStream) -> Unit)? = null): Int? = coroutineScope {
+        val channel = withContext(Dispatchers.IO) { session.openChannel("exec") as ChannelExec }
+        val guard = launch {
+            try {
+                awaitCancellation()
+            } finally {
+                line.orCut { channel.disconnect() }
+            }
+        }
+        try {
+            runInterruptible(Dispatchers.IO) {
+                channel.setCommand(command)
+                channel.setErrStream(errors)
+                val stream = channel.inputStream
+                val sink = if (input == null) null else OpenOnly(channel, channel.outputStream)
+                channel.connect(10_000)
+                if (sink != null && input != null) try {
+                    sink.use(input)
+                } catch (e: SourceFailure) {
+                    throw e
+                } catch (_: IOException) {
+                    // Der Befehl hat vorher aufgegeben, etwa bei vollem Laufwerk. Der Rückgabewert sagt, warum.
+                }
+                stream.copyTo(output, 32 * 1024)
+                channel.awaitExit()
+            }
+        } finally {
+            guard.cancel()
         }
     }
 
@@ -231,7 +304,7 @@ class SshConnection internal constructor(private val session: Session) {
     /** Nimmt den Schlüssel wieder heraus. */
     suspend fun revoke(keys: KeyPair): Boolean = execute(REVOKE, keys.authorizedKey() + "\n").first == 0
 
-    suspend fun close() = withContext(NonCancellable + Dispatchers.IO) { session.disconnect() }
+    suspend fun close() = line.orCut { session.disconnect() }
 
     private companion object {
         const val AUTHORIZE = "umask 077; read -r key && f=\$HOME/.ssh/authorized_keys && mkdir -p \$HOME/.ssh && touch \"\$f\" && " +
@@ -239,6 +312,17 @@ class SshConnection internal constructor(private val session: Session) {
         const val REVOKE = "umask 077; read -r key && f=\$HOME/.ssh/authorized_keys && { [ ! -f \"\$f\" ] || " +
             "{ grep -vxF -- \"\$key\" \"\$f\" > \"\$f.raidboard\"; [ \$? -le 1 ] && cat \"\$f.raidboard\" > \"\$f\"; r=\$?; rm -f \"\$f.raidboard\"; [ \$r -eq 0 ]; }; }"
     }
+}
+
+/** JSch verwirft nach dem Schließen still, was noch kommt. Ein Abbruch läse die Datei sonst trotzdem bis zum Ende. */
+private class OpenOnly(private val channel: ChannelExec, private val target: OutputStream) : OutputStream() {
+    override fun write(byte: Int) = write(byteArrayOf(byte.toByte()), 0, 1)
+    override fun write(bytes: ByteArray, offset: Int, length: Int) {
+        if (channel.isClosed || !channel.isConnected) throw IOException("channel closed")
+        target.write(bytes, offset, length)
+    }
+    override fun flush() = target.flush()
+    override fun close() = target.close()
 }
 
 /** Der Rückgabewert kommt erst kurz nach dem Ende der Ausgabe. */

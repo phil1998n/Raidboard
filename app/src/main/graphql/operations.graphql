@@ -55,6 +55,11 @@ query ContainersBasic {
   }
 }
 
+# Der Server misst dafür jeden Container aus. Deshalb nie nebenbei, nur auf Wunsch.
+query ContainerSizes {
+  docker { id containers { id sizeRootFs sizeRw sizeLog } }
+}
+
 query ContainerLogs($id: PrefixedID!, $tail: Int!) {
   docker { id logs(id: $id, tail: $tail) { containerId lines { timestamp message } } }
 }

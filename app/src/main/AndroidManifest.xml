@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -7,6 +8,10 @@
     <!-- Beides nur für die freiwilligen Benachrichtigungen. Der Neustart betrifft nur den geplanten Auftrag. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Damit Hoch- und Herunterladen nach dem Verlassen der App zu Ende läuft: ab Android 14 als Auftrag, davor als Dienst. -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" android:maxSdkVersion="33" />
 
     <!-- Nur für die freiwilligen Sofortmeldungen des Raidboard-Plugins: Die Play-Dienste stellen sie zu. -->
     <queries>
@@ -74,6 +79,56 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- „Teilen“ aus anderen Apps. Nimmt nur Dateien an, das Ziel wählt danach immer jemand in der App. -->
+        <activity
+            android:name=".transfer.ShareActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/share_target"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+        <!-- Gibt einzelne Kopien zum Öffnen an andere Apps, nur mit ausdrücklichem Leserecht. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_copies" />
+        </provider>
+        <service
+            android:name=".tile.ServerTile"
+            android:exported="true"
+            android:icon="@drawable/ic_hard_drives"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".work.TransferJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            tools:targetApi="34" />
+        <service
+            android:name=".work.TransferService"
+            android:enabled="@bool/transfer_service"
+            android:exported="false" />
+        <service
+            android:name=".work.UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name=".work.CancelTransfers"
+            android:exported="false" />
         <!--
             Sofortmeldungen über die Play-Dienste. Ab Werk aus, die App schaltet ihn erst mit dem ersten verbundenen Server ein.
             Senden darf nur, wer Googles Recht dafür hat, und angezeigt wird nur, was der eigene Server verschlüsselt hat.

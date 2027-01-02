@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ab Android 14 übernimmt ein Auftrag, siehe TransferJob. -->
+    <bool name="transfer_service">false</bool>
+</resources>

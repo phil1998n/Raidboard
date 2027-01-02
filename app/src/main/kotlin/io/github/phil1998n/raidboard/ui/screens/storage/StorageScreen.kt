@@ -7,9 +7,9 @@ package io.github.phil1998n.raidboard.ui.screens.storage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +38,7 @@ import io.github.phil1998n.raidboard.ui.state.StorageUiState
 import io.github.phil1998n.raidboard.ui.theme.Ink
 import io.github.phil1998n.raidboard.ui.theme.Orange
 import io.github.phil1998n.raidboard.ui.theme.Raid
+import kotlin.math.roundToInt
 
 @Composable
 fun arrayStateText(storage: StorageStatus): String = when (storage.state) {
@@ -97,6 +98,8 @@ fun StorageScreen(
         block("tabs") {
             Tabs(listOf(stringResource(R.string.array), stringResource(R.string.pools), stringResource(R.string.shares)), tab, { tab = it })
         }
+        val shown = state.forecasts.filter { it.isArray == (tab == 0) }
+        if (tab < 2 && shown.isNotEmpty()) block("forecast") { ForecastCard(shown) }
         when (tab) {
             0 -> arrayTab(state, onAction, onDisk, onParityHistory, onRetry, onCheckCertificate)
             1 -> block("pools") {
@@ -264,6 +267,25 @@ private fun DiskRow(disk: Disk, onDisk: (Disk) -> Unit) = IconRow(
     leading = { IconDisc(R.drawable.ic_hard_drive) },
     trailing = { RaidIcon(R.drawable.ic_caret_right, tint = Raid.colors.muted, size = 20.dp) },
 )
+
+/** Wann der Platz ausgeht. */
+@Composable
+fun ForecastCard(forecasts: List<Forecast>, onClick: (() -> Unit)? = null) = RaidCard(Modifier.fillMaxWidth(), onClick = onClick) {
+    forecasts.forEach { forecast ->
+        val name = if (forecast.isArray) stringResource(R.string.forecast_array) else diskLabel(forecast.name)
+        val weeks = (forecast.days / 7).roundToInt()
+        val months = (forecast.days / 30.4).roundToInt()
+        IconRow(
+            when {
+                forecast.days < 7 -> stringResource(R.string.forecast_soon, name)
+                weeks < 9 -> stringResource(R.string.forecast_text, name, pluralStringResource(R.plurals.forecast_weeks, weeks, weeks))
+                else -> stringResource(R.string.forecast_text, name, pluralStringResource(R.plurals.forecast_months, months, months))
+            },
+            stringResource(R.string.forecast_basis, percentText(forecast.usedPercent)),
+            leading = { IconDisc(R.drawable.ic_chart_line, container = Raid.colors.soft, content = if (forecast.days < 30) Raid.colors.bad else Raid.colors.warning) },
+        )
+    }
+}
 
 /** Fortschritt der Paritätsprüfung oder das letzte Ergebnis. */
 @Composable

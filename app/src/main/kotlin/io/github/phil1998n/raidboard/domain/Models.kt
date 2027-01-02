@@ -195,6 +195,22 @@ data class Container(
     val ports: List<String>,
 )
 
+/** Platz auf der Platte. `null` heißt: Der Server nennt den Wert nicht. */
+data class ContainerSize(
+    /** Alles, was der Container sieht, also samt Image. Das teilen sich Container mit demselben Image. */
+    val totalBytes: Long?,
+    /** Seit dem Anlegen geschrieben, außerhalb von Freigaben. */
+    val ownBytes: Long?,
+    val logBytes: Long?,
+) {
+    /** Ein so großes Log füllt auf Dauer das Docker-Image. */
+    val isLogLarge: Boolean get() = (logBytes ?: 0) >= 500_000_000
+
+    companion object {
+        val NONE = ContainerSize(null, null, null)
+    }
+}
+
 /** Live-Auslastung. [cpuPercent] kann bei mehreren Kernen über 100 liegen. */
 data class ContainerStats(val cpuPercent: Double, val memoryBytes: Long?, val memoryPercent: Double)
 

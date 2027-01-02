@@ -13,6 +13,7 @@ import org.apache.sshd.common.config.keys.AuthorizedKeyEntry
 import org.apache.sshd.common.config.keys.KeyUtils
 import org.apache.sshd.common.keyprovider.KeyPairProvider
 import org.apache.sshd.common.util.io.PathUtils
+import org.apache.sshd.core.CoreModuleProperties
 import org.apache.sshd.server.SshServer
 import org.apache.sshd.server.channel.ChannelSession
 import org.apache.sshd.server.shell.ProcessShellFactory
@@ -21,6 +22,11 @@ import org.apache.sshd.server.shell.ProcessShellFactory
 class FakeSsh(private val home: File) : AutoCloseable {
     val password = "rootpass"
     val passwordsSeen = CopyOnWriteArrayList<String>()
+    val commandsSeen = CopyOnWriteArrayList<String>()
+    /** Was das Profil des Servers vor jedem Befehl ausgibt. */
+    @Volatile var greeting = ""
+    /** Shell-Zeilen vor jedem Befehl, etwa um einen anderen Befehl zu ersetzen. */
+    @Volatile var prelude = ""
     val authorizedKeys = File(home, ".ssh/authorized_keys")
     private val shell = listOf("/bin/sh", "/system/bin/sh").first { File(it).exists() }
     var hostKeys = ecKeys()
@@ -43,12 +49,18 @@ class FakeSsh(private val home: File) : AutoCloseable {
                 .any { KeyUtils.compareKeys(it.resolvePublicKey(null, null), key) }
         }
         setCommandFactory { channel, command ->
-            val script = File.createTempFile("command", ".sh", home).apply { writeText("export HOME=${home.path}\n$command") }
+            commandsSeen += command
+            val script = File.createTempFile("command", ".sh", home).apply { writeText("export HOME=${home.path}\n$prelude\n${greeting()}$command") }
             Shell(shell, script.path).createShell(channel)
         }
         shellFactory = Shell(shell, "-i")
         start()
     }
+
+    private fun greeting() = if (greeting.isEmpty()) "" else "printf '" + greeting.replace("\u0000", "\\000") + "'\n"
+
+    /** So viel darf ein Kanal schicken, ohne dass der Server es bestätigt. */
+    fun setWindow(bytes: Long) = CoreModuleProperties.WINDOW_SIZE.set(server, bytes)
 
     val port get() = server.port
     val fingerprint: String get() = KeyUtils.getFingerPrint(hostKeys.public)

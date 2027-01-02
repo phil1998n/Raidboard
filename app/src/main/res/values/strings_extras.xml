@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Anheften, Speicherbedarf, Updates in der Statusleiste, Prognose, Kachel -->
+    <string name="pin_container">Pin</string>
+    <string name="unpin_container">Unpin</string>
+    <string name="section_pinned">Pinned</string>
+    <string name="container_storage">Storage</string>
+    <string name="container_storage_show">Show storage used</string>
+    <string name="container_storage_hint">The server has to count first. That can take a while.</string>
+    <string name="container_storage_loading">Server is counting…</string>
+    <string name="container_size_log">Log</string>
+    <string name="container_size_own">Own data</string>
+    <string name="container_size_own_text">Written since the container was created. It is lost with an update.</string>
+    <string name="container_size_total">With image</string>
+    <string name="container_size_total_text">Containers with the same image share it.</string>
+    <string name="container_log_large">This log is unusually large. Often a container keeps repeating an error.</string>
+    <string name="container_size_unsupported">This Unraid API doesn\'t provide these values.</string>
+    <string name="update_running">Updating %1$s</string>
+    <string name="update_running_all">Updating containers</string>
+    <string name="update_finished">%1$s updated</string>
+    <string name="update_finished_all">Containers updated</string>
+    <string name="update_failed">Update of %1$s failed</string>
+    <string name="update_failed_all">Not all containers were updated</string>
+    <string name="update_unknown">Update may still be running</string>
+    <string name="update_unknown_text">The server stopped answering. Check in Raidboard.</string>
+    <string name="work_running">Raidboard is working</string>
+    <string name="work_finished">Raidboard is done</string>
+    <string name="forecast_array">Array</string>
+    <string name="forecast_text">%1$s full in about %2$s</string>
+    <string name="forecast_soon">%1$s full in less than a week</string>
+    <string name="forecast_basis">%1$s used. Estimated from how it grew recently.</string>
+    <string name="tile_label">Unraid server</string>
+    <string name="tile_locked">App is locked</string>
+    <string name="tile_no_server">No server</string>
+    <string name="tile_offline">Not reachable</string>
+    <string name="tile_check">Open app</string>
+    <string name="tile_loading">Loading…</string>
+    <string name="tile_ok">%1$s used</string>
+    <string name="tile_stopped">Array stopped</string>
+    <string name="tile_add">Quick Settings tile</string>
+    <string name="tile_add_text">Server status when you swipe down</string>
+    <plurals name="forecast_weeks">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <plurals name="forecast_months">
+        <item quantity="one">%d month</item>
+        <item quantity="other">%d months</item>
+    </plurals>
+    <plurals name="tile_problems">
+        <item quantity="one">%d disk needs attention</item>
+        <item quantity="other">%d disks need attention</item>
+    </plurals>
+</resources>

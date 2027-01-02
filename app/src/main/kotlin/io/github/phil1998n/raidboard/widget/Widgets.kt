@@ -15,6 +15,7 @@ import io.github.phil1998n.raidboard.AppContainer
 import io.github.phil1998n.raidboard.background.AskedJobs
 import io.github.phil1998n.raidboard.background.BackgroundAccess
 import io.github.phil1998n.raidboard.background.HomeNetwork
+import io.github.phil1998n.raidboard.background.HttpConsent
 import io.github.phil1998n.raidboard.background.meansOffline
 import io.github.phil1998n.raidboard.data.attempt
 import io.github.phil1998n.raidboard.data.store.AppData
@@ -127,6 +128,14 @@ class Widgets(
         val server = data.server(id, app)
             ?: return if (data.settings(id).server != null) WidgetContent.ServerRemoved else WidgetContent.NoServer
         return WidgetContent.Values(server.name, data.servers[server.id] ?: WidgetServer(), refreshing)
+    }
+
+    /** Gilt nur, solange ein Widget diesen Server zeigen darf. */
+    suspend fun httpConsent(server: Server): HttpConsent? {
+        val app = app()
+        val data = store.read()
+        if (ids.none { data.settings(it).httpInBackground && data.visibleServer(it, app)?.id == server.id }) return null
+        return data.servers[server.id]?.network?.let { HttpConsent(data.salt, it) }
     }
 
     /** Der Server hinter einem Tipp auf das Widget. Immer einer, den die App kennt. */

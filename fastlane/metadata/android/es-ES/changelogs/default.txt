@@ -1,13 +1,9 @@
-Novedades de la 1.2:
+Novedades de la 1.3:
 
-• Busca y guarda el registro completo del contenedor, consola incluida
-• Inicia el mover, suspende discos, valores SMART
-• Enciende el servidor en casa (Wake-on-LAN)
-
-Con el plugin de Raidboard, opcional, en Unraid:
-• Mensajes instantáneos cifrados
-• Historial de semanas
-• Acciones programadas
-• Tarjeta gráfica, ventiladores y ZFS
-• SMART de discos en reposo, actualizaciones de plugins
-• Encuentra el servidor en la red
+• Gestor de archivos para tus recursos: ver, subir, descargar, cambiar de nombre, mover y eliminar con papelera
+• Comparte archivos de otras apps con Raidboard
+• Fija contenedores y mira cuánto espacio ocupan con su registro
+• Actualizaciones y transferencias en las notificaciones
+• Mosaico para los ajustes rápidos
+• Con el plugin de Raidboard: previsión cuando queda poco espacio
+• Los títulos largos ya no se cortan

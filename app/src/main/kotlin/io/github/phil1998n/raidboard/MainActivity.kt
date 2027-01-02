@@ -6,11 +6,13 @@ package io.github.phil1998n.raidboard
 
 import android.Manifest
 import android.app.KeyguardManager
+import android.app.StatusBarManager
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -33,6 +35,7 @@ import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.phil1998n.raidboard.tile.ServerTile
 import io.github.phil1998n.raidboard.ui.navigation.Platform
 import io.github.phil1998n.raidboard.ui.navigation.RaidboardApp
 import io.github.phil1998n.raidboard.ui.screens.lock.LockScreen
@@ -146,6 +149,16 @@ class MainActivity : FragmentActivity(), Platform {
 
     override fun addWidget() {
         AppWidgetManager.getInstance(this)?.requestPinAppWidget(ComponentName(this, ServerWidget::class.java), null, null)
+    }
+
+    override val canAddTile: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+    override fun addTile() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val texts = inAppLanguage()
+        getSystemService(StatusBarManager::class.java).requestAddTileService(
+            ComponentName(this, ServerTile::class.java), texts.getString(R.string.tile_label), Icon.createWithResource(this, R.drawable.ic_hard_drives), mainExecutor,
+        ) {}
     }
 
     override val watcher: Watcher get() = (application as RaidboardApplication).watcher

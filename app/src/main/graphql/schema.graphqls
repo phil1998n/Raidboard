@@ -258,6 +258,9 @@ type DockerContainer {
   iconUrl: String
   webUiUrl: String
   isUpdateAvailable: Boolean
+  sizeRootFs: BigInt
+  sizeRw: BigInt
+  sizeLog: BigInt
 }
 
 type ContainerPort { ip: String privatePort: Int publicPort: Int type: ContainerPortType! }

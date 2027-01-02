@@ -26,6 +26,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** Im Netz [network], ein Hash mit [salt], darf Raidboard einen Server auch im Hintergrund über http fragen. */
+class HttpConsent(val salt: String, val network: String)
+
 /** Antwort oder Fehler einer Abfrage ohne offene App. */
 class BackgroundAnswer<T>(
     val result: Result<T>,

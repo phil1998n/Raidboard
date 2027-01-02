@@ -144,6 +144,25 @@ class AppFlowTest {
         waitFor("Abgeschlossen")
     }
 
+    @Test fun pinsAContainerAndCountsItsSpace() {
+        open()
+        openTab("Container")
+        waitFor("jellyfin")
+        compose.onNodeWithText("Angeheftet").assertDoesNotExist()
+        compose.onAllNodes(hasText("jellyfin") and hasClickAction()).onFirst().performScrollTo().performClick()
+        waitFor("Anheften")
+        compose.onNodeWithText("Anheften").performClick()
+        waitFor("Lösen")
+        compose.onNodeWithText("Speicherbedarf anzeigen").performScrollTo().performClick()
+        waitFor("Eigene Daten")
+        waitFor("Mit Image")
+        compose.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("Angeheftet")
+        assertEquals(setOf("jellyfin"), container.store.data.value!!.pinned[Server.DEMO_ID])
+        compose.whileRunning { container.store.setPinned(Server.DEMO_ID, "jellyfin", false) }
+        compose.waitUntilDoesNotExist(hasText("Angeheftet"), 10_000)
+    }
+
     /** Der API-Schlüssel darf hier nichts ändern. Der Neustart hängt allein an der Anmeldung als root. */
     @Test fun signsInAsRootAndRestartsTheServer() = FakeUnraid().use { unraid ->
         unraid.server.start()

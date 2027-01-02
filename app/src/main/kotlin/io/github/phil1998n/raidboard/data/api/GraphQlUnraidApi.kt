@@ -227,6 +227,8 @@ class GraphQlUnraidApi(
 
     override suspend fun containerLogs(id: String, lines: Int) = query(ContainerLogsQuery(id, lines)).toDomain()
 
+    override suspend fun containerSizes() = query(ContainerSizesQuery()).toDomain()
+
     override suspend fun virtualMachines() = query(VirtualMachinesQuery()).toDomain()
 
     override suspend fun unreadCounts() = query(NotificationSummaryQuery()).toDomain()
@@ -331,6 +333,7 @@ class GraphQlUnraidApi(
         val isAction = operation is Mutation<*>
         @Suppress("UNCHECKED_CAST")
         val response = when (operation) {
+            is ContainerSizesQuery -> actions.query(operation).execute()
             is Query<*> -> queries.query(operation).execute()
             is Mutation<*> -> actions.mutation(operation).execute()
             else -> error("unsupported operation")
@@ -356,6 +359,7 @@ class GraphQlUnraidApi(
         is ContainersQuery.Data -> docker == null
         is ContainersBasicQuery.Data -> docker == null
         is ContainerLogsQuery.Data -> docker == null
+        is ContainerSizesQuery.Data -> docker == null
         is VirtualMachinesQuery.Data -> vms?.domains == null
         else -> false
     }

@@ -1,13 +1,9 @@
-Neu in 1.2:
+Neu in 1.3:
 
-• Ganzes Container-Log durchsuchen und speichern, Konsole im Container
-• Mover starten, Platten schlafen legen, SMART-Werte
-• Server im Heimnetz einschalten (Wake-on-LAN)
-
-Mit dem freiwilligen Raidboard-Plugin in Unraid:
-• Verschlüsselte Sofortmeldungen
-• Verlauf über Wochen
-• Geplante Aktionen
-• Grafikkarte, Lüfter und ZFS
-• SMART-Werte schlafender Platten, Plugin-Updates
-• Server im Heimnetz finden
+• Dateimanager für deine Freigaben: ansehen, hoch- und herunterladen, umbenennen, verschieben, löschen mit Papierkorb
+• Dateien aus anderen Apps an Raidboard teilen
+• Container anheften, Speicherbedarf samt Log ansehen
+• Updates und Übertragungen in der Statusleiste
+• Kachel für die Schnelleinstellungen
+• Mit Raidboard-Plugin: Prognose, wenn der Platz knapp wird
+• Lange Titel werden nicht mehr abgeschnitten

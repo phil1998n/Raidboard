@@ -4,12 +4,22 @@
 
 package io.github.phil1998n.raidboard
 
+import android.Manifest
+import android.app.ActivityManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.NetworkOnMainThreadException
+import android.os.ParcelFileDescriptor
+import android.os.Process
+import android.provider.DocumentsContract
+import android.util.Log
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import androidx.activity.compose.setContent
@@ -43,6 +53,7 @@ import io.github.phil1998n.raidboard.data.net.LocalWaker
 import io.github.phil1998n.raidboard.data.net.ServerHttpClient
 import io.github.phil1998n.raidboard.data.net.ServerProbe
 import io.github.phil1998n.raidboard.data.net.sha256
+import io.github.phil1998n.raidboard.data.ssh.DemoFiles
 import io.github.phil1998n.raidboard.data.ssh.KeystoreSshKeys
 import io.github.phil1998n.raidboard.data.ssh.LogBuffer
 import io.github.phil1998n.raidboard.data.ssh.LogEntry
@@ -55,6 +66,9 @@ import io.github.phil1998n.raidboard.data.web.parseSmart
 import io.github.phil1998n.raidboard.domain.ApiFailure
 import io.github.phil1998n.raidboard.domain.ArrayState
 import io.github.phil1998n.raidboard.domain.BrowserSession
+import io.github.phil1998n.raidboard.domain.FileFailure
+import io.github.phil1998n.raidboard.domain.FilePath
+import io.github.phil1998n.raidboard.domain.FileSession
 import io.github.phil1998n.raidboard.domain.MacAddress
 import io.github.phil1998n.raidboard.domain.Server
 import io.github.phil1998n.raidboard.domain.ServerAction
@@ -63,16 +77,23 @@ import io.github.phil1998n.raidboard.domain.SshFailure
 import io.github.phil1998n.raidboard.domain.SshSettings
 import io.github.phil1998n.raidboard.domain.TerminalLogin
 import io.github.phil1998n.raidboard.domain.TerminalTarget
+import io.github.phil1998n.raidboard.transfer.SharedFiles
+import io.github.phil1998n.raidboard.transfer.UploadSource
+import io.github.phil1998n.raidboard.transfer.downloadInto
 import io.github.phil1998n.raidboard.ui.components.FloatingSheet
 import io.github.phil1998n.raidboard.ui.screens.admin.ServerBrowser
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiActions
 import io.github.phil1998n.raidboard.ui.screens.admin.WebUiScreen
 import io.github.phil1998n.raidboard.ui.theme.RaidboardTheme
+import io.github.phil1998n.raidboard.work.TransferJob
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.Socket
 import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -91,6 +112,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -273,6 +295,92 @@ class DeviceTest {
             keys.delete("ssh-test")
             home.deleteRecursively()
         }
+    }
+
+    /** Ab Android 14 ein Auftrag, davor ein Dienst. Beides lässt Android nur unter eigenen Bedingungen zu. */
+    @Test fun aTransferShowsItsNotificationUntilItEnds() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val container = (context.applicationContext as RaidboardApplication).container
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        fun shown() = notifications.activeNotifications.filter { it.notification.extras.getString(Notification.EXTRA_TITLE) == string(R.string.transfer_uploading, "urlaub.jpg") }
+        fun held() = if (Build.VERSION.SDK_INT >= 34) TransferJob.isRunning else shown().any { it.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0 }
+        val gate = CountDownLatch(1)
+        val files = SharedFiles(DemoFiles(), container.scope)
+        waitFor(string(R.string.app_name))
+        val source = UploadSource("urlaub.jpg", 5) {
+            gate.await(60, TimeUnit.SECONDS)
+            "hallo".byteInputStream()
+        }
+        try {
+            container.transfers.upload("demo", files, FilePath(listOf("media")), listOf(source))
+            compose.waitUntil(20_000) { shown().isNotEmpty() }
+            compose.waitUntil(20_000) { held() }
+        } finally {
+            gate.countDown()
+        }
+        compose.waitUntil(20_000) { container.transfers.active.value.isEmpty() && shown().isEmpty() && !held() }
+        // Kleine Dateien sind fertig, bevor Android Auftrag oder Dienst startet. Das darf die App nicht mitreißen.
+        repeat(10) { number ->
+            container.transfers.upload("demo", files, FilePath(listOf("media")), listOf(UploadSource("klein$number", 5) { "hallo".byteInputStream() }))
+            Thread.sleep(number * 30L)
+        }
+        compose.waitUntil(20_000) { container.transfers.active.value.isEmpty() && !held() }
+        assertTrue("urlaub.jpg" in runBlocking { files.list(FilePath(listOf("media"))) }.map { it.name })
+        files.release()
+    }
+
+    private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command),
+    ).use { it.readBytes().toString(Charsets.UTF_8) }
+
+    /** Ohne Compose, denn nach dem Schließen gibt es keine Seite mehr. */
+    private fun waitUntil(what: String, done: () -> Boolean) {
+        val end = System.currentTimeMillis() + 40_000
+        while (!done()) {
+            if (System.currentTimeMillis() > end) fail(what)
+            Thread.sleep(50)
+        }
+    }
+
+    /** Das Recht an einem gewählten Ordner hängt an der Seite. Mehrere Dateien müssen auch danach noch ankommen. */
+    @Test fun savesTheRestAfterTheAppIsClosed() {
+        waitFor(string(R.string.app_name))
+        val container = (context.applicationContext as RaidboardApplication).container
+        val tests = InstrumentationRegistry.getInstrumentation().context.packageName
+        val (kept, other) = listOf("kept", "other").map { DocumentsContract.buildTreeDocumentUri("$tests.documents", it) }
+        fun mayWrite(uri: Uri) = context.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
+        shell("am start -n $tests/io.github.phil1998n.raidboard.GrantActivity --es app ${context.packageName}")
+        waitUntil("Rechte erteilt") { mayWrite(kept) && mayWrite(other) }
+
+        val strict = Build.VERSION.SDK_INT >= 34
+        val gate = CountDownLatch(1)
+        val session = object : FileSession by DemoFiles() {
+            override suspend fun download(file: FilePath, target: OutputStream, onProgress: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
+                gate.await(60, TimeUnit.SECONDS)
+                if (file.name == "halb.txt") throw FileFailure.NotFound()
+                target.write(file.name.toByteArray())
+            }
+        }
+        val files = SharedFiles(session, container.scope)
+        try {
+            val names = listOf("eins.txt", "halb.txt", "zwei.txt")
+            container.transfers.download("demo", files, names.map { context.contentResolver.downloadInto(kept, FilePath(listOf("media", it)), 8) })
+            context.getSystemService(ActivityManager::class.java).appTasks.forEach { it.finishAndRemoveTask() }
+            shell("input keyevent KEYCODE_HOME")
+            // Android 8 lässt das Recht der geschlossenen Seite im Test bestehen. Dort zeigt der Test nur, dass alles ankommt.
+            if (strict) waitUntil("Ohne laufende Übertragung endet das Recht") { !mayWrite(other) }
+            else Thread.sleep(5_000).also { Log.i("DeviceTest", "Recht ohne Übertragung noch da: ${mayWrite(other)}") }
+        } finally {
+            gate.countDown()
+        }
+        waitUntil("fertig") { container.transfers.active.value.isEmpty() }
+        assertEquals("eins.txt", shell("run-as $tests cat files/kept/eins.txt"))
+        assertEquals("zwei.txt", shell("run-as $tests cat files/kept/zwei.txt"))
+        assertFalse("halb.txt" in shell("run-as $tests ls files/kept"))
+        waitUntil("Recht zurückgegeben") { context.contentResolver.persistedUriPermissions.isEmpty() && !(strict && mayWrite(kept)) }
+        files.release()
     }
 
     @Test fun theDemoTerminalAnswers() {

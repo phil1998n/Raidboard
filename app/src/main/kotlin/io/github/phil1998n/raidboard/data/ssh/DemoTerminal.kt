@@ -4,6 +4,7 @@
 
 package io.github.phil1998n.raidboard.data.ssh
 
+import io.github.phil1998n.raidboard.domain.FileSession
 import io.github.phil1998n.raidboard.domain.SshFailure
 import io.github.phil1998n.raidboard.domain.SshSettings
 import io.github.phil1998n.raidboard.domain.TerminalAccess
@@ -23,6 +24,12 @@ class DemoTerminalAccess(private val isViewOnly: () -> Boolean) : TerminalAccess
     override suspend fun open(login: TerminalLogin, target: TerminalTarget, columns: Int, rows: Int): TerminalSession {
         if (isViewOnly()) throw SshFailure.ViewOnly()
         return DemoTerminal(target)
+    }
+
+    private val files = DemoFiles()
+    override suspend fun openFiles(login: TerminalLogin): FileSession {
+        if (isViewOnly()) throw SshFailure.ViewOnly()
+        return files
     }
 }
 

@@ -124,6 +124,11 @@ class DemoUnraidApi(private val now: () -> Instant = Instant::now) : UnraidApi {
 
     override suspend fun containers() = lock.withLock { containers }
 
+    override suspend fun containerSizes() = containers.mapIndexed { index, container ->
+        val own = (index * 37 % 11 + 1) * 6_400_000L
+        container.id to ContainerSize(own + (index * 53 % 9 + 2) * 140_000_000L, own, if (index == 1) 1_340_000_000 else (index * 29 % 7 + 1) * 1_300_000L)
+    }.toMap()
+
     override suspend fun containerLogs(id: String, lines: Int) = List(12) {
         LogLine(started.minusSeconds((12L - it) * 30).toString(), "demo: request ${it + 1} handled in ${20 + it * 3} ms")
     }
